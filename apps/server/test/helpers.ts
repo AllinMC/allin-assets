@@ -1,7 +1,7 @@
 import type { Hono } from 'hono'
-import { createApp } from '../src/app'
-import { createDb } from '../src/db/client'
-import { migrate } from '../src/db/migrate'
+import { createApp } from '../src/interfaces/http/app'
+import { createDb } from '../src/infrastructure/db/client'
+import { migrate } from '../src/infrastructure/db/migrate'
 
 /** 构造内存数据库 + 测试应用 */
 export function makeTestApp() {

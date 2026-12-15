@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { Hono } from 'hono'
-import { patchPlatformSettings } from '../src/services/settings'
+import { patchPlatformSettings } from '../src/application/settings/settings'
 import { getCookieValue, makeTestApp, postJson } from './helpers'
 
 /** 注册并登录一个用户，返回 Cookie 头 */

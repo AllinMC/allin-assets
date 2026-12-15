@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { countAdmins, ensureBootstrapAdminFromEnv } from '../src/services/bootstrap'
+import { countAdmins, ensureBootstrapAdminFromEnv } from '../src/application/admin/bootstrap'
 import { getCookieValue, makeTestApp, postJson } from './helpers'
 
 describe('管理端引导与平台配置', () => {

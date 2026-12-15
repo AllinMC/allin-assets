@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import type { AppDb } from './db/client'
+import type { AppDb } from '../../infrastructure/db/client'
 import { adminRoutes } from './routes/admin'
 import { authRoutes } from './routes/auth'
 import { orgRoutes } from './routes/orgs'

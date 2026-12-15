@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
-import type { AppDb } from '../db/client'
-import { settings } from '../db/schema'
+import type { AppDb } from '../../infrastructure/db/client'
+import { settings } from '../../infrastructure/db/schema'
 
 /** 平台配置（管理端维护的全局设置） */
 export interface PlatformSettings {

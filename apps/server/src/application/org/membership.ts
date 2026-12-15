@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { Role } from '@allin-assets/protocol'
-import type { AppDb } from '../db/client'
-import { orgMembers, orgs } from '../db/schema'
+import type { AppDb } from '../../infrastructure/db/client'
+import { orgMembers, orgs } from '../../infrastructure/db/schema'
 
 /** 用户在某组织（按 slug）的成员关系 */
 export interface OrgMembership {

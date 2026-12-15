@@ -6,13 +6,13 @@ import {
   loginRequestSchema,
   registerRequestSchema,
 } from '@allin-assets/protocol'
-import type { AppDb } from '../db/client'
-import { orgMembers, orgs, sessions, tokens, users } from '../db/schema'
-import { randomToken, sha256Hex } from '../lib/crypto'
-import { apiError } from '../lib/http'
-import { newId } from '../lib/ids'
-import { getAuthUser, SESSION_COOKIE } from '../services/auth'
-import { getPlatformSettings } from '../services/settings'
+import type { AppDb } from '../../../infrastructure/db/client'
+import { orgMembers, orgs, sessions, tokens, users } from '../../../infrastructure/db/schema'
+import { randomToken, sha256Hex } from '../../../infrastructure/crypto'
+import { apiError } from '../http-error'
+import { newId } from '../../../infrastructure/ids'
+import { getAuthUser, SESSION_COOKIE } from '../auth-context'
+import { getPlatformSettings } from '../../../application/settings/settings'
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 

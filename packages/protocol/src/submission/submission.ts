@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { sha256Schema, ulidSchema } from './common'
+import { sha256Schema, ulidSchema } from '../common'
 
 /** 审批单状态：draft → in_review → approved → merged / rejected */
 export const submissionStatusSchema = z.enum([

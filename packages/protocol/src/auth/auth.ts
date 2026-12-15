@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ulidSchema } from './common'
+import { ulidSchema } from '../common'
 
 /** 组织内角色：owner / admin / reviewer / artist */
 export const roleSchema = z.enum(['owner', 'admin', 'reviewer', 'artist'])
@@ -23,10 +23,4 @@ export const userSchema = z.object({
   id: ulidSchema,
   email: z.string().email(),
   displayName: z.string(),
-})
-
-/** 创建 CLI 个人访问令牌 */
-export const createTokenRequestSchema = z.object({
-  name: z.string().min(1).max(64),
-  expiresAt: z.string().optional(),
 })

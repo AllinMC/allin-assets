@@ -1,9 +1,9 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { createApp } from './app'
-import { createDb } from './db/client'
-import { migrate } from './db/migrate'
-import { ensureBootstrapAdminFromEnv } from './services/bootstrap'
+import { createApp } from './interfaces/http/app'
+import { createDb } from './infrastructure/db/client'
+import { migrate } from './infrastructure/db/migrate'
+import { ensureBootstrapAdminFromEnv } from './application/admin/bootstrap'
 
 const databasePath = process.env.DATABASE_PATH ?? './data/allin.db'
 

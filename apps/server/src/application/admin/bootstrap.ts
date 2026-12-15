@@ -1,6 +1,6 @@
-import type { AppDb } from '../db/client'
-import { adminUsers } from '../db/schema'
-import { newId } from '../lib/ids'
+import type { AppDb } from '../../infrastructure/db/client'
+import { adminUsers } from '../../infrastructure/db/schema'
+import { newId } from '../../infrastructure/ids'
 
 /** 管理端管理员数量 */
 export function countAdmins(db: AppDb): number {

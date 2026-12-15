@@ -5,14 +5,14 @@ import {
   createOrgRequestSchema,
   patchOrgMemberRequestSchema,
 } from '@allin-assets/protocol'
-import type { AppDb } from '../db/client'
-import { orgMembers, orgs, users } from '../db/schema'
-import { apiError } from '../lib/http'
-import { newId } from '../lib/ids'
-import { hasPermission } from '../lib/permissions'
-import { getAuthUser } from '../services/auth'
-import { getOrgMembership } from '../services/org'
-import { getPlatformSettings } from '../services/settings'
+import type { AppDb } from '../../../infrastructure/db/client'
+import { orgMembers, orgs, users } from '../../../infrastructure/db/schema'
+import { apiError } from '../http-error'
+import { newId } from '../../../infrastructure/ids'
+import { hasPermission } from '../../../domain/org/permissions'
+import { getAuthUser } from '../auth-context'
+import { getOrgMembership } from '../../../application/org/membership'
+import { getPlatformSettings } from '../../../application/settings/settings'
 
 /** 组织（租户）路由（挂载在 /api/v1/orgs） */
 export function orgRoutes(db: AppDb) {

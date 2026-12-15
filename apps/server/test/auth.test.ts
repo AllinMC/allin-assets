@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { patchPlatformSettings } from '../src/services/settings'
+import { patchPlatformSettings } from '../src/application/settings/settings'
 import { getCookieValue, makeTestApp, postJson } from './helpers'
 
 const user = { email: 'a@example.com', password: 'password123', displayName: 'A' }

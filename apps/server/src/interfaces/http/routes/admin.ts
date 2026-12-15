@@ -6,13 +6,13 @@ import {
   adminLoginRequestSchema,
   patchPlatformSettingsRequestSchema,
 } from '@allin-assets/protocol'
-import type { AppDb } from '../db/client'
-import { adminSessions, adminUsers } from '../db/schema'
-import { randomToken, sha256Hex } from '../lib/crypto'
-import { apiError } from '../lib/http'
-import { getAdminUser, ADMIN_SESSION_COOKIE } from '../services/adminAuth'
-import { countAdmins, createAdmin } from '../services/bootstrap'
-import { getPlatformSettings, patchPlatformSettings } from '../services/settings'
+import type { AppDb } from '../../../infrastructure/db/client'
+import { adminSessions, adminUsers } from '../../../infrastructure/db/schema'
+import { randomToken, sha256Hex } from '../../../infrastructure/crypto'
+import { apiError } from '../http-error'
+import { getAdminUser, ADMIN_SESSION_COOKIE } from '../admin-context'
+import { countAdmins, createAdmin } from '../../../application/admin/bootstrap'
+import { getPlatformSettings, patchPlatformSettings } from '../../../application/settings/settings'
 
 const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
