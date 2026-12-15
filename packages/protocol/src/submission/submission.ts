@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { sha256Schema, ulidSchema } from '../common'
+import { revisionSchema } from '../repo'
 
 /** 审批单状态：draft → in_review → approved → merged / rejected */
 export const submissionStatusSchema = z.enum([
@@ -25,7 +26,7 @@ export const submissionChangeSchema = z.object({
 export const createSubmissionRequestSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().optional(),
-  baseRevision: z.number().int().positive(),
+  baseRevision: z.number().int().nonnegative(),
   changes: z.array(submissionChangeSchema).min(1),
 })
 
@@ -48,4 +49,15 @@ export const submissionSchema = z.object({
   status: submissionStatusSchema,
   baseRevision: z.number().int(),
   createdAt: z.string(),
+})
+
+/** 审批单详情（含变更列表） */
+export const submissionWithChangesSchema = submissionSchema.extend({
+  changes: z.array(submissionChangeSchema),
+})
+
+/** 合并审批单的响应（新生成的修订 + 更新后的审批单） */
+export const mergeSubmissionResponseSchema = z.object({
+  revision: revisionSchema,
+  submission: submissionSchema,
 })

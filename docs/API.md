@@ -55,9 +55,9 @@
 - **POST** `/api/v1/orgs/{org}/repos`：`{ slug, name }` 创建仓库（需要 `repo.create`；slug 冲突 409）→ `{ repo }` 201。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}`：仓库信息 → `{ repo }`（含 `latestRevision`，0 = 尚无修订）。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}/tree?rev=&path=`：某修订的路径树（`rev` 缺省最新；`path` 按目录 / 文件过滤；空仓库返回 `revision: 0`）→ `{ revision, entries: [{ path, kind, sha256, size }] }`。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/commits?limit=`：修订历史。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/commits/{rev}`：单个修订。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/diff?from=&to=`：两个修订间的差异。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/commits?limit=`：修订历史（按修订号倒序，默认 50、最大 200）→ `{ items: [{ id, repoId, number, message, authorId, createdAt }] }`。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/commits/{rev}`：单个修订 → `{ revision }`。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/diff?from=&to=`：两个修订间的差异（缺省 from = to - 1、to = 最新；修订 0 视为空树）→ `{ from, to, entries: [{ path, action: "add"|"modify"|"delete", before, after }] }`。
 
 ### 对象传输
 
@@ -67,11 +67,11 @@
 
 ### 提交与审批
 
-- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions`：`{ title, description?, baseRevision, changes: [{ path, action: "add"|"modify"|"delete", sha256? }] }` → `{ id, status: "in_review" }`。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/submissions?status=`：审批单列表。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}`：详情。
-- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/reviews`：`{ verdict: "approve"|"reject", comment? }`。
-- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/merge`：通过后合入主线，生成新修订。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions`：`{ title, description?, baseRevision, changes: [{ path, action: "add"|"modify"|"delete", sha256? }] }` 创建审批单（需要 `repo.write`）→ `{ submission }` 201（status = `in_review`）。校验：路径合法且不重复、add/modify 的对象须已上传、路径与基线树状态一致（冲突 409）。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/submissions?status=`：审批单列表 → `{ items }`。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}`：详情（含变更列表）→ `{ submission, changes: [{ path, action, sha256? }] }`。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/reviews`：`{ verdict: "approve"|"reject", comment? }`（审批操作在 M5 落地）。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/merge`：合入主线生成新修订（需要 `submission.review`；仅 `approved` 且 `baseRevision` = 最新修订可合并，否则 409）→ `{ revision, submission }`。
 
 ### 文件锁
 

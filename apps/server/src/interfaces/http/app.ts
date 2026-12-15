@@ -6,6 +6,8 @@ import { authRoutes } from './routes/auth'
 import { objectRoutes } from './routes/objects'
 import { orgRoutes } from './routes/orgs'
 import { repoRoutes } from './routes/repos'
+import { revisionRoutes } from './routes/revisions'
+import { submissionRoutes } from './routes/submissions'
 
 export interface AppDeps {
   storage: StorageDriver
@@ -24,7 +26,9 @@ export function createApp(db: AppDb, deps: AppDeps) {
   app.route('/api/v1/auth', authRoutes(db))
   app.route('/api/v1/orgs', orgRoutes(db))
   app.route('/api/v1/orgs', repoRoutes(db))
+  app.route('/api/v1/orgs', revisionRoutes(db))
   app.route('/api/v1/orgs', objectRoutes(db, deps.storage))
+  app.route('/api/v1/orgs', submissionRoutes(db))
   app.route('/api/v1/admin', adminRoutes(db))
 
   return app

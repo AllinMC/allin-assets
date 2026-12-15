@@ -44,8 +44,8 @@
 | FR-05 | 内容寻址对象存储：按 sha256 存储、去重、上传校验 | P1 | 开发中 |
 | FR-06 | 存储后端可插拔：本地磁盘 + S3 兼容 | P1 | 开发中 |
 | FR-07 | 集中式工作副本：checkout / update / status（`.aa/` 元数据，只保存当前版本） | P1 | 计划 |
-| FR-08 | 提交与修订：add + commit 生成修订号（revision） | P1 | 计划 |
-| FR-09 | 历史与差异：log / show / diff | P1 | 计划 |
+| FR-08 | 提交与修订：add + commit 生成修订号（revision） | P1 | 开发中 |
+| FR-09 | 历史与差异：log / show / diff | P1 | 开发中 |
 | FR-10 | 审批流：submission → review → 通过 / 拒绝 → 合入主线 | P1 | 计划 |
 | FR-11 | 资产预览：Web 中预览图片、模型（bbmodel）、音频 | P1 | 计划 |
 | FR-12 | CLI `aa`：git 式命令集 | P1 | 计划 |
