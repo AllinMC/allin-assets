@@ -30,3 +30,29 @@ export const treeResponseSchema = z.object({
   revision: z.number().int().nonnegative(),
   entries: z.array(treeEntrySchema),
 })
+
+/** 修订历史查询参数 */
+export const logQuerySchema = z.object({
+  limit: z.coerce.number().int().positive().max(200).optional(),
+})
+
+/** 差异查询参数（from / to 缺省时取相邻修订） */
+export const diffQuerySchema = z.object({
+  from: z.coerce.number().int().nonnegative().optional(),
+  to: z.coerce.number().int().nonnegative().optional(),
+})
+
+/** 差异条目：路径 + 动作 + 前后对象引用 */
+export const diffEntrySchema = z.object({
+  path: z.string(),
+  action: z.enum(['add', 'modify', 'delete']),
+  before: z.object({ sha256: sha256Schema, size: z.number().int().nonnegative() }).nullable(),
+  after: z.object({ sha256: sha256Schema, size: z.number().int().nonnegative() }).nullable(),
+})
+
+/** 两个修订间的差异响应 */
+export const diffResponseSchema = z.object({
+  from: z.number().int().nonnegative(),
+  to: z.number().int().nonnegative(),
+  entries: z.array(diffEntrySchema),
+})
