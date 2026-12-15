@@ -1,0 +1,157 @@
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+
+/** 组织（租户） */
+export const orgs = sqliteTable('orgs', {
+  id: text('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  /** 单对象大小上限（字节）；NULL 表示不限 */
+  quotaObjectSize: integer('quota_object_size'),
+  /** 容量空间上限（字节）；NULL 表示不限 */
+  quotaStorage: integer('quota_storage'),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 平台配置（注册开关、默认组织配额等） */
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+})
+
+/** 用户端账号 */
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  displayName: text('display_name').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 组织成员（组织内角色） */
+export const orgMembers = sqliteTable('org_members', {
+  orgId: text('org_id').notNull(),
+  userId: text('user_id').notNull(),
+  role: text('role').notNull(),
+})
+
+/** 资产仓库 */
+export const repos = sqliteTable('repos', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull(),
+  slug: text('slug').notNull(),
+  name: text('name').notNull(),
+  /** 下一个修订号（原子自增） */
+  nextRevision: integer('next_revision').notNull().default(1),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 修订（每仓库自增编号） */
+export const revisions = sqliteTable('revisions', {
+  id: text('id').primaryKey(),
+  repoId: text('repo_id').notNull(),
+  number: integer('number').notNull(),
+  message: text('message').notNull(),
+  authorId: text('author_id').notNull(),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 某个修订下的路径树 */
+export const treeEntries = sqliteTable('tree_entries', {
+  revisionId: text('revision_id').notNull(),
+  path: text('path').notNull(),
+  kind: text('kind').notNull(),
+  sha256: text('sha256').notNull(),
+  size: integer('size').notNull(),
+})
+
+/** 内容寻址对象（sha256 = 主键） */
+export const objects = sqliteTable('objects', {
+  sha256: text('sha256').primaryKey(),
+  size: integer('size').notNull(),
+  storage: text('storage').notNull(),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 审批单 */
+export const submissions = sqliteTable('submissions', {
+  id: text('id').primaryKey(),
+  repoId: text('repo_id').notNull(),
+  authorId: text('author_id').notNull(),
+  title: text('title').notNull(),
+  description: text('description'),
+  status: text('status').notNull(),
+  baseRevision: integer('base_revision').notNull(),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 审批单的变更列表 */
+export const submissionChanges = sqliteTable('submission_changes', {
+  submissionId: text('submission_id').notNull(),
+  path: text('path').notNull(),
+  action: text('action').notNull(),
+  sha256: text('sha256'),
+})
+
+/** 评审记录 */
+export const reviews = sqliteTable('reviews', {
+  id: text('id').primaryKey(),
+  submissionId: text('submission_id').notNull(),
+  reviewerId: text('reviewer_id').notNull(),
+  verdict: text('verdict').notNull(),
+  comment: text('comment'),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 文件锁（路径级独占） */
+export const locks = sqliteTable('locks', {
+  id: text('id').primaryKey(),
+  repoId: text('repo_id').notNull(),
+  path: text('path').notNull(),
+  holderId: text('holder_id').notNull(),
+  expiresAt: text('expires_at').notNull(),
+})
+
+/** CLI 个人访问令牌 */
+export const tokens = sqliteTable('tokens', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull(),
+  expiresAt: text('expires_at'),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 用户端 Web 会话 */
+export const sessions = sqliteTable('sessions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 管理端独立用户体系：管理员账号 */
+export const adminUsers = sqliteTable('admin_users', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  displayName: text('display_name').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 管理端独立用户体系：管理员会话 */
+export const adminSessions = sqliteTable('admin_sessions', {
+  id: text('id').primaryKey(),
+  adminUserId: text('admin_user_id').notNull(),
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').notNull(),
+})
+
+/** 审计日志 */
+export const auditLogs = sqliteTable('audit_logs', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id'),
+  actor: text('actor').notNull(),
+  action: text('action').notNull(),
+  target: text('target'),
+  createdAt: text('created_at').notNull(),
+})

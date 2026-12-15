@@ -45,7 +45,7 @@ AllinAssets/
 
 包名：`@allin-assets/protocol`、`@allin-assets/api-client`、`@allin-assets/ui`；包管理器统一用 bun workspaces。
 
-> 当前仓库仅完成文档与治理脚手架初始化，上述目录待创建。
+> 上述目录已于 M1 建立工程骨架（bun workspace / packages/protocol / apps/server / 四端空壳）。
 
 ## 3. 数据模型
 
