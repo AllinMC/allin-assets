@@ -67,17 +67,17 @@
 
 ### 提交与审批
 
-- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions`：`{ title, description?, baseRevision, changes: [{ path, action: "add"|"modify"|"delete", sha256? }] }` 创建审批单（需要 `repo.write`）→ `{ submission }` 201（status = `in_review`）。校验：路径合法且不重复、add/modify 的对象须已上传、路径与基线树状态一致（冲突 409）。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions`：`{ title, description?, baseRevision, changes: [{ path, action: "add"|"modify"|"delete", sha256? }] }` 创建审批单（需要 `repo.write`）→ `{ submission }` 201（status = `in_review`）。校验：路径合法且不重复、add/modify 的对象须已上传、路径与基线树状态一致（冲突 409）、变更路径被他人持锁（409）。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}/submissions?status=`：审批单列表 → `{ items }`。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}`：详情（含变更列表）→ `{ submission, changes: [{ path, action, sha256? }] }`。
-- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/reviews`：`{ verdict: "approve"|"reject", comment? }`（审批操作在 M5 落地）。
-- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/merge`：合入主线生成新修订（需要 `submission.review`；仅 `approved` 且 `baseRevision` = 最新修订可合并，否则 409）→ `{ revision, submission }`。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}`：详情（含变更列表与评审记录）→ `{ submission, changes: [{ path, action, sha256? }], reviews: [{ id, reviewerId, verdict, comment?, createdAt }] }`。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/reviews`：`{ verdict: "approve"|"reject", comment? }` 评审（需要 `submission.review`；仅 `in_review` 可评审，否则 409）→ `{ review, submission }`。被拒绝后由作者修改并新建审批单重新提交。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/merge`：合入主线生成新修订（需要 `submission.review`；仅 `approved` 且 `baseRevision` = 最新修订可合并；变更路径被他人持锁 409）→ `{ revision, submission }`。
 
 ### 文件锁
 
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/locks`
-- **POST** `/api/v1/orgs/{org}/repos/{repo}/locks`：`{ path }` — 独占锁定。
-- **DELETE** `/api/v1/orgs/{org}/repos/{repo}/locks/{id}`：解锁。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/locks`：当前有效（未过期）的锁 → `{ items: [{ id, repoId, path, holderId, expiresAt }] }`。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/locks`：`{ path }` 独占锁定（需要 `repo.write`；默认 24h；他人持有效锁 409；自己已有锁则续期 200）→ `{ lock }` 201。
+- **DELETE** `/api/v1/orgs/{org}/repos/{repo}/locks/{id}`：解锁（持锁人，或拥有 `lock.force` 权限）→ `{ ok: true }`。
 
 ### 管理端（独立用户体系，`/api/v1/admin/*`）
 

@@ -1,8 +1,10 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
 import type { SubmissionStatus } from '@allin-assets/protocol'
 import { isValidRepoPath } from '../../domain/repo/path'
+import { canTransition, statusAfterReview } from '../../domain/submission/state'
 import type { AppDb } from '../../infrastructure/db/client'
 import {
+  reviews,
   repos,
   revisions,
   submissionChanges,
@@ -10,6 +12,8 @@ import {
   treeEntries,
 } from '../../infrastructure/db/schema'
 import { newId } from '../../infrastructure/ids'
+import { recordAudit } from '../audit/audit'
+import { findLocksHeldByOthers } from '../lock/lock'
 import { getObjectRecord } from '../object/object'
 import type { RepoRow } from '../repo/repo'
 import { getRevisionByNumber, getTreeEntries } from '../repo/revision'
@@ -17,6 +21,19 @@ import type { RevisionRow } from '../repo/revision'
 
 export type SubmissionRow = typeof submissions.$inferSelect
 export type SubmissionChangeRow = typeof submissionChanges.$inferSelect
+export type ReviewRow = typeof reviews.$inferSelect
+
+/** 评审记录对外响应形状 */
+export function toReviewInfo(row: ReviewRow) {
+  return {
+    id: row.id,
+    submissionId: row.submissionId,
+    reviewerId: row.reviewerId,
+    verdict: row.verdict as 'approve' | 'reject',
+    comment: row.comment ?? undefined,
+    createdAt: row.createdAt,
+  }
+}
 
 /** 审批单对外响应形状 */
 export function toSubmissionInfo(row: SubmissionRow) {
@@ -99,6 +116,20 @@ export function createSubmission(db: AppDb, input: CreateSubmissionInput): Creat
     }
   }
 
+  // 文件锁：路径被他人持锁时禁止提交
+  const locked = findLocksHeldByOthers(
+    db,
+    repo.id,
+    input.changes.map((change) => change.path),
+    input.authorId,
+  )
+  if (locked.length > 0) {
+    return {
+      status: 'conflict',
+      message: `路径已被锁定：${locked.map((lock) => lock.path).join(', ')}`,
+    }
+  }
+
   const id = newId()
   const createdAt = new Date().toISOString()
   const row: SubmissionRow = {
@@ -123,7 +154,70 @@ export function createSubmission(db: AppDb, input: CreateSubmissionInput): Creat
       .run()
   }
 
+  recordAudit(db, {
+    orgId: repo.orgId,
+    actor: input.authorId,
+    action: 'submission.create',
+    target: id,
+  })
   return { status: 'created', submission: toSubmissionInfo(row) }
+}
+
+/** 评审（approve / reject）：仅 in_review 状态可评审，写入 reviews 并迁移状态 */
+export type CreateReviewResult =
+  | {
+      status: 'ok'
+      review: ReturnType<typeof toReviewInfo>
+      submission: ReturnType<typeof toSubmissionInfo>
+    }
+  | { status: 'not-found' }
+  | { status: 'conflict'; message: string }
+
+export function createReview(
+  db: AppDb,
+  repo: RepoRow,
+  input: {
+    submissionId: string
+    reviewerId: string
+    verdict: 'approve' | 'reject'
+    comment?: string
+  },
+): CreateReviewResult {
+  const submission = db
+    .select()
+    .from(submissions)
+    .where(and(eq(submissions.id, input.submissionId), eq(submissions.repoId, repo.id)))
+    .get()
+  if (!submission) return { status: 'not-found' }
+
+  const current = submission.status as SubmissionStatus
+  const next = statusAfterReview(input.verdict)
+  if (!canTransition(current, next)) {
+    return { status: 'conflict', message: `审批单状态为 ${submission.status}，不能评审` }
+  }
+
+  const review: ReviewRow = {
+    id: newId(),
+    submissionId: submission.id,
+    reviewerId: input.reviewerId,
+    verdict: input.verdict,
+    comment: input.comment ?? null,
+    createdAt: new Date().toISOString(),
+  }
+  db.insert(reviews).values(review).run()
+  db.update(submissions).set({ status: next }).where(eq(submissions.id, submission.id)).run()
+  recordAudit(db, {
+    orgId: repo.orgId,
+    actor: input.reviewerId,
+    action: next === 'approved' ? 'submission.approve' : 'submission.reject',
+    target: submission.id,
+  })
+
+  return {
+    status: 'ok',
+    review: toReviewInfo(review),
+    submission: toSubmissionInfo({ ...submission, status: next }),
+  }
 }
 
 /** 审批单列表（可按状态过滤，按创建时间倒序） */
@@ -158,7 +252,17 @@ export function getSubmissionDetail(db: AppDb, repoId: string, submissionId: str
     .where(eq(submissionChanges.submissionId, row.id))
     .orderBy(submissionChanges.path)
     .all()
-  return { submission: toSubmissionInfo(row), changes: changes.map(toChangeInfo) }
+  const reviewRows = db
+    .select()
+    .from(reviews)
+    .where(eq(reviews.submissionId, row.id))
+    .orderBy(reviews.createdAt, reviews.id)
+    .all()
+  return {
+    submission: toSubmissionInfo(row),
+    changes: changes.map(toChangeInfo),
+    reviews: reviewRows.map(toReviewInfo),
+  }
 }
 
 export type MergeSubmissionResult =
@@ -174,6 +278,7 @@ export function mergeSubmission(
   db: AppDb,
   repo: RepoRow,
   submissionId: string,
+  actorId: string,
 ): MergeSubmissionResult {
   const current = db.select().from(repos).where(eq(repos.id, repo.id)).get()
   if (!current) return { status: 'not-found' }
@@ -184,7 +289,7 @@ export function mergeSubmission(
     .where(and(eq(submissions.id, submissionId), eq(submissions.repoId, repo.id)))
     .get()
   if (!submission) return { status: 'not-found' }
-  if (submission.status !== 'approved') {
+  if (!canTransition(submission.status as SubmissionStatus, 'merged')) {
     return { status: 'conflict', message: '只有已通过的审批单才能合入' }
   }
 
@@ -208,6 +313,20 @@ export function mergeSubmission(
     .from(submissionChanges)
     .where(eq(submissionChanges.submissionId, submission.id))
     .all()
+
+  // 文件锁：路径被他人持锁时不能合入
+  const locked = findLocksHeldByOthers(
+    db,
+    repo.id,
+    changes.map((change) => change.path),
+    submission.authorId,
+  )
+  if (locked.length > 0) {
+    return {
+      status: 'conflict',
+      message: `路径已被锁定：${locked.map((lock) => lock.path).join(', ')}`,
+    }
+  }
 
   for (const change of changes) {
     if (change.action === 'delete') {
@@ -260,6 +379,12 @@ export function mergeSubmission(
   }
 
   db.update(submissions).set({ status: 'merged' }).where(eq(submissions.id, submission.id)).run()
+  recordAudit(db, {
+    orgId: repo.orgId,
+    actor: actorId,
+    action: 'submission.merge',
+    target: submission.id,
+  })
 
   const revision: RevisionRow = {
     id: revisionId,
