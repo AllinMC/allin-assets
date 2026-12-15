@@ -12,6 +12,8 @@
 - 补充平台配置、组织配额与管理员引导的需求与架构（FR-25~FR-27、ADR-0008 / ADR-0009），并补齐工程结构、配置项、并发与事务约定等章节。
 - 新增 PR 工作流规则（`.claude/rules/pr-workflow.md`）：全部走 PR、一个 PR = 一个完整的功能或修复、PR 合入用 Squash merge、简单文档 / 发布 commit 可直推。
 - 工程骨架（M1）：bun workspace + `packages/protocol`（zod 契约）+ `apps/server`（Hono + `/health` + Drizzle schema + bun:sqlite 迁移）+ 四端空壳（`apps/app`、`apps/admin`、`apps/cli`）。
+- 账号 / 组织 / 权限（M2）：注册（受注册开关控制，默认关闭）、登录会话、CLI 令牌、组织与成员、角色→权限点、平台配置（注册开关 / 默认配额）与管理员引导（环境变量 + 管理端一次性）。
+- 分层与分包结构：server 按 `domain / application / infrastructure / interfaces` 分层并按上下文（auth / org / admin / settings）分目录；`packages/protocol` 按上下文分目录 + `index.ts` 出口；新增 `.claude/rules/package-structure.md`。
 
 ### 变更
 

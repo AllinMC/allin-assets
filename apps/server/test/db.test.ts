@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { Database } from 'bun:sqlite'
-import { migrate } from '../src/db/migrate'
+import { migrate } from '../src/infrastructure/db/migrate'
 
 describe('数据库迁移', () => {
   it('建表后核心表存在', () => {

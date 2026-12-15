@@ -1,19 +1,5 @@
 import { z } from 'zod'
-import { sha256Schema, slugSchema, ulidSchema } from './common'
-
-/** 资产仓库（组织下的「项目库」） */
-export const repoSchema = z.object({
-  id: ulidSchema,
-  orgId: ulidSchema,
-  slug: slugSchema,
-  name: z.string().min(1).max(128),
-})
-
-/** 创建仓库请求 */
-export const createRepoRequestSchema = z.object({
-  slug: slugSchema,
-  name: z.string().min(1).max(128),
-})
+import { sha256Schema, ulidSchema } from '../common'
 
 /** 某个修订快照里的一条路径 */
 export const treeEntrySchema = z.object({

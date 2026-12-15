@@ -7,6 +7,7 @@
     "dev": "bun run src/index.ts"
   },
   "dependencies": {
+    "@allin-assets/protocol": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.3",
     "zod": "^4.6.7"

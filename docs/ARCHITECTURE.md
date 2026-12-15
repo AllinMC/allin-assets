@@ -31,17 +31,25 @@ packages/ui          shadcn/ui 组件 + Tailwind 主题（用户端与管理端�
 ```
 AllinAssets/
 ├── apps/
-│   ├── server/          # Bun + Hono 服务端（API + 静态资源）
+│   ├── server/          # Bun + Hono 服务端
+│   │   └── src/         # 分层：domain / application / infrastructure / interfaces
+│   │       ├── index.ts       # 组合根：建 DB → 迁移 → 引导 → 启动
+│   │       ├── domain/        # 领域层：纯业务规则（无 IO、无框架）
+│   │       ├── application/   # 应用层：用例 / 数据访问（按上下文分目录）
+│   │       ├── infrastructure/# 基础设施：db / crypto / ids
+│   │       └── interfaces/http/# 接口层：app、*context、http-error、routes/
 │   ├── app/             # 用户端 SPA（React + Vite + shadcn/ui）
 │   ├── admin/           # 管理端 SPA（独立用户体系）
 │   ├── cli/             # CLI `aa`（TypeScript → bun build --compile）
 │   └── desktop/         # Electron 壳（P2）
 ├── packages/
-│   ├── protocol/        # zod 契约（请求 / 响应 / 枚举）
+│   ├── protocol/        # zod 契约：按上下文分目录（common/auth/admin/org/repo/submission/object/lock）
 │   ├── api-client/      # 类型化 API 客户端
 │   └── ui/              # shadcn/ui 组件 + Tailwind 主题
 └── docs/                # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 ```
+
+服务端分层与分包规则见 [`.claude/rules/package-structure.md`](../.claude/rules/package-structure.md)。
 
 包名：`@allin-assets/protocol`、`@allin-assets/api-client`、`@allin-assets/ui`；包管理器统一用 bun workspaces。
 
@@ -149,7 +157,7 @@ AllinAssets/
 
 ### 5.10 平台配置与配额
 
-- **注册开关**：`settings['registration.enabled']`，管理端可开启 / 关闭公开注册；关闭时用户端 `POST /auth/register` 被拒（`403 REGISTRATION_DISABLED`）。
+- **注册开关**：`settings['registration.enabled']`（**默认关闭**），管理端可开启 / 关闭公开注册；关闭时用户端 `POST /auth/register` 被拒（`403 REGISTRATION_DISABLED`）。
 - **组织配额**：`orgs.quota_object_size`（单对象大小上限）、`orgs.quota_storage`（容量空间上限），`NULL` 表示不限；管理端可修改任意组织的配额。
 - **默认组织配额**：`settings['quota.default_object_size']` / `settings['quota.default_storage']`，新建组织时抄入初始值；管理端可修改。
 - **超限**：超过对象大小上限或写满容量空间 → `403 QUOTA_EXCEEDED`。

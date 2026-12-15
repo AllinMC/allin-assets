@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { sha256Schema } from './common'
+import { sha256Schema } from '../common'
 
 /** 对象传输操作：upload / download */
 export const objectBatchOperationSchema = z.enum(['upload', 'download'])

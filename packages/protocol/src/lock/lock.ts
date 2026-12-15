@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ulidSchema } from './common'
+import { ulidSchema } from '../common'
 
 /** 文件锁（路径级独占锁） */
 export const lockSchema = z.object({

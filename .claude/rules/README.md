@@ -15,5 +15,6 @@
 | [config-files.md](config-files.md) | YAML 配置规范 |
 | [git-commit.md](git-commit.md) | **提交信息规范**、**逻辑提交粒度**、**主线历史整理**、**文档入库边界**与**禁止擅自开 PR / 破坏性操作** |
 | [pr-workflow.md](pr-workflow.md) | **流程漂移**：全部走 PR、一 PR 一功能/修复、Squash merge、直推例外（简单文档 / 发布 commit） |
+| [package-structure.md](package-structure.md) | **结构漂移**：服务端分层（domain/application/infrastructure/interfaces）+ 按上下文分包（禁止平铺） |
 
 > 完整演进与维护流程见 [../../docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md)。
