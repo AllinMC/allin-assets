@@ -149,7 +149,7 @@ AllinAssets/
 
 ### 5.10 平台配置与配额
 
-- **注册开关**：`settings['registration.enabled']`，管理端可开启 / 关闭公开注册；关闭时用户端 `POST /auth/register` 被拒（`403 REGISTRATION_DISABLED`）。
+- **注册开关**：`settings['registration.enabled']`（**默认关闭**），管理端可开启 / 关闭公开注册；关闭时用户端 `POST /auth/register` 被拒（`403 REGISTRATION_DISABLED`）。
 - **组织配额**：`orgs.quota_object_size`（单对象大小上限）、`orgs.quota_storage`（容量空间上限），`NULL` 表示不限；管理端可修改任意组织的配额。
 - **默认组织配额**：`settings['quota.default_object_size']` / `settings['quota.default_storage']`，新建组织时抄入初始值；管理端可修改。
 - **超限**：超过对象大小上限或写满容量空间 → `403 QUOTA_EXCEEDED`。

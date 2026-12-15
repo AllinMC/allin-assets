@@ -9,3 +9,6 @@ export function createDb(path: string) {
   const db = drizzle(sqlite, { schema })
   return { sqlite, db }
 }
+
+/** 服务端统一的 Drizzle 数据库类型 */
+export type AppDb = ReturnType<typeof createDb>['db']

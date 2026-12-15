@@ -80,8 +80,8 @@
 
 ### 管理端（独立用户体系，`/api/v1/admin/*`）
 
-- **POST** `/api/v1/admin/login` / **POST** `/api/v1/admin/logout`
-- **POST** `/api/v1/admin/bootstrap`：一次性管理员引导（尚无管理员时可用）
+- **POST** `/api/v1/admin/login`：`{ email, password }` → 设置管理端会话 Cookie（`admin_session`） / **POST** `/api/v1/admin/logout`
+- **POST** `/api/v1/admin/bootstrap`：`{ email, password, displayName? }` — 一次性管理员引导（尚无管理员时可用，已有管理员 409）
 - **GET** `/api/v1/admin/orgs`：全部组织列表（含配额）
 - **POST** `/api/v1/admin/orgs`：创建组织
 - **PATCH** `/api/v1/admin/orgs/{org}`：`{ name?, quotaObjectSize?, quotaStorage? }`（`null` = 不限）
