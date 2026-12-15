@@ -1,0 +1,370 @@
+import { useQuery } from '@tanstack/react-query'
+import {
+  Box,
+  File as FileIcon,
+  FileImage,
+  FileText,
+  FolderGit2,
+  FolderKanban,
+  GitBranch,
+  GitCommitHorizontal,
+  Inbox,
+  LayoutGrid,
+  Moon,
+  Music,
+  Search,
+  Sun,
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMatch, useNavigate } from 'react-router-dom'
+import { api } from '@allin-assets/api-client'
+import { formatBytes, formatTime, previewKind, STATUS_META } from '@/lib/format'
+import { ROLE_LABEL } from '@/lib/permissions'
+import { useTheme, cn } from '@allin-assets/ui'
+
+interface SearchResult {
+  key: string
+  group: string
+  title: string
+  subtitle?: string
+  icon: ReactNode
+  /** 参与匹配的文本（含标题与补充信息） */
+  keywords: string
+  run: () => void
+}
+
+function entryIcon(path: string): ReactNode {
+  const kind = previewKind(path)
+  if (kind === 'image') return <FileImage size={13} />
+  if (kind === 'audio') return <Music size={13} />
+  if (kind === 'model') return <Box size={13} />
+  if (kind === 'other' && /\.(txt|md|json|ya?ml|xml|csv|log|ini)$/i.test(path))
+    return <FileText size={13} />
+  return <FileIcon size={13} />
+}
+
+/**
+ * Search Everywhere（双击 Shift / ⌘K）：
+ * 聚合搜索当前组织/仓库的文件、修订、审批单、仓库、组织与常用操作。
+ */
+export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const navigate = useNavigate()
+  const { setTheme } = useTheme()
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const repoMatch = useMatch('/o/:org/r/:repo')
+  const orgMatch = useMatch('/o/:org')
+  const org = repoMatch?.params.org ?? orgMatch?.params.org
+  const repo = repoMatch?.params.repo
+
+  const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me, enabled: open })
+  const orgQuery = useQuery({
+    queryKey: ['org', org],
+    queryFn: () => api.org(org ?? ''),
+    enabled: open && !!org,
+  })
+  const membersQuery = useQuery({
+    queryKey: ['members', org],
+    queryFn: () => api.members(org ?? ''),
+    enabled: open && !!org,
+  })
+  const reposQuery = useQuery({
+    queryKey: ['repos', org],
+    queryFn: () => api.repos(org ?? ''),
+    enabled: open && !!org,
+  })
+  const repoQuery = useQuery({
+    queryKey: ['repo', org, repo],
+    queryFn: () => api.repo(org ?? '', repo ?? ''),
+    enabled: open && !!org && !!repo,
+  })
+  const latestRev = repoQuery.data?.repo.latestRevision ?? 0
+  const treeQuery = useQuery({
+    queryKey: ['tree', org, repo, latestRev],
+    queryFn: () => api.tree(org ?? '', repo ?? '', latestRev),
+    enabled: open && !!org && !!repo && latestRev > 0,
+  })
+  const commitsQuery = useQuery({
+    queryKey: ['commits', org, repo],
+    queryFn: () => api.commits(org ?? '', repo ?? '', 100),
+    enabled: open && !!org && !!repo,
+  })
+  const submissionsQuery = useQuery({
+    queryKey: ['submissions', org, repo],
+    queryFn: () => api.submissions(org ?? '', repo ?? ''),
+    enabled: open && !!org && !!repo,
+  })
+
+  // 每次打开重置输入与选中项
+  useEffect(() => {
+    if (!open) return
+    setQuery('')
+    setActive(0)
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
+    return () => window.clearTimeout(timer)
+  }, [open])
+
+  // 从任意位置跳转到当前仓库的某个视图
+  const repoHref = (extra?: Record<string, string>) => {
+    if (!org || !repo) return '/'
+    const params = new URLSearchParams(extra)
+    return `/o/${org}/r/${repo}${params.toString() ? `?${params.toString()}` : ''}`
+  }
+
+  const results = useMemo<SearchResult[]>(() => {
+    const list: SearchResult[] = []
+    const memberNames = new Map(
+      (membersQuery.data?.items ?? []).map((member) => [member.userId, member.displayName]),
+    )
+
+    if (org && repo) {
+      for (const entry of treeQuery.data?.entries ?? []) {
+        list.push({
+          key: `file:${entry.path}`,
+          group: '文件',
+          title: entry.path,
+          subtitle: formatBytes(entry.size),
+          icon: entryIcon(entry.path),
+          keywords: `file ${entry.path}`,
+          run: () => navigate(repoHref({ view: 'files', file: entry.path })),
+        })
+      }
+
+      for (const revision of commitsQuery.data?.items ?? []) {
+        list.push({
+          key: `rev:${revision.id}`,
+          group: '修订',
+          title: `r${revision.number} ${revision.message}`,
+          subtitle: `${memberNames.get(revision.authorId) ?? revision.authorId.slice(0, 8)} · ${formatTime(revision.createdAt)}`,
+          icon: <GitCommitHorizontal size={13} />,
+          keywords: `commit revision r${revision.number} ${revision.message}`,
+          run: () => navigate(repoHref({ view: 'git', commit: String(revision.number) })),
+        })
+      }
+
+      for (const submission of submissionsQuery.data?.items ?? []) {
+        list.push({
+          key: `sub:${submission.id}`,
+          group: '提交与审批',
+          title: submission.title,
+          subtitle: `${STATUS_META[submission.status].label} · r${submission.baseRevision} · ${formatTime(submission.createdAt)}`,
+          icon: <Inbox size={13} />,
+          keywords: `submission review ${submission.title} ${STATUS_META[submission.status].label}`,
+          run: () => navigate(repoHref({ view: 'review', submission: submission.id })),
+        })
+      }
+
+      list.push(
+        {
+          key: 'action:view-files',
+          group: '操作',
+          title: '打开：文件浏览',
+          subtitle: '当前仓库',
+          icon: <FileImage size={13} />,
+          keywords: 'view files 文件浏览 仓库',
+          run: () => navigate(repoHref({ view: 'files' })),
+        },
+        {
+          key: 'action:view-review',
+          group: '操作',
+          title: '打开：提交与审批',
+          subtitle: '当前仓库',
+          icon: <Inbox size={13} />,
+          keywords: 'view review submissions 提交 审批',
+          run: () => navigate(repoHref({ view: 'review' })),
+        },
+        {
+          key: 'action:view-git',
+          group: '操作',
+          title: '打开：版本控制（图谱与提交）',
+          subtitle: '当前仓库',
+          icon: <GitBranch size={13} />,
+          keywords: 'git version control log graph 版本控制 图谱 commit',
+          run: () => navigate(repoHref({ view: 'git' })),
+        },
+      )
+    }
+
+    for (const item of reposQuery.data?.items ?? []) {
+      if (!org) continue
+      list.push({
+        key: `repo:${item.id}`,
+        group: '仓库',
+        title: item.name,
+        subtitle: `/${item.slug} · r${item.latestRevision}`,
+        icon: <FolderGit2 size={13} />,
+        keywords: `repo 仓库 ${item.name} ${item.slug}`,
+        run: () => navigate(`/o/${org}/r/${item.slug}`),
+      })
+    }
+
+    for (const membership of meQuery.data?.orgs ?? []) {
+      list.push({
+        key: `org:${membership.slug}`,
+        group: '组织',
+        title: membership.name,
+        subtitle: `/${membership.slug} · ${ROLE_LABEL[membership.role]}`,
+        icon: <FolderKanban size={13} />,
+        keywords: `org 组织 ${membership.name} ${membership.slug}`,
+        run: () => navigate(`/o/${membership.slug}`),
+      })
+    }
+
+    list.push(
+      {
+        key: 'action:orgs',
+        group: '操作',
+        title: '打开：组织总览',
+        icon: <LayoutGrid size={13} />,
+        keywords: 'orgs home 组织总览 首页',
+        run: () => navigate('/'),
+      },
+      {
+        key: 'action:theme-light',
+        group: '操作',
+        title: '切换主题：浅色',
+        icon: <Sun size={13} />,
+        keywords: 'theme light 主题 浅色',
+        run: () => setTheme('light'),
+      },
+      {
+        key: 'action:theme-dark',
+        group: '操作',
+        title: '切换主题：深色',
+        icon: <Moon size={13} />,
+        keywords: 'theme dark 主题 深色',
+        run: () => setTheme('dark'),
+      },
+    )
+
+    return list
+  }, [
+    org,
+    repo,
+    treeQuery.data,
+    commitsQuery.data,
+    submissionsQuery.data,
+    reposQuery.data,
+    meQuery.data,
+    membersQuery.data,
+    navigate,
+    setTheme,
+  ])
+
+  const filtered = useMemo(() => {
+    const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    if (tokens.length === 0) {
+      // 空输入时限制条目数量，避免一次性渲染过多
+      return results.slice(0, 40)
+    }
+    return results
+      .filter((item) => tokens.every((token) => item.keywords.toLowerCase().includes(token)))
+      .slice(0, 60)
+  }, [results, query])
+
+  // 查询变化后把选中项复位
+  useEffect(() => {
+    setActive(0)
+  }, [query])
+
+  useEffect(() => {
+    if (active >= filtered.length) setActive(Math.max(filtered.length - 1, 0))
+  }, [filtered.length, active])
+
+  useEffect(() => {
+    if (!open) return
+    const el = document.getElementById(`ide-search-item-${active}`)
+    el?.scrollIntoView({ block: 'nearest' })
+  }, [active, open])
+
+  if (!open) return null
+
+  const choose = (item: SearchResult | undefined) => {
+    if (!item) return
+    onClose()
+    item.run()
+  }
+
+  return (
+    <div
+      className="ide-search-overlay"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="ide-search-dialog" role="dialog" aria-label="Search Everywhere">
+        <div className="ide-search-head">
+          <Search size={16} />
+          <input
+            ref={inputRef}
+            className="ide-search-input"
+            value={query}
+            placeholder="搜索文件、修订、审批单、仓库、组织或操作…"
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                setActive((index) => (filtered.length ? (index + 1) % filtered.length : 0))
+              } else if (event.key === 'ArrowUp') {
+                event.preventDefault()
+                setActive((index) =>
+                  filtered.length ? (index - 1 + filtered.length) % filtered.length : 0,
+                )
+              } else if (event.key === 'Enter') {
+                event.preventDefault()
+                choose(filtered[active])
+              } else if (event.key === 'Escape') {
+                event.preventDefault()
+                onClose()
+              }
+            }}
+          />
+          <span className="ide-rev-chip">双击 Shift</span>
+        </div>
+
+        <div className="ide-search-list">
+          {filtered.length === 0 ? (
+            <div className="ide-search-empty">
+              {query.trim() ? `没有找到与“${query.trim()}”匹配的结果` : '开始输入即可搜索'}
+            </div>
+          ) : (
+            filtered.map((item, index) => {
+              const showGroup = index === 0 || filtered[index - 1]?.group !== item.group
+              return (
+                <div key={item.key}>
+                  {showGroup && <div className="ide-search-group">{item.group}</div>}
+                  <button
+                    id={`ide-search-item-${index}`}
+                    className={cn('ide-search-item', index === active && 'on')}
+                    onMouseMove={() => {
+                      if (index !== active) setActive(index)
+                    }}
+                    onClick={() => choose(item)}
+                  >
+                    <span className="ide-muted" style={{ display: 'grid', placeItems: 'center' }}>
+                      {item.icon}
+                    </span>
+                    <span className="s-title">{item.title}</span>
+                    {item.subtitle && <span className="s-sub">{item.subtitle}</span>}
+                  </button>
+                </div>
+              )
+            })
+          )}
+        </div>
+
+        <div className="ide-search-foot">
+          <span>↑↓ 选择</span>
+          <span>↵ 打开</span>
+          <span>esc 关闭</span>
+          <span style={{ marginLeft: 'auto' }}>
+            当前：{orgQuery.data?.org.name ?? org ?? '—'}
+            {repo ? ` / ${repo}` : ''}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}

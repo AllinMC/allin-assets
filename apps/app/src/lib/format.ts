@@ -40,6 +40,14 @@ export function previewKind(path: string): PreviewKind {
   return 'other'
 }
 
+const TEXT_EXT = new Set(['txt', 'md', 'json', 'yml', 'yaml', 'xml', 'csv', 'log', 'ini'])
+
+/** 是否可按纯文本展示（用于文本文件预览 / 对比） */
+export function isTextPath(path: string): boolean {
+  const ext = path.split('.').pop()?.toLowerCase() ?? ''
+  return TEXT_EXT.has(ext)
+}
+
 const MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -70,23 +78,23 @@ export function shortSha(sha: string): string {
 export const STATUS_META: Record<SubmissionStatus, { label: string; className: string }> = {
   draft: {
     label: '草稿',
-    className: 'bg-muted text-muted-foreground border-border',
+    className: 'ide-chip draft',
   },
   in_review: {
     label: '待审批',
-    className: 'bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-300',
+    className: 'ide-chip pending',
   },
   approved: {
     label: '已通过',
-    className: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30 dark:text-emerald-300',
+    className: 'ide-chip approved',
   },
   rejected: {
     label: '已拒绝',
-    className: 'bg-rose-500/15 text-rose-600 border-rose-500/30 dark:text-rose-300',
+    className: 'ide-chip rejected',
   },
   merged: {
     label: '已合并',
-    className: 'bg-sky-500/15 text-sky-600 border-sky-500/30 dark:text-sky-300',
+    className: 'ide-chip merged',
   },
 }
 
@@ -97,16 +105,16 @@ export const ACTION_META: Record<
   add: {
     label: '新增',
     letter: 'A',
-    className: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30 dark:text-emerald-300',
+    className: 'ide-stbox A',
   },
   modify: {
     label: '修改',
     letter: 'M',
-    className: 'bg-amber-500/15 text-amber-600 border-amber-500/30 dark:text-amber-300',
+    className: 'ide-stbox M',
   },
   delete: {
     label: '删除',
     letter: 'D',
-    className: 'bg-rose-500/15 text-rose-600 border-rose-500/30 dark:text-rose-300',
+    className: 'ide-stbox D',
   },
 }

@@ -19,6 +19,7 @@
 - 审批流 / 文件锁 / 审计（M5）：评审 approve / reject 与状态机校验；路径级文件锁（加锁 / 续期 / 过期回收 / `lock.force` 强制解锁）并阻塞他人提交与合并；关键操作审计日志（登录、成员变更、提交、评审、合并、锁）。
 - CLI `aa`（M6）：login / org / repo / clone / status / add / commit / log / diff / update / revert / lock；集中式工作副本（`.aa/` 元数据、清单、暂存）；`bun build --compile` 单文件可执行。
 - 用户端 Web（M7）：shadcn/ui + Tailwind v4 + Magic UI 动效；登录 / 注册、组织与仓库、文件浏览与预览（图片 / bbmodel 简化等距 / 音频）、上传并提交、审批通过 / 拒绝 / 合并、修订历史与差异。
+- 用户端 Web 界面重设计（M7）：IntelliJ IDEA（Islands）风格的桌面式工作台——标题栏（工程 / 主线切换、全局搜索、窗口控制）、双侧工具窗口 + 底部变更面板 + 状态栏，暗 / 亮主题 token 对齐 Islands 配色；仓库工作台整合项目文件树、图片 / 音频 / bbmodel / 文本预览、属性面板、审批队列与详情、变更列表；新增 Search Everywhere（双击 Shift / ⌘K，聚合搜索文件 / 修订 / 审批单 / 仓库 / 组织 / 操作）；新增版本控制视图（线性提交图谱 + log、提交详情与文件新旧对比）。
 
 ### 变更
 
