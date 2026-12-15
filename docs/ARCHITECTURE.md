@@ -68,7 +68,7 @@ AllinAssets/
 | `repos` | id, org_id, slug, name | 资产仓库 |
 | `revisions` | id, repo_id, number, message, author_id, created_at | 修订（每仓库自增 number） |
 | `tree_entries` | revision_id, path, kind, sha256, size | 某修订下的路径树 |
-| `objects` | sha256, size, storage, created_at | 内容寻址对象 |
+| `objects` | org_id, sha256, size, storage, created_at | 内容寻址对象（按组织隔离，`(org_id, sha256)` 主键） |
 | `submissions` | id, repo_id, author_id, title, description, status, base_revision | 审批单 |
 | `submission_changes` | submission_id, path, action, sha256 | 审批单的变更列表 |
 | `reviews` | submission_id, reviewer_id, verdict, comment | 评审记录 |
@@ -109,7 +109,7 @@ AllinAssets/
 
 ### 5.3 内容寻址与对象传输
 
-- 对象标识 = 内容 `sha256`；上传流式校验，写入后不可变；同内容自动去重。
+- 对象标识 = 内容 `sha256`；按**组织隔离**（`objects` 以 `(org_id, sha256)` 为主键，同一内容在不同组织各存一份）；上传流式校验，写入后不可变；同组织内同内容自动去重。
 - 对象存储布局：`{STORAGE_ROOT}/orgs/{orgId}/objects/{ab}/{cd}/{sha256}`（本地驱动；S3 驱动同构键）。
 - 传输协议类似 LFS 的 batch：`POST objects/batch` 换上传 / 下载地址 → `PUT` / `GET`（支持 `Range`）。
 

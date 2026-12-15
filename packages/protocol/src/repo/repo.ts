@@ -14,3 +14,12 @@ export const createRepoRequestSchema = z.object({
   slug: slugSchema,
   name: z.string().min(1).max(128),
 })
+
+/** 仓库详情（响应；latestRevision = 0 表示尚无修订） */
+export const repoInfoSchema = z.object({
+  id: ulidSchema,
+  orgId: ulidSchema,
+  slug: slugSchema,
+  name: z.string().min(1).max(128),
+  latestRevision: z.number().int().nonnegative(),
+})

@@ -1,11 +1,18 @@
 import { Hono } from 'hono'
 import type { AppDb } from '../../infrastructure/db/client'
+import type { StorageDriver } from '../../infrastructure/storage/driver'
 import { adminRoutes } from './routes/admin'
 import { authRoutes } from './routes/auth'
+import { objectRoutes } from './routes/objects'
 import { orgRoutes } from './routes/orgs'
+import { repoRoutes } from './routes/repos'
+
+export interface AppDeps {
+  storage: StorageDriver
+}
 
 /** 创建 Hono 应用（不启动监听，便于测试） */
-export function createApp(db: AppDb) {
+export function createApp(db: AppDb, deps: AppDeps) {
   const app = new Hono()
 
   // 健康检查：进程存活即 200
@@ -16,6 +23,8 @@ export function createApp(db: AppDb) {
 
   app.route('/api/v1/auth', authRoutes(db))
   app.route('/api/v1/orgs', orgRoutes(db))
+  app.route('/api/v1/orgs', repoRoutes(db))
+  app.route('/api/v1/orgs', objectRoutes(db, deps.storage))
   app.route('/api/v1/admin', adminRoutes(db))
 
   return app
