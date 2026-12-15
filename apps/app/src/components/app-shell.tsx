@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Boxes, ChevronDown, LayoutGrid, LogOut, Moon, Sun } from 'lucide-react'
-import { useTheme } from '@allin-assets/ui'
+import { Boxes, ChevronDown, LayoutGrid, LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { useTheme, type Theme } from '@allin-assets/ui'
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api, ApiError, type Membership, type User } from '@allin-assets/api-client'
 import { ROLE_LABEL } from '@/lib/permissions'
@@ -13,6 +13,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@allin-assets/ui'
@@ -67,16 +69,32 @@ function OrgSwitcher({ orgs, currentOrg }: { orgs: Membership[]; currentOrg?: st
 }
 
 function ThemeToggle() {
-  const { resolvedTheme, setTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
+  const icon = theme === 'light' ? <Sun /> : theme === 'dark' ? <Moon /> : <Monitor />
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label="切换主题"
-      onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-    >
-      {resolvedTheme === 'dark' ? <Sun /> : <Moon />}
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label="切换主题（浅色 / 深色 / 跟随系统）">
+          {icon}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-40">
+        <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
+          <DropdownMenuRadioItem value="light">
+            <Sun />
+            浅色
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">
+            <Moon />
+            深色
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system">
+            <Monitor />
+            跟随系统
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
