@@ -6,14 +6,14 @@ import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { api, ApiError } from '@/lib/api'
+import { api, ApiError } from '@allin-assets/api-client'
 import { formatBytes } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { RoleBadge } from '@/components/app-shell'
 import { StatCard } from '@/components/stat-card'
-import { BlurFade } from '@/components/ui/blur-fade'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { BlurFade } from '@allin-assets/ui'
+import { Badge } from '@allin-assets/ui'
+import { Button } from '@allin-assets/ui'
 import {
   Dialog,
   DialogContent,
@@ -22,12 +22,12 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { MagicCard } from '@/components/ui/magic-card'
-import { NumberTicker } from '@/components/ui/number-ticker'
-import { Skeleton } from '@/components/ui/skeleton'
+} from '@allin-assets/ui'
+import { Input } from '@allin-assets/ui'
+import { Label } from '@allin-assets/ui'
+import { MagicCard } from '@allin-assets/ui'
+import { NumberTicker } from '@allin-assets/ui'
+import { Skeleton } from '@allin-assets/ui'
 
 const repoSchema = z.object({
   slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,31}$/, '小写字母 / 数字 / 连字符，2~32 位'),

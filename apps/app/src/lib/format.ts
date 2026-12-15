@@ -1,4 +1,4 @@
-import type { ChangeAction, SubmissionStatus } from './api'
+import type { ChangeAction, SubmissionStatus } from '@allin-assets/api-client'
 
 /** 字节数格式化 */
 export function formatBytes(bytes: number): string {

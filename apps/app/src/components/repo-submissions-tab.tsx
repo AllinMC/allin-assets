@@ -2,29 +2,22 @@ import { useQuery } from '@tanstack/react-query'
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
 import { Inbox, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { api, type Member, type Role, type Submission, type SubmissionStatus } from '@/lib/api'
+import {
+  api,
+  type Member,
+  type Role,
+  type Submission,
+  type SubmissionStatus,
+} from '@allin-assets/api-client'
 import { formatTime, STATUS_META } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { SubmissionDetailDialog } from '@/components/submission-detail-dialog'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Badge } from '@allin-assets/ui'
+import { Button } from '@allin-assets/ui'
+import { Card } from '@allin-assets/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@allin-assets/ui'
+import { Skeleton } from '@allin-assets/ui'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@allin-assets/ui'
 
 const features = tableFeatures({})
 const helper = createColumnHelper<typeof features, Submission>()

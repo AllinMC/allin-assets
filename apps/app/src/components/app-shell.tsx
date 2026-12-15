@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Boxes, ChevronDown, LayoutGrid, LogOut, Moon, Sun } from 'lucide-react'
-import { useTheme } from '@/lib/theme'
+import { useTheme } from '@allin-assets/ui'
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
-import { api, ApiError, type Membership, type User } from '@/lib/api'
+import { api, ApiError, type Membership, type User } from '@allin-assets/api-client'
 import { ROLE_LABEL } from '@/lib/permissions'
-import { cn } from '@/lib/utils'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { DotPattern } from '@/components/ui/dot-pattern'
+import { cn } from '@allin-assets/ui'
+import { Badge } from '@allin-assets/ui'
+import { Button } from '@allin-assets/ui'
+import { DotPattern } from '@allin-assets/ui'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,15 +15,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
+} from '@allin-assets/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@allin-assets/ui'
+import { Skeleton } from '@allin-assets/ui'
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)

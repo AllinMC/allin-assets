@@ -1,4 +1,4 @@
-import type { Role } from './api'
+import type { Role } from '@allin-assets/api-client'
 
 export type Permission =
   | 'org.settings'

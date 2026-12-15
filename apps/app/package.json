@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@allin-assets/api-client": "workspace:*",
+    "@allin-assets/ui": "workspace:*",
     "@fontsource-variable/geist": "^5.3.1",
     "@hookform/resolvers": "^7.0.20",
     "@tanstack/react-query": "^5.108.7",

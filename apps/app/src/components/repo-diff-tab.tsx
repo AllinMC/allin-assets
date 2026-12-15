@@ -1,18 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { GitCompare } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api } from '@/lib/api'
+import { api } from '@allin-assets/api-client'
 import { ACTION_META, formatBytes } from '@/lib/format'
-import { Badge } from '@/components/ui/badge'
-import { Card } from '@/components/ui/card'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Badge } from '@allin-assets/ui'
+import { Card } from '@allin-assets/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@allin-assets/ui'
+import { Skeleton } from '@allin-assets/ui'
 
 /** 仓库 · 差异 tab：两个修订之间的 add / modify / delete */
 export function RepoDiffTab({

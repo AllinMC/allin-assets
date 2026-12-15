@@ -24,11 +24,12 @@
 
 - 初始化：Tailwind v4（`@tailwindcss/vite`）+ tsconfig `paths` 别名 `@/*` → 运行 `bun x shadcn@latest init -y -b radix -p nova` 生成 `components.json` 与主题变量；组件用 `bun x shadcn@latest add ...` 安装；Magic UI 用 shadcn registry URL 安装（`https://magicui.design/r/<name>.json`）。
 - 页面：`src/pages/{login,orgs,org,repo}-page.tsx`；组件：`app-shell`、`repo-files-tab`、`repo-submissions-tab`、`submission-detail-dialog`、`new-submission-dialog`、`bbmodel-preview`、`repo-commits-tab`、`repo-diff-tab`、`stat-card`。
-- 库：`src/lib/{api,format,permissions,theme}.ts(x)`。
+- 共享包：shadcn/ui + Magic UI 组件放在 `packages/ui`（`src/components`、`src/lib/{utils,theme}`、`src/styles.css`），API 客户端放在 `packages/api-client`；`apps/app` 通过 `@allin-assets/ui` / `@allin-assets/api-client` 引用（业务库 `src/lib/{format,permissions}`）。
 
 ## 4. 任务拆分
 
 - [x] Tailwind v4 + shadcn CLI 初始化（`radix-nova` / preset `nova`）
+- [x] 抽共享包：`packages/ui`（组件 + 主题）与 `packages/api-client`（类型化客户端）
 - [x] shadcn 基础组件 + Magic UI 动效组件
 - [x] API 客户端 / 格式化 / 权限 / 主题
 - [x] 布局壳 + 登录页 + 组织页 + 仓库页

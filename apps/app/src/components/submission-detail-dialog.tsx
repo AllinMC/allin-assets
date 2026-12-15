@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, GitMerge, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { api } from '@/lib/api'
+import { api } from '@allin-assets/api-client'
 import { ACTION_META, formatTime, STATUS_META } from '@/lib/format'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@allin-assets/ui'
+import { Button } from '@allin-assets/ui'
 import {
   Dialog,
   DialogContent,
@@ -13,10 +13,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Separator } from '@/components/ui/separator'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
+} from '@allin-assets/ui'
+import { Separator } from '@allin-assets/ui'
+import { Skeleton } from '@allin-assets/ui'
+import { Textarea } from '@allin-assets/ui'
 
 export function SubmissionDetailDialog({
   open,

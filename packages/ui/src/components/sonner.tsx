@@ -1,6 +1,6 @@
 'use client'
 
-import { useTheme } from '@/lib/theme'
+import { useTheme } from '../lib/theme'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 import {
   CircleCheckIcon,

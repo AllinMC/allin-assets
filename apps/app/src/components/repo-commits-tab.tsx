@@ -1,10 +1,10 @@
 import { Clock, GitCommitHorizontal } from 'lucide-react'
-import type { Revision } from '@/lib/api'
+import type { Revision } from '@allin-assets/api-client'
 import { formatTime } from '@/lib/format'
-import { BlurFade } from '@/components/ui/blur-fade'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { BlurFade } from '@allin-assets/ui'
+import { Badge } from '@allin-assets/ui'
+import { Button } from '@allin-assets/ui'
+import { Card } from '@allin-assets/ui'
 
 /** 仓库 · 修订历史 tab */
 export function RepoCommitsTab({

@@ -12,7 +12,7 @@
 - 用户端 `apps/app`：React + Vite SPA（浏览器直接用；后续可被 Electron 壳加载）。
 - 管理端 `apps/admin`：独立用户体系的平台管理界面。
 - CLI `apps/cli`：`aa` 命令，git 风格命令、集中式工作副本。
-- 共享包 `packages/{protocol,api-client,ui}`：zod 契约、类型化客户端、shadcn/ui 组件。
+- 共享包 `packages/{protocol,api-client,ui}`：zod 契约、类型化 API 客户端、shadcn/ui + Magic UI 组件与 Tailwind 主题。
 
 ## 能力
 
@@ -29,18 +29,18 @@
 ```
 apps/
   server/     # Bun + Hono 服务端
-  app/        # 用户端 SPA
+  app/        # 用户端 SPA（shadcn/ui + Magic UI）
   admin/      # 管理端 SPA
   cli/        # aa CLI
   desktop/    # Electron 壳（P2）
 packages/
-  protocol/   # zod 契约
-  api-client/ # API 客户端
-  ui/         # 共享组件
-docs/         # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
+  protocol/    # zod 契约
+  api-client/  # 类型化 API 客户端
+  ui/          # shadcn/ui + Magic UI 组件、Tailwind 主题
+docs/          # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 ```
 
-> 上述 `apps/`、`packages/` 目录尚未创建，当前仓库仅有文档与治理脚手架。
+> 已实现：server / app / cli / protocol / api-client / ui（M1–M7）；`apps/admin` 仍为骨架（M8），`apps/desktop` 为 P2。
 
 ## 文档导航
 

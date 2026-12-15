@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Skeleton } from '@allin-assets/ui'
 
 type Vec3 = [number, number, number]
 

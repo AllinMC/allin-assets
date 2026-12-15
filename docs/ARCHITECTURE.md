@@ -15,13 +15,13 @@ AllinAssets 是一个**集中式、多租户的游戏资产管理平台**：服�
 
 ```
 apps/server     Bun + Hono：HTTP API + 静态资源（用户端 / 管理端 SPA）
-apps/app        用户端 SPA（React + Vite + shadcn/ui）
+apps/app        用户端 SPA（React + Vite + Tailwind v4 + shadcn/ui + Magic UI）
 apps/admin      管理端 SPA（独立用户体系）
 apps/cli        CLI `aa`（TypeScript，bun build --compile 单文件）
 apps/desktop    Electron 壳（P2，加载 apps/app 的 SPA）
 packages/protocol    zod 契约（请求 / 响应 / 枚举），前后端共享
 packages/api-client  类型化 API 客户端（基于 protocol）
-packages/ui          shadcn/ui 组件 + Tailwind 主题（用户端与管理端共用）
+packages/ui          shadcn/ui 组件 + Magic UI 动效组件 + Tailwind 主题（用户端与管理端共用）
 ```
 
 依赖方向：`apps/* → packages/*`，单向，`packages/*` 不依赖 `apps/*`；`apps/app` 与 `apps/admin` 互不依赖。
@@ -38,14 +38,15 @@ AllinAssets/
 │   │       ├── application/   # 应用层：用例 / 数据访问（按上下文分目录）
 │   │       ├── infrastructure/# 基础设施：db / crypto / ids
 │   │       └── interfaces/http/# 接口层：app、*context、http-error、routes/
-│   ├── app/             # 用户端 SPA（React + Vite + shadcn/ui）
+│   ├── app/             # 用户端 SPA（React + Vite + Tailwind v4 + shadcn/ui + Magic UI）
+│   │   └── src/         # pages / components / lib（业务：format / permissions 等）
 │   ├── admin/           # 管理端 SPA（独立用户体系）
 │   ├── cli/             # CLI `aa`（TypeScript → bun build --compile）
 │   └── desktop/         # Electron 壳（P2）
 ├── packages/
 │   ├── protocol/        # zod 契约：按上下文分目录（common/auth/admin/org/repo/submission/object/lock）
-│   ├── api-client/      # 类型化 API 客户端
-│   └── ui/              # shadcn/ui 组件 + Tailwind 主题
+│   ├── api-client/      # 类型化 API 客户端（api / 类型 / objectUrl / sha256Hex）
+│   └── ui/              # shadcn/ui + Magic UI 组件（src/components）+ Tailwind 主题（src/styles.css）
 └── docs/                # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 ```
 
@@ -319,8 +320,6 @@ AllinAssets/
 │   ├── cli/       # CLI `aa`
 │   └── desktop/   # Electron 壳（P2）
 ├── packages/
-│   ├── protocol/  # zod 契约
-│   ├── api-client/
-│   └── ui/        # shadcn/ui 组件
+│   └── protocol/  # zod 契约
 └── docs/
 ```

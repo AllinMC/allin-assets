@@ -2,10 +2,10 @@ import { useMutation } from '@tanstack/react-query'
 import { FileUp, X } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { api, sha256Hex, type SubmissionChange } from '@/lib/api'
+import { api, sha256Hex, type SubmissionChange } from '@allin-assets/api-client'
 import { ACTION_META } from '@/lib/format'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Badge } from '@allin-assets/ui'
+import { Button } from '@allin-assets/ui'
 import {
   Dialog,
   DialogContent,
@@ -13,10 +13,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+} from '@allin-assets/ui'
+import { Input } from '@allin-assets/ui'
+import { Label } from '@allin-assets/ui'
+import { Textarea } from '@allin-assets/ui'
 
 interface UploadRow {
   id: number

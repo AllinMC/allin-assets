@@ -9,23 +9,17 @@ import {
   Upload,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { api, objectUrl, type Revision, type TreeEntry } from '@/lib/api'
+import { api, objectUrl, type Revision, type TreeEntry } from '@allin-assets/api-client'
 import { formatBytes, mimeForPath, previewKind } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { cn } from '@allin-assets/ui'
 import { BbmodelPreview } from '@/components/bbmodel-preview'
 import { NewSubmissionDialog } from '@/components/new-submission-dialog'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@allin-assets/ui'
+import { Card } from '@allin-assets/ui'
+import { Input } from '@allin-assets/ui'
+import { ScrollArea } from '@allin-assets/ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@allin-assets/ui'
+import { Skeleton } from '@allin-assets/ui'
 
 function EntryIcon({ path }: { path: string }) {
   const kind = previewKind(path)
