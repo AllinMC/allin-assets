@@ -32,7 +32,7 @@ packages/ui          shadcn/ui 组件 + Tailwind 主题（用户端与管理端�
 AllinAssets/
 ├── apps/
 │   ├── server/          # Bun + Hono 服务端
-│   │   └── src/         # DDD-lite 分层：domain / application / infrastructure / interfaces
+│   │   └── src/         # 分层：domain / application / infrastructure / interfaces
 │   │       ├── index.ts       # 组合根：建 DB → 迁移 → 引导 → 启动
 │   │       ├── domain/        # 领域层：纯业务规则（无 IO、无框架）
 │   │       ├── application/   # 应用层：用例 / 数据访问（按上下文分目录）
@@ -49,7 +49,7 @@ AllinAssets/
 └── docs/                # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 ```
 
-服务端分层与分包规则见 [`.claude/rules/package-structure.md`](../.claude/rules/package-structure.md)（DDD-lite：`interfaces → application → domain`，`application → infrastructure`）。
+服务端分层与分包规则见 [`.claude/rules/package-structure.md`](../.claude/rules/package-structure.md)。
 
 包名：`@allin-assets/protocol`、`@allin-assets/api-client`、`@allin-assets/ui`；包管理器统一用 bun workspaces。
 
