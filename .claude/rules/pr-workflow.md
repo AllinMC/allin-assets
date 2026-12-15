@@ -20,7 +20,8 @@
 
 - PR 合入 `master` **一律用 Squash merge**，把 PR 的提交压成 `master` 上的一条提交。
 - **Squash 后的 commit message 必须总结 PR 内容**：
-  - 标题：`<type>(<scope>): <中文描述>`（Conventional Commits，简体中文，结尾不加句号）；
+  - 标题：`<type>(<scope>): <中文描述> (#<PR编号>)`（Conventional Commits，简体中文，结尾不加句号）；
+  - **PR 编号放在标题末尾**（GitHub 标准格式 `(#N)`，如 `feat: 实现账号体系（M2） (#29)`）：这是 **Squash merge 时的提交标题**要求，不是创建 PR 时的标题（PR 标题本身不带编号）。用 `gh pr merge --squash` 或自填标题时要手动补上 ` (#N)`（不自填时 GitHub 默认标题会自动带）；
   - 正文：用 `-` 列要点，说明为什么改与改动要点；
   - 不使用 GitHub 默认的 "Merge pull request #N …" 标题。
 - GitHub 仓库设置：只启用 squash merge（关闭 merge commit 与 rebase merge）。
@@ -39,4 +40,4 @@
 
 ## 红线（出现即停止并先确认）
 
-绕过 PR 直接推 `master`（除「简单文档」「发布版本」两个例外）· 一个 PR 塞多个意图 · 用 merge commit / rebase merge 合 PR · squash 提交信息不总结 PR 内容 · 对 `master` 做 force push。
+绕过 PR 直接推 `master`（除「简单文档」「发布版本」两个例外）· 一个 PR 塞多个意图 · 用 merge commit / rebase merge 合 PR · squash 提交信息不总结 PR 内容 · squash 提交标题末尾漏掉 PR 编号 · 对 `master` 做 force push。
