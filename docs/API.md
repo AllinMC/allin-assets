@@ -1,0 +1,84 @@
+# 接口契约：AllinAssets
+
+> 对外接口的单一真源。始终原地更新到当前契约。
+
+## 1. 通用约定
+
+- 协议：HTTPS JSON REST，基路径 `/api/v1`。
+- 认证：用户端 Web 用会话 Cookie（`allin_session`）；CLI 用 `Authorization: Bearer <token>`；管理端使用独立的 `admin_session` 会话体系（`/api/v1/admin/*`）。
+- 多租户：租户级资源一律走 `/api/v1/orgs/{org}/...`，`{org}` 为组织 slug；跨组织访问统一按 404 处理。
+- 时间：ISO 8601（UTC）。
+- 分页：`?limit=&cursor=`，响应 `{ "items": [...], "nextCursor": "..." }`。
+- 请求与响应体使用 JSON；二进制对象流用 `application/octet-stream`。
+
+## 2. 错误约定
+
+统一结构：
+
+```json
+{ "error": { "code": "FORBIDDEN", "message": "…", "details": {} } }
+```
+
+- `401 UNAUTHENTICATED`：未登录、令牌无效或过期。
+- `403 FORBIDDEN`：已登录但无权限（角色不足）。
+- `404 NOT_FOUND`：资源不存在（含跨租户访问，统一按 404 处理）。
+- `409 CONFLICT`：状态冲突（如重复审批、已被锁）。
+- `422 VALIDATION_FAILED`：请求体校验失败（zod）、sha256 不匹配等。
+
+## 3. 端点 / 方法
+
+### 认证（用户端）
+
+- **POST** `/api/v1/auth/register`：`{ email, password, displayName }` → `{ user }`。
+- **POST** `/api/v1/auth/login`：`{ email, password }` → 设置会话 Cookie。
+- **POST** `/api/v1/auth/logout`：清除会话。
+- **GET** `/api/v1/auth/me` → 当前用户与所属组织。
+- **POST** `/api/v1/auth/tokens`：`{ name, expiresAt? }` → `{ id, token }`（明文只返回一次）。
+- **GET** `/api/v1/auth/tokens` / **DELETE** `/api/v1/auth/tokens/{id}`。
+
+### 组织（租户）
+
+- **GET** `/api/v1/orgs`：我所属的组织。
+- **POST** `/api/v1/orgs`：`{ slug, name }` 创建组织（创建者为 owner）。
+- **GET** `/api/v1/orgs/{org}`：组织信息。
+- **GET** `/api/v1/orgs/{org}/members`：成员列表。
+- **POST** `/api/v1/orgs/{org}/members`：`{ email | userId, role }` 添加成员。
+- **PATCH** `/api/v1/orgs/{org}/members/{userId}`：`{ role }`。
+- **DELETE** `/api/v1/orgs/{org}/members/{userId}`。
+
+### 仓库
+
+- **GET** `/api/v1/orgs/{org}/repos`：仓库列表。
+- **POST** `/api/v1/orgs/{org}/repos`：`{ slug, name }` 创建仓库。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}`：仓库信息（含最新修订号）。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/tree?rev=&path=`：某修订的路径树。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/commits?limit=`：修订历史。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/commits/{rev}`：单个修订。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/diff?from=&to=`：两个修订间的差异。
+
+### 对象传输
+
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/objects/batch`：`{ operation: "upload"|"download", objects: [{ sha256, size }] }` → `{ objects: [{ sha256, actions: { upload?: { href }, download?: { href } } }] }`。
+- **PUT** `/api/v1/orgs/{org}/repos/{repo}/objects/{sha256}`：流式上传；服务端校验摘要，失败 422。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/objects/{sha256}`：下载（支持 `Range`）。
+
+### 提交与审批
+
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions`：`{ title, description?, baseRevision, changes: [{ path, action: "add"|"modify"|"delete", sha256? }] }` → `{ id, status: "in_review" }`。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/submissions?status=`：审批单列表。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}`：详情。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/reviews`：`{ verdict: "approve"|"reject", comment? }`。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/submissions/{id}/merge`：通过后合入主线，生成新修订。
+
+### 文件锁
+
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/locks`
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/locks`：`{ path }` — 独占锁定。
+- **DELETE** `/api/v1/orgs/{org}/repos/{repo}/locks/{id}`：解锁。
+
+### 管理端（独立用户体系，`/api/v1/admin/*`）
+
+- **POST** `/api/v1/admin/login` / **POST** `/api/v1/admin/logout`
+- **GET** `/api/v1/admin/orgs`：组织列表
+- **GET** `/api/v1/admin/admin-users`：管理员账号
+- **GET** `/api/v1/admin/audit-logs`：审计日志

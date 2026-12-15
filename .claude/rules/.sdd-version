@@ -1,0 +1,5 @@
+# SDD 治理来源戳（供 sdd-sync-governance 增量升级治理用）
+source-skill: init-sdd-project
+installed-date: 2026-12-15
+template-version: 0.1.0
+note: 本地 sdd-skills 目录未提供 .claude-plugin/plugin.json，无法记录精确的 sdd-skills 版本与 commit；升级治理时按模板 diff 比对。

@@ -1,0 +1,145 @@
+# 架构设计：AllinAssets
+
+> 系统当前真貌（HOW）。始终原地更新到现状；结构 / 机制变了就改它。
+
+## 1. 定位与边界
+
+AllinAssets 是一个**集中式、多租户的游戏资产管理平台**：服务端是唯一真源，客户端（用户端 Web、CLI、管理端，以及后续的 Electron 壳）通过 HTTPS API 读写。
+
+- 管的是：贴图 / 图片、模型（`.bbmodel` 等）、字体、音效等二进制资产。
+- 不管：代码托管（仍在 GitHub / GitLab）、通用 Git 仓库服务、实时协同编辑。
+
+与外部系统的边界：对象存储后端（本地磁盘 / S3 兼容 / 后续第三方云盘）只负责字节存储。
+
+## 2. 模块与依赖
+
+```
+apps/server     Bun + Hono：HTTP API + 静态资源（用户端 / 管理端 SPA）
+apps/app        用户端 SPA（React + Vite + shadcn/ui）
+apps/admin      管理端 SPA（独立用户体系）
+apps/cli        CLI `aa`（TypeScript，bun build --compile 单文件）
+apps/desktop    Electron 壳（P2，加载 apps/app 的 SPA）
+packages/protocol    zod 契约（请求 / 响应 / 枚举），前后端共享
+packages/api-client  类型化 API 客户端（基于 protocol）
+packages/ui          shadcn/ui 组件 + Tailwind 主题（用户端与管理端共用）
+```
+
+依赖方向：`apps/* → packages/*`，单向，`packages/*` 不依赖 `apps/*`；`apps/app` 与 `apps/admin` 互不依赖。
+
+> 当前仓库仅完成文档与治理脚手架初始化，上述目录待创建。
+
+## 3. 数据模型
+
+| 表 | 关键字段 | 说明 |
+|---|---|---|
+| `orgs` | id, slug, name | 租户 |
+| `users` | id, email, display_name, password_hash | 用户端账号 |
+| `org_members` | org_id, user_id, role | 账号在组织内的角色 |
+| `repos` | id, org_id, slug, name | 资产仓库 |
+| `revisions` | id, repo_id, number, message, author_id, created_at | 修订（每仓库自增 number） |
+| `tree_entries` | revision_id, path, kind, sha256, size | 某修订下的路径树 |
+| `objects` | sha256, size, storage, created_at | 内容寻址对象 |
+| `submissions` | id, repo_id, author_id, title, description, status, base_revision | 审批单 |
+| `submission_changes` | submission_id, path, action, sha256 | 审批单的变更列表 |
+| `reviews` | submission_id, reviewer_id, verdict, comment | 评审记录 |
+| `locks` | repo_id, path, holder_id, expires_at | 文件锁 |
+| `tokens` | id, user_id, token_hash, expires_at | CLI 令牌 |
+| `sessions` | id, user_id, expires_at | 用户端 Web 会话 |
+| `admin_users` / `admin_sessions` | ... | **管理端独立用户体系** |
+| `audit_logs` | id, org_id, actor, action, target, created_at | 审计日志 |
+
+所有业务表带 `org_id`（租户隔离列）；对象存储按 org 前缀隔离。
+
+## 4. 接口
+
+见 [`docs/API.md`](API.md)。概览：`/api/v1/auth/*`（用户端认证）、`/api/v1/orgs/{org}/...`（租户资源）、`/api/v1/admin/*`（管理端，独立会话）。
+
+## 5. 关键机制
+
+### 5.1 请求管道
+
+```
+请求 → Hono 路由
+  → 认证：用户端会话 Cookie（allin_session） / CLI Bearer 令牌 / 管理端独立会话（admin_session）
+  → 解析 org（路径参数 {org}）→ 成员校验 → 角色 → 权限点判定
+  → zod 校验（请求体 / 查询参数）
+  → handler（写操作在事务内）
+  → 审计日志
+```
+
+### 5.2 集中式工作副本
+
+- `aa clone` / `aa checkout`：把某修订的树拉到本地，并写 `.aa/` 元数据：
+  - `.aa/config.json`：repo、org、remote
+  - `.aa/manifest.json`：base revision + `path → { sha256, size }`
+- `aa status`：本地文件与基线对比（新增 / 修改 / 删除）。
+- `aa add` / `aa commit`：上传差异对象，创建审批单（submission）。
+- `aa update`：拉最新修订；本地有未提交改动且会冲突时**拒绝**而不是覆盖。
+- 客户端**不保存历史**。
+
+### 5.3 内容寻址与对象传输
+
+- 对象标识 = 内容 `sha256`；上传流式校验，写入后不可变；同内容自动去重。
+- 对象存储布局：`{STORAGE_ROOT}/orgs/{orgId}/objects/{ab}/{cd}/{sha256}`（本地驱动；S3 驱动同构键）。
+- 传输协议类似 LFS 的 batch：`POST objects/batch` 换上传 / 下载地址 → `PUT` / `GET`（支持 `Range`）。
+
+### 5.4 修订与提交
+
+- 每次 merge 在仓库内生成自增 `number`（r1, r2, …）；树与对象引用在事务内原子生效。
+- 并发提交时修订号不得重复。
+- `log` / `show` / `diff` 读服务端修订数据。
+
+### 5.5 审批状态机
+
+`draft → in_review → approved → merged`；`rejected` 回到作者，可修改后再提。
+只有 `approved` 才能 `merge` 为正式修订；非法迁移必须拒绝。
+
+### 5.6 多租户与权限
+
+- `org_id` 贯穿所有查询；跨组织访问返回 404。
+- 角色矩阵（服务端中间件统一判定，前端只做展示）：
+
+| 操作 | owner | admin | reviewer | artist |
+|---|---|---|---|---|
+| 查看 / 下载 | ✓ | ✓ | ✓ | ✓ |
+| 上传、提交、加锁 | ✓ | ✓ | ✓ | ✓ |
+| 审批通过 / 拒绝 | ✓ | ✓ | ✓ | — |
+| 成员与角色管理 | ✓ | ✓ | — | — |
+| 组织设置 / 仓库创建 | ✓ | ✓ | — | — |
+
+### 5.7 鉴权
+
+- 用户端 Web：会话 Cookie（`allin_session`）；CLI：`Authorization: Bearer <token>`。
+- **管理端独立用户体系**：`admin_users` + `admin_sessions`，`/api/v1/admin/*`，与用户端账号互不混用。
+
+### 5.8 存储后端抽象
+
+`StorageDriver { put, get(Range), stat, delete }`；P1 实现 local 与 S3 兼容驱动。
+
+### 5.9 锁与审计
+
+- `locks`：路径级独占锁，带过期时间；他人持锁时禁止修改 / 提交。
+- `audit_logs`：登录、提交、审批、权限变更等关键操作。
+
+## 6. 部署
+
+AllinAssets 是自部署产品：域名 / 对外地址由部署方自行决定，文档不写死具体域名。
+
+- 单机单进程：`bun run apps/server/src/index.ts`（Bun.serve 同时下发 API 与已构建的 SPA 静态文件）。
+- 数据：`bun:sqlite` 数据库文件 + 对象存储目录（或 S3 兼容桶）。
+- 配置：环境变量（`PORT`、`DATABASE_PATH`、`STORAGE_DRIVER`、`STORAGE_ROOT`、`S3_*`、`PUBLIC_URL`）。
+- 对外地址：同源提供 用户端 `/`、管理端 `/admin`、API `/api/v1`；`PUBLIC_URL` 由部署方设置为自己的地址。
+- 测试期：`cloudflared tunnel --url http://localhost:3000` 暴露 https 地址。
+- 正式：反向代理 + HTTPS，服务端只监听 `127.0.0.1:3000`。
+
+## 7. 关键裁决与不做项
+
+- [ADR-0001](adr/0001-full-stack-typescript-bun.md)：全栈 TypeScript + Bun 运行时
+- [ADR-0002](adr/0002-centralized-versioning.md)：集中式版本模型（服务端唯一真源）
+- [ADR-0003](adr/0003-content-addressed-object-storage.md)：内容寻址对象存储 + 可插拔存储后端
+- [ADR-0004](adr/0004-multi-tenant-org-and-admin.md)：多租户以组织为边界、管理端独立用户体系
+- [ADR-0005](adr/0005-shadcn-ui-component-library.md)：统一组件库 shadcn/ui + Tailwind
+- [ADR-0006](adr/0006-shared-spa-web-electron.md)：用户端 Web 与 Electron 共用同一套 SPA
+- [ADR-0007](adr/0007-submission-approval-workflow.md)：提交入主线经由审批单（submission）
+
+当前不做：代码托管、Git 协议兼容、实时协同编辑、计费系统。

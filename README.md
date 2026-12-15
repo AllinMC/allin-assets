@@ -1,0 +1,71 @@
+# AllinAssets
+
+> 集中式、多租户的游戏资产管理平台：服务端为唯一真源，提供 git 式 CLI、审批流、资产预览与可插拔存储后端。
+
+## 状态
+
+**开发中** —— 当前为文档与治理脚手架初始化（v0.1.0），代码尚未开始。
+
+## 架构一览
+
+- 后端 `apps/server`：Bun + Hono + Drizzle + bun:sqlite，同时下发 API 与前端静态资源。
+- 用户端 `apps/app`：React + Vite SPA（浏览器直接用；后续可被 Electron 壳加载）。
+- 管理端 `apps/admin`：独立用户体系的平台管理界面。
+- CLI `apps/cli`：`aa` 命令，git 风格命令、集中式工作副本。
+- 共享包 `packages/{protocol,api-client,ui}`：zod 契约、类型化客户端、shadcn/ui 组件。
+
+## 能力
+
+- 多租户组织（org）→ 账号 → 角色 → 权限分级
+- 仓库、修订、内容寻址对象存储（sha256）
+- 集中式工作副本与 `aa` CLI（clone / status / add / commit / log / diff / update）
+- 审批流（submission → review → merge）
+- 资产预览：图片 / 模型（bbmodel）/ 音频
+- 存储后端：本地磁盘、S3 兼容（可插拔）
+- 管理端（独立用户体系）
+
+## 结构
+
+```
+apps/
+  server/     # Bun + Hono 服务端
+  app/        # 用户端 SPA
+  admin/      # 管理端 SPA
+  cli/        # aa CLI
+  desktop/    # Electron 壳（P2）
+packages/
+  protocol/   # zod 契约
+  api-client/ # API 客户端
+  ui/         # 共享组件
+docs/         # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
+```
+
+> 上述 `apps/`、`packages/` 目录尚未创建，当前仓库仅有文档与治理脚手架。
+
+## 文档导航
+
+- 需求：[`docs/PRD.md`](docs/PRD.md)
+- 架构：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- 接口：[`docs/API.md`](docs/API.md)
+- 运维：[`docs/OPERATIONS.md`](docs/OPERATIONS.md)
+- 安全：[`SECURITY.md`](SECURITY.md)
+- 决策：[`docs/adr/`](docs/adr/)
+- 演进与维护：[`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md)
+- 变更史：[`CHANGELOG.md`](CHANGELOG.md)
+
+## 快速开始
+
+```bash
+bun install
+bun run apps/server/src/index.ts
+```
+
+> 代码尚未开始；这是规划中的启动方式。
+
+## 约定
+
+协作与提交约定见 [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) 与 [`.claude/rules/`](.claude/rules/)。
+
+## 许可
+
+内部项目，保留所有权利。见 [`LICENSE`](LICENSE)。
