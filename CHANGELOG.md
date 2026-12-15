@@ -17,6 +17,7 @@
 - 仓库 / 对象存储 / 传输（M3）：组织下创建仓库与路径树；内容寻址对象存储（按组织隔离、sha256 去重与上传校验）；可插拔 `StorageDriver`（local 磁盘 + S3 兼容）；`objects/batch` + `PUT/GET`（Range）；组织配额校验（403 `QUOTA_EXCEEDED`）。
 - 提交与修订（M4）：审批单创建 / 列表 / 详情（校验路径、对象与基线）；`merge` 生成自增修订号与路径树（仅 `approved` 且基线 = 最新）；`commits` 修订历史 / 单修订查询与 `diff` 差异；并发合并冲突保护（409）。
 - 审批流 / 文件锁 / 审计（M5）：评审 approve / reject 与状态机校验；路径级文件锁（加锁 / 续期 / 过期回收 / `lock.force` 强制解锁）并阻塞他人提交与合并；关键操作审计日志（登录、成员变更、提交、评审、合并、锁）。
+- CLI `aa`（M6）：login / org / repo / clone / status / add / commit / log / diff / update / revert / lock；集中式工作副本（`.aa/` 元数据、清单、暂存）；`bun build --compile` 单文件可执行。
 
 ### 变更
 

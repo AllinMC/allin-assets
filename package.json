@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -p packages/protocol/tsconfig.json --noEmit && tsc -p apps/server/tsconfig.json --noEmit && tsc -p apps/cli/tsconfig.json --noEmit && tsc -p apps/app/tsconfig.json --noEmit && tsc -p apps/admin/tsconfig.json --noEmit",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "build:cli": "bun build --compile apps/cli/src/index.ts --outfile apps/cli/dist/aa"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
