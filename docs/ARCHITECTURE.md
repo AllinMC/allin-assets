@@ -129,6 +129,8 @@ AllinAssets/
 
 权限点：`org.settings`、`member.manage`、`repo.create`、`repo.read`、`repo.write`、`submission.review`、`lock.force`；角色映射到权限点，中间件只查点。
 
+**权限粒度（P1）**：**组织级角色**，作用范围 = 组织内全部仓库——不做仓库级 ACL（见 ADR-0010）。一个组织下可建多个仓库（repo，即「项目库」），仓库之间不设权限隔离。
+
 ### 5.7 鉴权
 
 - 用户端 Web：会话 Cookie（`allin_session`）；CLI：`Authorization: Bearer <token>`。
@@ -206,5 +208,6 @@ AllinAssets 是自部署产品：域名 / 对外地址由部署方自行决定�
 - [ADR-0007](adr/0007-submission-approval-workflow.md)：提交入主线经由审批单（submission）
 - [ADR-0008](adr/0008-admin-managed-quota-and-settings.md)：平台配置、组织配额与组织用户管理由管理端统一管控
 - [ADR-0009](adr/0009-admin-bootstrap.md)：管理员引导：环境变量首建 + 管理端一次性引导
+- [ADR-0010](adr/0010-p1-permission-granularity-org-level.md)：P1 权限粒度为组织级（不做仓库级 ACL）
 
 当前不做：代码托管、Git 协议兼容、实时协同编辑、计费系统。

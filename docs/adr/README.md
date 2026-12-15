@@ -13,6 +13,7 @@
 | [0007](0007-submission-approval-workflow.md) | 提交入主线经由审批单（submission） | 已接受 |
 | [0008](0008-admin-managed-quota-and-settings.md) | 平台配置、组织配额与组织用户管理由管理端统一管控 | 已接受 |
 | [0009](0009-admin-bootstrap.md) | 管理员引导：环境变量首建 + 管理端一次性引导 | 已接受 |
+| [0010](0010-p1-permission-granularity-org-level.md) | P1 权限粒度为组织级（不做仓库级 ACL） | 已接受 |
 
 > 模板：状态 / 背景 / 决策 / 理由 / 后果 / 备选方案。
 
