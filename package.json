@@ -1,0 +1,27 @@
+{
+  "name": "allin-assets",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:server": "bun run apps/server/src/index.ts",
+    "test": "bun test",
+    "lint": "eslint .",
+    "typecheck": "tsc -p packages/protocol/tsconfig.json --noEmit && tsc -p apps/server/tsconfig.json --noEmit && tsc -p apps/cli/tsconfig.json --noEmit && tsc -p apps/app/tsconfig.json --noEmit && tsc -p apps/admin/tsconfig.json --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/bun": "^1.4.5",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@allin-assets/cli",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "aa": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "bun run src/index.ts"
+  }
+}
