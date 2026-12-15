@@ -1,10 +1,15 @@
 import { Hono } from 'hono'
-import { createSubmissionRequestSchema, submissionStatusSchema } from '@allin-assets/protocol'
+import {
+  createSubmissionRequestSchema,
+  reviewRequestSchema,
+  submissionStatusSchema,
+} from '@allin-assets/protocol'
 import type { SubmissionStatus } from '@allin-assets/protocol'
 import { hasPermission } from '../../../domain/org/permissions'
 import { getOrgMembership } from '../../../application/org/membership'
 import { getRepoBySlug } from '../../../application/repo/repo'
 import {
+  createReview,
   createSubmission,
   getSubmissionDetail,
   listSubmissions,
@@ -81,7 +86,35 @@ export function submissionRoutes(db: AppDb) {
     return c.json(detail)
   })
 
-  // 合并审批单（仅已通过且基线 = 最新；审批操作在 M5 落地）
+  // 评审（approve / reject）：仅 in_review 状态可评审
+  app.post('/:org/repos/:repo/submissions/:id/reviews', async (c) => {
+    const user = getAuthUser(c, db)
+    if (!user) return apiError(c, 401, 'UNAUTHENTICATED', '未登录')
+
+    const membership = getOrgMembership(db, user.id, c.req.param('org'))
+    if (!membership) return apiError(c, 404, 'NOT_FOUND', '组织不存在')
+    if (!hasPermission(membership.role, 'submission.review')) {
+      return apiError(c, 403, 'FORBIDDEN', '无权评审')
+    }
+
+    const repo = getRepoBySlug(db, membership.org.id, c.req.param('repo'))
+    if (!repo) return apiError(c, 404, 'NOT_FOUND', '仓库不存在')
+
+    const parsed = reviewRequestSchema.safeParse(await c.req.json().catch(() => null))
+    if (!parsed.success) return apiError(c, 422, 'VALIDATION_FAILED', '请求体校验失败')
+
+    const result = createReview(db, repo, {
+      submissionId: c.req.param('id'),
+      reviewerId: user.id,
+      verdict: parsed.data.verdict,
+      comment: parsed.data.comment,
+    })
+    if (result.status === 'not-found') return apiError(c, 404, 'NOT_FOUND', '审批单不存在')
+    if (result.status === 'conflict') return apiError(c, 409, 'CONFLICT', result.message)
+    return c.json({ review: result.review, submission: result.submission })
+  })
+
+  // 合并审批单（仅已通过且基线 = 最新）
   app.post('/:org/repos/:repo/submissions/:id/merge', (c) => {
     const user = getAuthUser(c, db)
     if (!user) return apiError(c, 401, 'UNAUTHENTICATED', '未登录')
@@ -95,7 +128,7 @@ export function submissionRoutes(db: AppDb) {
     const repo = getRepoBySlug(db, membership.org.id, c.req.param('repo'))
     if (!repo) return apiError(c, 404, 'NOT_FOUND', '仓库不存在')
 
-    const result = mergeSubmission(db, repo, c.req.param('id'))
+    const result = mergeSubmission(db, repo, c.req.param('id'), user.id)
     if (result.status === 'not-found') return apiError(c, 404, 'NOT_FOUND', '审批单不存在')
     if (result.status === 'conflict') return apiError(c, 409, 'CONFLICT', result.message)
     return c.json({ revision: result.revision, submission: result.submission })

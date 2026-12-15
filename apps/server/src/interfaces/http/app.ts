@@ -3,6 +3,7 @@ import type { AppDb } from '../../infrastructure/db/client'
 import type { StorageDriver } from '../../infrastructure/storage/driver'
 import { adminRoutes } from './routes/admin'
 import { authRoutes } from './routes/auth'
+import { lockRoutes } from './routes/locks'
 import { objectRoutes } from './routes/objects'
 import { orgRoutes } from './routes/orgs'
 import { repoRoutes } from './routes/repos'
@@ -29,6 +30,7 @@ export function createApp(db: AppDb, deps: AppDeps) {
   app.route('/api/v1/orgs', revisionRoutes(db))
   app.route('/api/v1/orgs', objectRoutes(db, deps.storage))
   app.route('/api/v1/orgs', submissionRoutes(db))
+  app.route('/api/v1/orgs', lockRoutes(db))
   app.route('/api/v1/admin', adminRoutes(db))
 
   return app

@@ -12,6 +12,7 @@ import { randomToken, sha256Hex } from '../../../infrastructure/crypto'
 import { apiError } from '../http-error'
 import { newId } from '../../../infrastructure/ids'
 import { getAuthUser, SESSION_COOKIE } from '../auth-context'
+import { recordAudit } from '../../../application/audit/audit'
 import { getPlatformSettings } from '../../../application/settings/settings'
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
@@ -76,6 +77,7 @@ export function authRoutes(db: AppDb) {
       maxAge: Math.floor(SESSION_TTL_MS / 1000),
     })
 
+    recordAudit(db, { actor: row.id, action: 'auth.login' })
     return c.json({ user: { id: row.id, email: row.email, displayName: row.displayName } })
   })
 

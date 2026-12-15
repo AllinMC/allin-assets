@@ -10,6 +10,7 @@ import { orgMembers, orgs, users } from '../../../infrastructure/db/schema'
 import { apiError } from '../http-error'
 import { newId } from '../../../infrastructure/ids'
 import { hasPermission } from '../../../domain/org/permissions'
+import { recordAudit } from '../../../application/audit/audit'
 import { getAuthUser } from '../auth-context'
 import { getOrgMembership } from '../../../application/org/membership'
 import { getPlatformSettings } from '../../../application/settings/settings'
@@ -154,6 +155,12 @@ export function orgRoutes(db: AppDb) {
     if (exists) return apiError(c, 409, 'CONFLICT', '该用户已是组织成员')
 
     db.insert(orgMembers).values({ orgId: membership.org.id, userId: target.id, role }).run()
+    recordAudit(db, {
+      orgId: membership.org.id,
+      actor: user.id,
+      action: 'member.add',
+      target: target.id,
+    })
     return c.json({ userId: target.id, role }, 201)
   })
 
@@ -184,6 +191,12 @@ export function orgRoutes(db: AppDb) {
       .where(and(eq(orgMembers.orgId, membership.org.id), eq(orgMembers.userId, targetId)))
       .run()
 
+    recordAudit(db, {
+      orgId: membership.org.id,
+      actor: user.id,
+      action: 'member.role',
+      target: targetId,
+    })
     return c.json({ userId: targetId, role: parsed.data.role })
   })
 
@@ -210,6 +223,12 @@ export function orgRoutes(db: AppDb) {
       .where(and(eq(orgMembers.orgId, membership.org.id), eq(orgMembers.userId, targetId)))
       .run()
 
+    recordAudit(db, {
+      orgId: membership.org.id,
+      actor: user.id,
+      action: 'member.remove',
+      target: targetId,
+    })
     return c.json({ ok: true })
   })
 

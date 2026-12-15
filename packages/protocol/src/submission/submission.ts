@@ -61,3 +61,13 @@ export const mergeSubmissionResponseSchema = z.object({
   revision: revisionSchema,
   submission: submissionSchema,
 })
+
+/** 评审记录（响应） */
+export const reviewSchema = z.object({
+  id: ulidSchema,
+  submissionId: ulidSchema,
+  reviewerId: ulidSchema,
+  verdict: reviewVerdictSchema,
+  comment: z.string().optional(),
+  createdAt: z.string(),
+})

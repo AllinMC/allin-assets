@@ -14,3 +14,8 @@ export const lockSchema = z.object({
 export const createLockRequestSchema = z.object({
   path: z.string().min(1),
 })
+
+/** 加锁响应 */
+export const createLockResponseSchema = z.object({
+  lock: lockSchema,
+})
