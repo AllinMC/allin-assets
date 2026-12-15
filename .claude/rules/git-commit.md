@@ -99,7 +99,7 @@ feat: 完成 MVP 第一期核心功能
 
 - PR 合入 `master` **一律用 Squash merge**，把 PR 的提交压成 `master` 上的一条提交。
 - **Squash 后的 commit message 必须总结 PR 内容**：
-  - 标题：`<type>(<scope>): <中文描述>`（Conventional Commits，简体中文，结尾不加句号）；
+  - 标题：`<type>(<scope>): <中文描述> (#<PR编号>)`（Conventional Commits，简体中文，结尾不加句号）；PR 编号放在**标题末尾**（GitHub 标准格式 `(#N)`，如 `(#29)`），这是 Squash merge 时的提交标题要求（PR 标题本身不带编号）；
   - 正文：用 `-` 列要点，说明为什么改与改动要点；
   - 不使用 GitHub 默认的 "Merge pull request #N …" 标题。
 - GitHub 仓库设置只启用 squash merge（关闭 merge commit 与 rebase merge）。

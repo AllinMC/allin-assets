@@ -96,7 +96,7 @@
 
 - 所有代码改动走 PR（一个 PR = 一个完整的功能或修复）；只有简单文档提交、发布版本提交可以直接 push `master`。
 - 开发分支可频繁提交安全检查点（`WIP`、`fixup!`、`squash!` 可留在开发分支）；`master` 只保留 squash 后的提交。
-- PR 合入统一用 **Squash merge**；squash 后的 commit message 必须**总结 PR 内容**（Conventional Commits 标题 + 要点正文），不使用 GitHub 默认的 "Merge pull request #N"。
+- PR 合入统一用 **Squash merge**；squash 后的 commit message 必须**总结 PR 内容**（Conventional Commits 标题 + 要点正文，标题末尾带 `(#PR 编号)`），不使用 GitHub 默认的 "Merge pull request #N"。
 - 版本由 `master` 上多个 PR 的 squash 提交组成；发版另建只含版本号、CHANGELOG 和发布元数据的 `chore(release): 发布 X.Y.Z`，并创建 `vX.Y.Z` tag。
 - 已推送的历史不得 rebase / amend / force push；问题用新 `fix`，撤销用 `git revert`。
 - 严禁 force push `master`；不得跳过 hooks。提交信息继续遵循 Conventional Commits、英文小写 type/scope、简体中文标题正文且禁止 AI 尾注。
