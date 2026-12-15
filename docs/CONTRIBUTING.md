@@ -80,26 +80,26 @@
 
 采用 GitHub Flow（适合小团队 + 持续发布）：
 
-- **`main`**：始终可发布、受保护；改动经 PR 合入（PR 模板含防漂移自检）。main 每次推送由 CI 发**快照**（`latest` 预发布，见对应版本 ADR 与 `sdd-publish-snapshot` 技能）。
-- **`feature/*`、`fix/*`、`refactor/*`**：短生命周期分支，做完发 PR 回 main。
-- **稳定发布**：在 main 打 `vX.Y.Z` tag（`sdd-release-version` 技能），CI 据 tag 出正式 Release。
-- **`hotfix/*`**：从出问题的发布 tag 切分支紧急修，出补丁版后**回流 main**（`sdd-hotfix` 技能）。
+- **`master`**：始终可发布、受保护；改动经 PR 合入（PR 模板含防漂移自检）。master 每次推送由 CI 发**快照**（`latest` 预发布，见对应版本 ADR 与 `sdd-publish-snapshot` 技能）。
+- **`feature/*`、`fix/*`、`refactor/*`**：短生命周期分支，做完发 PR 回 master。
+- **稳定发布**：在 master 打 `vX.Y.Z` tag（`sdd-release-version` 技能），CI 据 tag 出正式 Release。
+- **`hotfix/*`**：从出问题的发布 tag 切分支紧急修，出补丁版后**回流 master**（`sdd-hotfix` 技能）。
 - **回滚**优先 `git revert`，不重写已 push 历史（`sdd-rollback-change` 技能）。
+- **所有代码改动走 PR**；只有**简单的文档提交**与**发布版本提交**可以直接 push 到 `master`（例外，见 `.claude/rules/pr-workflow.md`）。
+- **一个 PR = 一个完整的功能或修复**；PR 合入统一用 **Squash merge**，squash 后的 commit message 必须总结 PR 内容。
 
 版本号唯一来源是根 `VERSION` 文件，构建把它注入服务端与 CLI 的版本输出，恒一致。
 
 ### 8.1 提交历史治理（摘要）
 
-提交历史治理以 [`../.claude/rules/git-commit.md`](../.claude/rules/git-commit.md) 为唯一依据；本文只保留频繁提交、逻辑提交与主线整理的协作摘要，不复制具体操作细则。
+提交历史治理以 [`../.claude/rules/git-commit.md`](../.claude/rules/git-commit.md) 与 [`../.claude/rules/pr-workflow.md`](../.claude/rules/pr-workflow.md) 为唯一依据；本文只保留摘要，不复制具体操作细则。
 
-- 开发分支应频繁提交安全检查点，不得长期堆积未提交变更；`fixup!`、`squash!` 只可作为合并前会被整理掉的临时标记。
-- 合并前审查全部提交，清理 WIP、临时标记、拼写问题和跟随修复；过大或多意图提交按逻辑拆分。
-- 最终逻辑提交必须单一意图、不混类型、可独立理解、可独立回滚、可构建，并通过影响范围内的测试与质量验证门；边界不按文件、时间、阶段或版本机械划分。
-- `main` / `master` 只保留逻辑提交，合并优先采用保留这些提交的 rebase / fast-forward 等方式。一个需求允许由多个逻辑提交组成；小型单意图 PR 可以是一条提交，多意图 PR 必须保留多条提交。
-- 禁止把整个版本或大型多意图 PR squash 成一个提交，也禁止整版本大提交。
-- 版本由多个逻辑提交组成；发版另建只含版本号、CHANGELOG 和发布元数据的 `chore(release): 发布 X.Y.Z`，并创建 `vX.Y.Z` tag。
-- 公开、已推送、已被协作者依赖或已被正式版本标签引用的历史不得 rebase、squash、amend 或 force push；问题用新 `fix`，撤销用 `git revert`，只有未共享本地分支可以整理。
-- 严禁 force push `main` / `master`；不得跳过 hooks。提交信息继续遵循 Conventional Commits、英文小写 type/scope、简体中文标题正文且禁止 AI 尾注。
+- 所有代码改动走 PR（一个 PR = 一个完整的功能或修复）；只有简单文档提交、发布版本提交可以直接 push `master`。
+- 开发分支可频繁提交安全检查点（`WIP`、`fixup!`、`squash!` 可留在开发分支）；`master` 只保留 squash 后的提交。
+- PR 合入统一用 **Squash merge**；squash 后的 commit message 必须**总结 PR 内容**（Conventional Commits 标题 + 要点正文），不使用 GitHub 默认的 "Merge pull request #N"。
+- 版本由 `master` 上多个 PR 的 squash 提交组成；发版另建只含版本号、CHANGELOG 和发布元数据的 `chore(release): 发布 X.Y.Z`，并创建 `vX.Y.Z` tag。
+- 已推送的历史不得 rebase / amend / force push；问题用新 `fix`，撤销用 `git revert`。
+- 严禁 force push `master`；不得跳过 hooks。提交信息继续遵循 Conventional Commits、英文小写 type/scope、简体中文标题正文且禁止 AI 尾注。
 
 ## 9. 文档如何长期演进（本次会话之后）
 
@@ -136,10 +136,10 @@
 1. **识别工作项**，选对应技能（路由见下表）。
 2. **开分支**：`feature/*` / `fix/*` / `refactor/*` / `hotfix/*`（§8）。
 3. **按技能走**：读相关 PRD / ARCHITECTURE / ADR → 测试先行 → 实现（守不变量、简单优先）→ 过验证门 → `doc-sync` 同步文档。
-4. **发 PR**：填防漂移自检模板 → 评审 → 合入 `main`。
-5. **main 自动出快照**（CI / `sdd-publish-snapshot`），可随时让人试用。
+4. **发 PR**：填防漂移自检模板 → 评审 → **Squash merge** 合入 `master`。
+5. **master 自动出快照**（CI / `sdd-publish-snapshot`），可随时让人试用。
 6. **攒够一批 → 发版**（`sdd-release-version`：CHANGELOG 分段、定 SemVer、bump `VERSION`、打 `vX.Y.Z` → CI 出正式 Release）。
-7. **生产事故** → `sdd-hotfix` 旁路：从发布 tag 切分支最小修 → 出补丁版 → 回流 `main`。
+7. **生产事故** → `sdd-hotfix` 旁路：从发布 tag 切分支最小修 → 出补丁版 → 回流 `master`。
 
 → 回到 1。
 

@@ -1,5 +1,6 @@
 ## 变更说明
 <!-- 这次改了什么、为什么。关联需求（PRD）或 Issue。 -->
+<!-- 标题按 Conventional Commits 写，它将成为 squash 后 commit 的标题；正文要点将成为提交信息的要点。 -->
 
 ## 类型
 - [ ] feat 新功能
@@ -9,6 +10,7 @@
 - [ ] docs / chore / 其他
 
 ## 防漂移自检（见 docs/CONTRIBUTING.md 与 .claude/rules/）
+- [ ] 单一意图：本 PR 只包含一个完整的功能或修复，不夹带无关改动
 - [ ] 方向一致：已读相关 PRD / ARCHITECTURE / ADR，未静默违背既定决策
 - [ ] 范围合规：未夹带 P2/P3 能力或镀金（scope-discipline）
 - [ ] 测试：新增 / 改的行为有测试，相关测试全绿（验证门通过）
