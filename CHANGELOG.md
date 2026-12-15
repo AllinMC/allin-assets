@@ -18,6 +18,7 @@
 - 提交与修订（M4）：审批单创建 / 列表 / 详情（校验路径、对象与基线）；`merge` 生成自增修订号与路径树（仅 `approved` 且基线 = 最新）；`commits` 修订历史 / 单修订查询与 `diff` 差异；并发合并冲突保护（409）。
 - 审批流 / 文件锁 / 审计（M5）：评审 approve / reject 与状态机校验；路径级文件锁（加锁 / 续期 / 过期回收 / `lock.force` 强制解锁）并阻塞他人提交与合并；关键操作审计日志（登录、成员变更、提交、评审、合并、锁）。
 - CLI `aa`（M6）：login / org / repo / clone / status / add / commit / log / diff / update / revert / lock；集中式工作副本（`.aa/` 元数据、清单、暂存）；`bun build --compile` 单文件可执行。
+- 用户端 Web（M7）：shadcn/ui + Tailwind v4 + Magic UI 动效；登录 / 注册、组织与仓库、文件浏览与预览（图片 / bbmodel 简化等距 / 音频）、上传并提交、审批通过 / 拒绝 / 合并、修订历史与差异。
 
 ### 变更
 

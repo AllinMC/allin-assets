@@ -1,0 +1,233 @@
+/** 服务端 API 错误（{ error: { code, message } }） */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+interface RequestOptions {
+  method?: string
+  body?: unknown
+  raw?: Uint8Array<ArrayBuffer>
+}
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers = new Headers()
+  let body: BodyInit | undefined
+  if (options.raw !== undefined) {
+    body = options.raw
+    headers.set('content-type', 'application/octet-stream')
+  } else if (options.body !== undefined) {
+    body = JSON.stringify(options.body)
+    headers.set('content-type', 'application/json')
+  }
+  const res = await fetch(`/api/v1${path}`, {
+    method: options.method ?? 'GET',
+    headers,
+    body,
+    credentials: 'include',
+  })
+  const text = await res.text()
+  let json: unknown = null
+  try {
+    json = JSON.parse(text)
+  } catch {
+    // 非 JSON 响应
+  }
+  if (!res.ok) {
+    const err = (json as { error?: { code?: string; message?: string } } | null)?.error
+    throw new ApiError(
+      res.status,
+      err?.code ?? 'HTTP_ERROR',
+      err?.message ?? `请求失败（HTTP ${res.status}）`,
+    )
+  }
+  return json as T
+}
+
+export type Role = 'owner' | 'admin' | 'reviewer' | 'artist'
+export type SubmissionStatus = 'draft' | 'in_review' | 'approved' | 'rejected' | 'merged'
+export type ChangeAction = 'add' | 'modify' | 'delete'
+
+export interface User {
+  id: string
+  email: string
+  displayName: string
+}
+export interface Membership {
+  id: string
+  slug: string
+  name: string
+  role: Role
+}
+export interface MeResponse {
+  user: User
+  orgs: Membership[]
+}
+export interface Org {
+  id: string
+  slug: string
+  name: string
+  quotaObjectSize: number | null
+  quotaStorage: number | null
+}
+export interface OrgWithRole extends Org {
+  role: Role
+}
+export interface Repo {
+  id: string
+  orgId: string
+  slug: string
+  name: string
+  latestRevision: number
+}
+export interface TreeEntry {
+  path: string
+  kind: string
+  sha256: string
+  size: number
+}
+export interface TreeResponse {
+  revision: number
+  entries: TreeEntry[]
+}
+export interface Revision {
+  id: string
+  repoId: string
+  number: number
+  message: string
+  authorId: string
+  createdAt: string
+}
+export interface DiffEntry {
+  path: string
+  action: ChangeAction
+  before: { sha256: string; size: number } | null
+  after: { sha256: string; size: number } | null
+}
+export interface Submission {
+  id: string
+  repoId: string
+  authorId: string
+  title: string
+  description?: string
+  status: SubmissionStatus
+  baseRevision: number
+  createdAt: string
+}
+export interface SubmissionChange {
+  path: string
+  action: ChangeAction
+  sha256?: string
+}
+export interface Review {
+  id: string
+  submissionId?: string
+  reviewerId: string
+  verdict: 'approve' | 'reject'
+  comment?: string
+  createdAt: string
+}
+export interface SubmissionDetail {
+  submission: Submission
+  changes: SubmissionChange[]
+  reviews: Review[]
+}
+export interface Member {
+  userId: string
+  email: string
+  displayName: string
+  role: Role
+}
+
+/** 对象下载 / 预览地址（同源 Cookie 鉴权，可直接用于 img / audio） */
+export function objectUrl(org: string, repo: string, sha256: string): string {
+  return `/api/v1/orgs/${org}/repos/${repo}/objects/${sha256}`
+}
+
+/** 浏览器内计算 sha256（hex） */
+export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export const api = {
+  me: () => request<MeResponse>('/auth/me'),
+  login: (body: { email: string; password: string }) =>
+    request<{ user: User }>('/auth/login', { method: 'POST', body }),
+  logout: () => request<{ ok: true }>('/auth/logout', { method: 'POST', body: {} }),
+  register: (body: { email: string; password: string; displayName: string }) =>
+    request<{ user: User }>('/auth/register', { method: 'POST', body }),
+
+  orgs: () => request<{ items: OrgWithRole[] }>('/orgs'),
+  org: (org: string) => request<{ org: Org; role: Role }>(`/orgs/${org}`),
+  createOrg: (body: { slug: string; name: string }) =>
+    request<{ org: Org; role: Role }>('/orgs', { method: 'POST', body }),
+  members: (org: string) => request<{ items: Member[] }>(`/orgs/${org}/members`),
+
+  repos: (org: string) => request<{ items: Repo[] }>(`/orgs/${org}/repos`),
+  repo: (org: string, repo: string) => request<{ repo: Repo }>(`/orgs/${org}/repos/${repo}`),
+  createRepo: (org: string, body: { slug: string; name: string }) =>
+    request<{ repo: Repo }>(`/orgs/${org}/repos`, { method: 'POST', body }),
+
+  tree: (org: string, repo: string, rev?: number) =>
+    request<TreeResponse>(`/orgs/${org}/repos/${repo}/tree${rev ? `?rev=${rev}` : ''}`),
+  commits: (org: string, repo: string, limit?: number) =>
+    request<{ items: Revision[] }>(
+      `/orgs/${org}/repos/${repo}/commits${limit ? `?limit=${limit}` : ''}`,
+    ),
+  diff: (org: string, repo: string, from?: number, to?: number) => {
+    const qs = new URLSearchParams()
+    if (from !== undefined) qs.set('from', String(from))
+    if (to !== undefined) qs.set('to', String(to))
+    const query = qs.toString()
+    return request<{ from: number; to: number; entries: DiffEntry[] }>(
+      `/orgs/${org}/repos/${repo}/diff${query ? `?${query}` : ''}`,
+    )
+  },
+
+  submissions: (org: string, repo: string, status?: SubmissionStatus) =>
+    request<{ items: Submission[] }>(
+      `/orgs/${org}/repos/${repo}/submissions${status ? `?status=${status}` : ''}`,
+    ),
+  submission: (org: string, repo: string, id: string) =>
+    request<SubmissionDetail>(`/orgs/${org}/repos/${repo}/submissions/${id}`),
+  createSubmission: (
+    org: string,
+    repo: string,
+    body: {
+      title: string
+      description?: string
+      baseRevision: number
+      changes: SubmissionChange[]
+    },
+  ) =>
+    request<{ submission: Submission }>(`/orgs/${org}/repos/${repo}/submissions`, {
+      method: 'POST',
+      body,
+    }),
+  review: (
+    org: string,
+    repo: string,
+    id: string,
+    body: { verdict: 'approve' | 'reject'; comment?: string },
+  ) =>
+    request<{ review: Review; submission: Submission }>(
+      `/orgs/${org}/repos/${repo}/submissions/${id}/reviews`,
+      { method: 'POST', body },
+    ),
+  merge: (org: string, repo: string, id: string) =>
+    request<{ revision: Revision; submission: Submission }>(
+      `/orgs/${org}/repos/${repo}/submissions/${id}/merge`,
+      { method: 'POST', body: {} },
+    ),
+  uploadObject: (org: string, repo: string, sha256: string, bytes: Uint8Array<ArrayBuffer>) =>
+    request<{ object: { sha256: string; size: number } }>(
+      `/orgs/${org}/repos/${repo}/objects/${sha256}`,
+      { method: 'PUT', raw: bytes },
+    ),
+}

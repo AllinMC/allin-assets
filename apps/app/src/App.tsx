@@ -1,9 +1,20 @@
-/** 用户端 SPA 骨架（M1） */
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { AppShell } from '@/components/app-shell'
+import { LoginPage } from '@/pages/login-page'
+import { OrgPage } from '@/pages/org-page'
+import { OrgsPage } from '@/pages/orgs-page'
+import { RepoPage } from '@/pages/repo-page'
+
 export function App() {
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem' }}>
-      <h1>AllinAssets</h1>
-      <p>集中式、多租户的游戏资产管理平台 · 用户端（骨架）</p>
-    </main>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<AppShell />}>
+        <Route index element={<OrgsPage />} />
+        <Route path="/o/:org" element={<OrgPage />} />
+        <Route path="/o/:org/r/:repo" element={<RepoPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
