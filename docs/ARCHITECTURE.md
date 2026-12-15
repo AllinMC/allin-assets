@@ -45,6 +45,8 @@ AllinAssets/
 
 包名：`@allin-assets/protocol`、`@allin-assets/api-client`、`@allin-assets/ui`；包管理器统一用 bun workspaces。
 
+工具链：**TypeScript 6.0.3**（`bun run typecheck` → `tsc --noEmit`）。注：TS 7（Go 原生编译器）当前不带 API、typescript-eslint 尚不支持，等生态跟上后再升级。
+
 > 上述目录已于 M1 建立工程骨架（bun workspace / packages/protocol / apps/server / 四端空壳）。
 
 ## 3. 数据模型
