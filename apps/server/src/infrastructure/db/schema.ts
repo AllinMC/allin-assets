@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 /** 组织（租户） */
 export const orgs = sqliteTable('orgs', {
@@ -64,13 +64,19 @@ export const treeEntries = sqliteTable('tree_entries', {
   size: integer('size').notNull(),
 })
 
-/** 内容寻址对象（sha256 = 主键） */
-export const objects = sqliteTable('objects', {
-  sha256: text('sha256').primaryKey(),
-  size: integer('size').notNull(),
-  storage: text('storage').notNull(),
-  createdAt: text('created_at').notNull(),
-})
+/** 内容寻址对象（按组织隔离：同一 sha256 在不同组织各存一份） */
+export const objects = sqliteTable(
+  'objects',
+  {
+    orgId: text('org_id').notNull(),
+    sha256: text('sha256').notNull(),
+    size: integer('size').notNull(),
+    /** 对象在存储后端里的键（如 orgs/{orgId}/objects/{ab}/{cd}/{sha256}） */
+    storage: text('storage').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.orgId, table.sha256] })],
+)
 
 /** 审批单 */
 export const submissions = sqliteTable('submissions', {

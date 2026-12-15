@@ -25,6 +25,7 @@
 - `403 QUOTA_EXCEEDED`：超过组织的对象大小 / 容量配额。
 - `404 NOT_FOUND`：资源不存在（含跨租户访问，统一按 404 处理）。
 - `409 CONFLICT`：状态冲突（如重复审批、已被锁）。
+- `416 RANGE_NOT_SATISFIABLE`：对象下载的 `Range` 无法满足（附 `Content-Range: bytes */<size>`）。
 - `422 VALIDATION_FAILED`：请求体校验失败（zod）、sha256 不匹配等。
 
 ## 3. 端点 / 方法
@@ -50,19 +51,19 @@
 
 ### 仓库
 
-- **GET** `/api/v1/orgs/{org}/repos`：仓库列表。
-- **POST** `/api/v1/orgs/{org}/repos`：`{ slug, name }` 创建仓库。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}`：仓库信息（含最新修订号）。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/tree?rev=&path=`：某修订的路径树。
+- **GET** `/api/v1/orgs/{org}/repos`：仓库列表 → `{ items: [{ id, orgId, slug, name, latestRevision }] }`。
+- **POST** `/api/v1/orgs/{org}/repos`：`{ slug, name }` 创建仓库（需要 `repo.create`；slug 冲突 409）→ `{ repo }` 201。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}`：仓库信息 → `{ repo }`（含 `latestRevision`，0 = 尚无修订）。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/tree?rev=&path=`：某修订的路径树（`rev` 缺省最新；`path` 按目录 / 文件过滤；空仓库返回 `revision: 0`）→ `{ revision, entries: [{ path, kind, sha256, size }] }`。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}/commits?limit=`：修订历史。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}/commits/{rev}`：单个修订。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}/diff?from=&to=`：两个修订间的差异。
 
 ### 对象传输
 
-- **POST** `/api/v1/orgs/{org}/repos/{repo}/objects/batch`：`{ operation: "upload"|"download", objects: [{ sha256, size }] }` → `{ objects: [{ sha256, actions: { upload?: { href }, download?: { href } } }] }`。
-- **PUT** `/api/v1/orgs/{org}/repos/{repo}/objects/{sha256}`：流式上传；服务端校验摘要，失败 422。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/objects/{sha256}`：下载（支持 `Range`）。
+- **POST** `/api/v1/orgs/{org}/repos/{repo}/objects/batch`：`{ operation: "upload"|"download", objects: [{ sha256, size }] }` → `{ objects: [{ sha256, size, actions: { upload?: { href }, download?: { href } }, error? }] }`。已有对象不给 `upload` 地址（去重）；下载不存在的对象给 `error: { code: "NOT_FOUND" }`；超配额 403 `QUOTA_EXCEEDED`。
+- **PUT** `/api/v1/orgs/{org}/repos/{repo}/objects/{sha256}`：流式上传；服务端校验摘要（不匹配 422）；已存在对象直接按去重返回；成功 → `{ object: { sha256, size } }`。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/objects/{sha256}`：下载，支持单段 `Range`（206 / 416）；响应头含 `Accept-Ranges: bytes`、`ETag`。
 
 ### 提交与审批
 

@@ -14,6 +14,7 @@
 - 工程骨架（M1）：bun workspace + `packages/protocol`（zod 契约）+ `apps/server`（Hono + `/health` + Drizzle schema + bun:sqlite 迁移）+ 四端空壳（`apps/app`、`apps/admin`、`apps/cli`）。
 - 账号 / 组织 / 权限（M2）：注册（受注册开关控制，默认关闭）、登录会话、CLI 令牌、组织与成员、角色→权限点、平台配置（注册开关 / 默认配额）与管理员引导（环境变量 + 管理端一次性）。
 - 分层与分包结构：server 按 `domain / application / infrastructure / interfaces` 分层并按上下文（auth / org / admin / settings）分目录；`packages/protocol` 按上下文分目录 + `index.ts` 出口；新增 `.claude/rules/package-structure.md`。
+- 仓库 / 对象存储 / 传输（M3）：组织下创建仓库与路径树；内容寻址对象存储（按组织隔离、sha256 去重与上传校验）；可插拔 `StorageDriver`（local 磁盘 + S3 兼容）；`objects/batch` + `PUT/GET`（Range）；组织配额校验（403 `QUOTA_EXCEEDED`）。
 
 ### 变更
 

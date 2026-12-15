@@ -18,3 +18,15 @@ export const revisionSchema = z.object({
   authorId: ulidSchema,
   createdAt: z.string(),
 })
+
+/** 路径树查询参数（rev 缺省 = 最新修订；path 按目录 / 文件路径过滤） */
+export const treeQuerySchema = z.object({
+  rev: z.coerce.number().int().nonnegative().optional(),
+  path: z.string().optional(),
+})
+
+/** 路径树响应 */
+export const treeResponseSchema = z.object({
+  revision: z.number().int().nonnegative(),
+  entries: z.array(treeEntrySchema),
+})

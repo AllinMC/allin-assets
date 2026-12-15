@@ -64,10 +64,12 @@ CREATE TABLE IF NOT EXISTS tree_entries (
 );
 
 CREATE TABLE IF NOT EXISTS objects (
-  sha256 TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
   size INTEGER NOT NULL,
   storage TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (org_id, sha256)
 );
 
 CREATE TABLE IF NOT EXISTS submissions (
@@ -147,7 +149,29 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 `
 
+/** objects 表（按组织隔离版本）；旧骨架的全局表在 M3 之前没有数据，直接重建 */
+const OBJECTS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS objects (
+  org_id TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  storage TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (org_id, sha256)
+);
+`
+
+/** M3 迁移：把旧的全局 objects 表重建为按组织隔离（(org_id, sha256) 主键） */
+function migrateObjectsTable(sqlite: Database) {
+  const columns = sqlite.query<{ name: string }, []>('PRAGMA table_info(objects)').all()
+  if (columns.some((column) => column.name === 'org_id')) return
+  // M3 之前没有对象上传入口，旧表必然为空，直接重建即可
+  sqlite.exec('DROP TABLE objects')
+  sqlite.exec(OBJECTS_TABLE_SQL)
+}
+
 /** 执行建表（幂等） */
 export function migrate(sqlite: Database) {
   sqlite.exec(MIGRATION_SQL)
+  migrateObjectsTable(sqlite)
 }
