@@ -211,3 +211,106 @@ AllinAssets 是自部署产品：域名 / 对外地址由部署方自行决定�
 - [ADR-0010](adr/0010-p1-permission-granularity-org-level.md)：P1 权限粒度为组织级（不做仓库级 ACL）
 
 当前不做：代码托管、Git 协议兼容、实时协同编辑、计费系统。
+
+## 8. 架构图
+
+### 8.1 总体架构
+
+```mermaid
+flowchart LR
+  subgraph client[客户端]
+    CLI["CLI aa"]
+    WEB["用户端 SPA"]
+    ADMIN["管理端 SPA"]
+    DESK["Electron 壳（P2）"]
+  end
+  subgraph server["apps/server（Bun + Hono 单进程）"]
+    API["/api/v1/* API"]
+    STATIC["/ 与 /admin 静态资源"]
+    PIPE["认证 → org → 权限 → zod → handler"]
+    DB[("bun:sqlite")]
+    ST[("StorageDriver local / S3")]
+  end
+  CLI --> API
+  WEB --> API
+  ADMIN --> API
+  DESK --> WEB
+  API --> PIPE
+  PIPE --> DB
+  PIPE --> ST
+  WEB --> STATIC
+  ADMIN --> STATIC
+```
+
+### 8.2 租户 → 仓库 层级
+
+```
+org（租户，权限边界）
+├── repo（仓库 = 项目库，平级、可多个）
+│    ├── revisions（r1 → r2 → r3 …）
+│    │     └── tree_entries（path → sha256, size）
+│    ├── submissions（审批单）→ reviews
+│    └── locks
+├── repo …
+└── org_members（owner / admin / reviewer / artist）
+
+所有业务表带 org_id；权限 = 组织级角色（作用该 org 的全部 repo）
+```
+
+### 8.3 数据模型（ER）
+
+```mermaid
+erDiagram
+  ORGS ||--o{ ORG_MEMBERS : "has"
+  USERS ||--o{ ORG_MEMBERS : "belongs"
+  ORGS ||--o{ REPOS : "owns"
+  REPOS ||--o{ REVISIONS : "has"
+  REVISIONS ||--o{ TREE_ENTRIES : "snapshot"
+  TREE_ENTRIES }o--|| OBJECTS : "ref sha256"
+  REPOS ||--o{ SUBMISSIONS : "has"
+  SUBMISSIONS ||--o{ SUBMISSION_CHANGES : "lists"
+  SUBMISSIONS ||--o{ REVIEWS : "has"
+  REPOS ||--o{ LOCKS : "has"
+  USERS ||--o{ SESSIONS : "has"
+  USERS ||--o{ TOKENS : "has"
+  ORGS ||--o{ AUDIT_LOGS : "logs"
+```
+
+### 8.4 仓库内部：修订快照 + 内容寻址对象
+
+```
+revision r3（head）
+  tree_entries:  textures/hero.png → ab12…  ·  models/hero.bbmodel → cd34…  ·  sounds/hit.ogg → ef56…
+
+objects（一份内容只存一次）
+  ab12…  ← r1、r2、r3 都引用
+  cd34…  ← 只有 r3 引用
+```
+
+### 8.5 一次提交的生命周期
+
+```
+aa status   本地 ↔ .aa/manifest.json（基线修订 + path → sha256）
+aa commit   ① 上传缺的对象（batch → PUT，sha256 校验，去重）
+            ② 创建 submission（in_review）
+reviewer    approve / reject（写 review 记录）
+approve     merge → 事务内生成 revision（number = 最新 + 1）
+aa update   拉最新修订（有冲突拒绝，不覆盖）
+```
+
+### 8.6 Monorepo 结构
+
+```
+AllinAssets/
+├── apps/
+│   ├── server/    # Bun + Hono 服务端（API + 静态资源）
+│   ├── app/       # 用户端 SPA
+│   ├── admin/     # 管理端 SPA（独立用户体系）
+│   ├── cli/       # CLI `aa`
+│   └── desktop/   # Electron 壳（P2）
+├── packages/
+│   ├── protocol/  # zod 契约
+│   ├── api-client/
+│   └── ui/        # shadcn/ui 组件
+└── docs/
+```
