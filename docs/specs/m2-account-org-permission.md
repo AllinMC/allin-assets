@@ -21,9 +21,9 @@
 
 ## 3. 设计（怎么做）
 
-- 新增 `apps/server/src/lib/`：`ids.ts`（ULID 风格主键）、`crypto.ts`（随机令牌、sha256）、`http.ts`（统一错误结构）、`permissions.ts`（角色→权限点）。
-- 新增 `apps/server/src/services/`：`settings.ts`（平台配置读写）、`auth.ts`（请求 → 用户解析）、`org.ts`（组织成员关系 / 权限助手）、`bootstrap.ts`（管理员引导）。
-- 新增 `apps/server/src/routes/`：`auth.ts`、`orgs.ts`、`admin.ts`；`app.ts` 挂载 `/api/v1/auth`、`/api/v1/orgs`、`/api/v1/admin`；`createApp(db)` 接收 `AppDb`。
+- 基础设施：`apps/server/src/infrastructure/` 下 `ids.ts`（ULID 风格主键）、`crypto.ts`（随机令牌、sha256）。
+- 领域与用例：`domain/org/permissions.ts`（角色→权限点）；`application/settings/settings.ts`（平台配置读写）、`application/auth/session.ts`（请求 → 用户解析）、`application/org/membership.ts`（组织成员关系 / 权限助手）、`application/admin/bootstrap.ts`、`application/admin/admin-session.ts`（管理员引导与会话）。
+- 接口层：`apps/server/src/interfaces/http/routes/` 下 `auth.ts`、`orgs.ts`、`admin.ts`；`interfaces/http/app.ts` 挂载 `/api/v1/auth`、`/api/v1/orgs`、`/api/v1/admin`；`createApp(db)` 接收 `AppDb`。
 - `packages/protocol` 增补：`adminLoginRequestSchema`、`adminBootstrapRequestSchema`、`platformSettingsSchema`、`patchPlatformSettingsRequestSchema`。
 - 表已由 M1 建好（users / sessions / tokens / orgs / org_members / settings / admin_users / admin_sessions）。
 - 会话 / 令牌只存哈希（sha256）；密码用 `Bun.password.hash`（argon2id）。
