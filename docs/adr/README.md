@@ -11,6 +11,8 @@
 | [0005](0005-shadcn-ui-component-library.md) | 统一组件库 shadcn/ui + Tailwind CSS | 已接受 |
 | [0006](0006-shared-spa-web-electron.md) | 用户端 Web 与 Electron 共用同一套 SPA | 已接受 |
 | [0007](0007-submission-approval-workflow.md) | 提交入主线经由审批单（submission） | 已接受 |
+| [0008](0008-admin-managed-quota-and-settings.md) | 平台配置、组织配额与组织用户管理由管理端统一管控 | 已接受 |
+| [0009](0009-admin-bootstrap.md) | 管理员引导：环境变量首建 + 管理端一次性引导 | 已接受 |
 
 > 模板：状态 / 背景 / 决策 / 理由 / 后果 / 备选方案。
 

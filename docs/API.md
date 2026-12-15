@@ -21,6 +21,8 @@
 
 - `401 UNAUTHENTICATED`：未登录、令牌无效或过期。
 - `403 FORBIDDEN`：已登录但无权限（角色不足）。
+- `403 REGISTRATION_DISABLED`：公开注册已被管理端关闭。
+- `403 QUOTA_EXCEEDED`：超过组织的对象大小 / 容量配额。
 - `404 NOT_FOUND`：资源不存在（含跨租户访问，统一按 404 处理）。
 - `409 CONFLICT`：状态冲突（如重复审批、已被锁）。
 - `422 VALIDATION_FAILED`：请求体校验失败（zod）、sha256 不匹配等。
@@ -29,7 +31,7 @@
 
 ### 认证（用户端）
 
-- **POST** `/api/v1/auth/register`：`{ email, password, displayName }` → `{ user }`。
+- **POST** `/api/v1/auth/register`：`{ email, password, displayName }` → `{ user }`。受管理端的公开注册开关控制（关闭时 403 REGISTRATION_DISABLED）。
 - **POST** `/api/v1/auth/login`：`{ email, password }` → 设置会话 Cookie。
 - **POST** `/api/v1/auth/logout`：清除会话。
 - **GET** `/api/v1/auth/me` → 当前用户与所属组织。
@@ -40,7 +42,7 @@
 
 - **GET** `/api/v1/orgs`：我所属的组织。
 - **POST** `/api/v1/orgs`：`{ slug, name }` 创建组织（创建者为 owner）。
-- **GET** `/api/v1/orgs/{org}`：组织信息。
+- **GET** `/api/v1/orgs/{org}`：组织信息（含配额与用量）。
 - **GET** `/api/v1/orgs/{org}/members`：成员列表。
 - **POST** `/api/v1/orgs/{org}/members`：`{ email | userId, role }` 添加成员。
 - **PATCH** `/api/v1/orgs/{org}/members/{userId}`：`{ role }`。
@@ -79,6 +81,11 @@
 ### 管理端（独立用户体系，`/api/v1/admin/*`）
 
 - **POST** `/api/v1/admin/login` / **POST** `/api/v1/admin/logout`
-- **GET** `/api/v1/admin/orgs`：组织列表
+- **POST** `/api/v1/admin/bootstrap`：一次性管理员引导（尚无管理员时可用）
+- **GET** `/api/v1/admin/orgs`：全部组织列表（含配额）
+- **POST** `/api/v1/admin/orgs`：创建组织
+- **PATCH** `/api/v1/admin/orgs/{org}`：`{ name?, quotaObjectSize?, quotaStorage? }`（`null` = 不限）
+- **GET** `/api/v1/admin/orgs/{org}/members` / **POST** / **PATCH** `{ role }` / **DELETE**：组织用户与角色管理
+- **GET** `/api/v1/admin/settings` / **PATCH** `/api/v1/admin/settings`：`{ registrationEnabled?, defaultQuotaObjectSize?, defaultQuotaStorage? }`
 - **GET** `/api/v1/admin/admin-users`：管理员账号
 - **GET** `/api/v1/admin/audit-logs`：审计日志

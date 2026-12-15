@@ -26,13 +26,33 @@ packages/ui          shadcn/ui 组件 + Tailwind 主题（用户端与管理端�
 
 依赖方向：`apps/* → packages/*`，单向，`packages/*` 不依赖 `apps/*`；`apps/app` 与 `apps/admin` 互不依赖。
 
+### 2.1 工程结构与包名
+
+```
+AllinAssets/
+├── apps/
+│   ├── server/          # Bun + Hono 服务端（API + 静态资源）
+│   ├── app/             # 用户端 SPA（React + Vite + shadcn/ui）
+│   ├── admin/           # 管理端 SPA（独立用户体系）
+│   ├── cli/             # CLI `aa`（TypeScript → bun build --compile）
+│   └── desktop/         # Electron 壳（P2）
+├── packages/
+│   ├── protocol/        # zod 契约（请求 / 响应 / 枚举）
+│   ├── api-client/      # 类型化 API 客户端
+│   └── ui/              # shadcn/ui 组件 + Tailwind 主题
+└── docs/                # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
+```
+
+包名：`@allin-assets/protocol`、`@allin-assets/api-client`、`@allin-assets/ui`；包管理器统一用 bun workspaces。
+
 > 当前仓库仅完成文档与治理脚手架初始化，上述目录待创建。
 
 ## 3. 数据模型
 
 | 表 | 关键字段 | 说明 |
 |---|---|---|
-| `orgs` | id, slug, name | 租户 |
+| `orgs` | id, slug, name, quota_object_size, quota_storage | 租户（配额 `NULL` = 不限） |
+| `settings` | key, value | 平台配置：公开注册开关、默认组织配额 |
 | `users` | id, email, display_name, password_hash | 用户端账号 |
 | `org_members` | org_id, user_id, role | 账号在组织内的角色 |
 | `repos` | id, org_id, slug, name | 资产仓库 |
@@ -48,7 +68,7 @@ packages/ui          shadcn/ui 组件 + Tailwind 主题（用户端与管理端�
 | `admin_users` / `admin_sessions` | ... | **管理端独立用户体系** |
 | `audit_logs` | id, org_id, actor, action, target, created_at | 审计日志 |
 
-所有业务表带 `org_id`（租户隔离列）；对象存储按 org 前缀隔离。
+所有业务表带 `org_id`（租户隔离列）；对象存储按 org 前缀隔离。主键使用 ULID 字符串（可排序、不暴露自增）；`orgs.slug` 唯一（`^[a-z0-9][a-z0-9-]{1,31}$`）。
 
 ## 4. 接口
 
@@ -107,6 +127,8 @@ packages/ui          shadcn/ui 组件 + Tailwind 主题（用户端与管理端�
 | 成员与角色管理 | ✓ | ✓ | — | — |
 | 组织设置 / 仓库创建 | ✓ | ✓ | — | — |
 
+权限点：`org.settings`、`member.manage`、`repo.create`、`repo.read`、`repo.write`、`submission.review`、`lock.force`；角色映射到权限点，中间件只查点。
+
 ### 5.7 鉴权
 
 - 用户端 Web：会话 Cookie（`allin_session`）；CLI：`Authorization: Bearer <token>`。
@@ -121,13 +143,54 @@ packages/ui          shadcn/ui 组件 + Tailwind 主题（用户端与管理端�
 - `locks`：路径级独占锁，带过期时间；他人持锁时禁止修改 / 提交。
 - `audit_logs`：登录、提交、审批、权限变更等关键操作。
 
+### 5.10 平台配置与配额
+
+- **注册开关**：`settings['registration.enabled']`，管理端可开启 / 关闭公开注册；关闭时用户端 `POST /auth/register` 被拒（`403 REGISTRATION_DISABLED`）。
+- **组织配额**：`orgs.quota_object_size`（单对象大小上限）、`orgs.quota_storage`（容量空间上限），`NULL` 表示不限；管理端可修改任意组织的配额。
+- **默认组织配额**：`settings['quota.default_object_size']` / `settings['quota.default_storage']`，新建组织时抄入初始值；管理端可修改。
+- **超限**：超过对象大小上限或写满容量空间 → `403 QUOTA_EXCEEDED`。
+
+### 5.11 管理端权限范围
+
+管理端（独立账号体系）可管理**所有组织**：组织本身、组织用户及其角色权限、组织配额、平台配置（注册开关、默认配额）与审计日志。
+
+### 5.12 管理员引导（bootstrap）
+
+- 首次启动：环境变量 `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` 在尚无管理员时创建首个管理员。
+- 管理端提供一次性引导流程（尚无管理员 / 尚未引导时可用；完成后不可重复）。
+- 引导只创建首个管理员，不创建组织或业务数据。
+
+### 5.13 并发与事务约定
+
+- 修订号：`repos.next_revision` 原子自增（`UPDATE ... RETURNING`），`UNIQUE(repo_id, number)` 兜底。
+- merge：事务内校验 `base_revision === head`、写 revision / tree / submission 状态 / 审计。
+- 对象写入：写临时文件 → 校验 sha256 → 原子 rename；失败不留残件。
+- SQLite：WAL + busy_timeout，写事务串行化。
+
+### 5.14 错误与恢复约定
+
+- 统一错误结构 `{ error: { code, message, details? } }`（见 `docs/API.md`）。
+- 写操作失败回滚，不留半截状态；上传中断的临时文件由清理机制回收。
+
 ## 6. 部署
 
 AllinAssets 是自部署产品：域名 / 对外地址由部署方自行决定，文档不写死具体域名。
 
 - 单机单进程：`bun run apps/server/src/index.ts`（Bun.serve 同时下发 API 与已构建的 SPA 静态文件）。
 - 数据：`bun:sqlite` 数据库文件 + 对象存储目录（或 S3 兼容桶）。
-- 配置：环境变量（`PORT`、`DATABASE_PATH`、`STORAGE_DRIVER`、`STORAGE_ROOT`、`S3_*`、`PUBLIC_URL`）。
+- 配置（环境变量）：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `PORT` | `3000` | 服务端监听端口 |
+| `DATABASE_PATH` | `./data/allin.db` | bun:sqlite 数据库文件 |
+| `STORAGE_DRIVER` | `local` | `local` 或 `s3` |
+| `STORAGE_ROOT` | `./data/objects` | 本地对象目录（`local` 时） |
+| `S3_ENDPOINT` / `S3_BUCKET` / `S3_REGION` | — | S3 兼容存储（`s3` 时） |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | — | S3 凭据 |
+| `PUBLIC_URL` | — | 对外地址（由部署方设置） |
+| `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` | — | 首次启动创建首个管理员 |
+
 - 对外地址：同源提供 用户端 `/`、管理端 `/admin`、API `/api/v1`；`PUBLIC_URL` 由部署方设置为自己的地址。
 - 测试期：`cloudflared tunnel --url http://localhost:3000` 暴露 https 地址。
 - 正式：反向代理 + HTTPS，服务端只监听 `127.0.0.1:3000`。
@@ -141,5 +204,7 @@ AllinAssets 是自部署产品：域名 / 对外地址由部署方自行决定�
 - [ADR-0005](adr/0005-shadcn-ui-component-library.md)：统一组件库 shadcn/ui + Tailwind
 - [ADR-0006](adr/0006-shared-spa-web-electron.md)：用户端 Web 与 Electron 共用同一套 SPA
 - [ADR-0007](adr/0007-submission-approval-workflow.md)：提交入主线经由审批单（submission）
+- [ADR-0008](adr/0008-admin-managed-quota-and-settings.md)：平台配置、组织配额与组织用户管理由管理端统一管控
+- [ADR-0009](adr/0009-admin-bootstrap.md)：管理员引导：环境变量首建 + 管理端一次性引导
 
 当前不做：代码托管、Git 协议兼容、实时协同编辑、计费系统。

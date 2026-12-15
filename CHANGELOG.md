@@ -9,6 +9,7 @@
 ### 新增
 
 - 项目初始化：SDD 文档（PRD / ARCHITECTURE / API / OPERATIONS / SECURITY）与治理脚手架（`.claude/rules`、`docs/CONTRIBUTING.md`、`docs/specs`、`docs/adr`）。
+- 补充平台配置、组织配额与管理员引导的需求与架构（FR-25~FR-27、ADR-0008 / ADR-0009），并补齐工程结构、配置项、并发与事务约定等章节。
 
 ### 变更
 
