@@ -3,6 +3,7 @@ import {
   Boxes,
   Check,
   ChevronDown,
+  ChevronRight,
   FolderKanban,
   Home,
   KeyRound,
@@ -15,7 +16,13 @@ import {
   Sun,
   Users,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '@allin-assets/api-client'
 import {
@@ -49,6 +56,10 @@ function initials(name: string): string {
 function letterOf(name: string): string {
   return name.trim().slice(0, 1).toUpperCase() || '?'
 }
+
+const MIN_SIDEBAR_WIDTH = 200
+const MAX_SIDEBAR_WIDTH = 400
+const DEFAULT_SIDEBAR_WIDTH = 250
 
 function ThemeMenu() {
   const { theme, setTheme } = useTheme()
@@ -96,6 +107,7 @@ export function AppShell() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [tokensOpen, setTokensOpen] = useState(false)
   const [orgMenuOpen, setOrgMenuOpen] = useState(false)
+  const [orgSubOpen, setOrgSubOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     try {
@@ -104,7 +116,20 @@ export function AppShell() {
       return true
     }
   })
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    try {
+      const raw = Number(window.localStorage.getItem('allin:sidebar-width'))
+      return raw >= MIN_SIDEBAR_WIDTH && raw <= MAX_SIDEBAR_WIDTH ? raw : DEFAULT_SIDEBAR_WIDTH
+    } catch {
+      return DEFAULT_SIDEBAR_WIDTH
+    }
+  })
   const orgMenuRef = useRef<HTMLDivElement>(null)
+  const resizeStateRef = useRef<{
+    startX: number
+    startWidth: number
+    wasCollapsed: boolean
+  } | null>(null)
 
   const repoMatch = useMatch('/o/:org/r/:repo')
   const orgMatch = useMatch('/o/:org')
@@ -147,7 +172,15 @@ export function AppShell() {
     }
   }, [sidebarOpen])
 
-  // 双击 Shift（以及 ⌘K / Ctrl+K）唤起 Search Everywhere
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('allin:sidebar-width', String(sidebarWidth))
+    } catch {
+      // 忽略本地存储不可用
+    }
+  }, [sidebarWidth])
+
+  // 双击 Shift（以及 ⌘K / Ctrl+K）唤起 Search Everywhere；⌘B / Ctrl+B 收起 / 展开侧边栏
   useEffect(() => {
     let lastShiftAt = 0
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -170,6 +203,11 @@ export function AppShell() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setSearchOpen(true)
+        return
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
+        event.preventDefault()
+        setSidebarOpen((open) => !open)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -194,7 +232,12 @@ export function AppShell() {
   }, [orgMenuOpen])
 
   useEffect(() => {
+    if (!orgMenuOpen) setOrgSubOpen(false)
+  }, [orgMenuOpen])
+
+  useEffect(() => {
     setOrgMenuOpen(false)
+    setOrgSubOpen(false)
   }, [location.pathname, location.search])
 
   const notAuthed =
@@ -378,12 +421,70 @@ export function AppShell() {
   const orgHref = activeOrgSlug ? `/o/${activeOrgSlug}` : '/'
   const memberCount = popoverMembersQuery.data?.items.length
 
+  const clampSidebarWidth = (width: number) =>
+    Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width))
+
+  const handleResizeMove = (event: PointerEvent) => {
+    const state = resizeStateRef.current
+    if (!state) return
+    const dx = event.clientX - state.startX
+    if (state.wasCollapsed) {
+      if (dx > 6) {
+        setSidebarOpen(true)
+        setSidebarWidth(clampSidebarWidth(dx))
+      }
+    } else {
+      setSidebarWidth(clampSidebarWidth(state.startWidth + dx))
+    }
+  }
+
+  const endResize = () => {
+    if (!resizeStateRef.current) return
+    resizeStateRef.current = null
+    document.body.classList.remove('ds-resizing')
+    window.removeEventListener('pointermove', handleResizeMove)
+    window.removeEventListener('pointerup', endResize)
+    window.removeEventListener('pointercancel', endResize)
+  }
+
+  const startResize = (event: ReactPointerEvent<HTMLElement>, wasCollapsed: boolean) => {
+    event.preventDefault()
+    event.stopPropagation()
+    resizeStateRef.current = {
+      startX: event.clientX,
+      startWidth: wasCollapsed ? 0 : sidebarWidth,
+      wasCollapsed,
+    }
+    document.body.classList.add('ds-resizing')
+    window.addEventListener('pointermove', handleResizeMove)
+    window.addEventListener('pointerup', endResize)
+    window.addEventListener('pointercancel', endResize)
+  }
+
+  const handleRailClick = (event: ReactMouseEvent<HTMLElement>) => {
+    if (sidebarOpen) return
+    const target = event.target as HTMLElement
+    if (target.closest('a, button, [role="separator"]')) return
+    setSidebarOpen(true)
+  }
+
   return (
     <div className="ds-app">
-      <nav className="ds-rail" aria-label="主导航">
-        <Link to="/" className="ds-rail-logo" aria-label="AllinAssets 首页">
-          <span className="ide-logo">A</span>
-        </Link>
+      <nav className="ds-rail" aria-label="主导航" onClick={handleRailClick}>
+        <button
+          type="button"
+          className="ds-rail-logo ds-rail-toggle"
+          onClick={() => setSidebarOpen((open) => !open)}
+          aria-label={sidebarOpen ? '收起侧边栏' : '展开侧边栏'}
+          title={sidebarOpen ? '收起侧边栏 (Ctrl B)' : '展开侧边栏 (Ctrl B)'}
+        >
+          <span className="ds-logo-mark">
+            <span className="ide-logo">A</span>
+          </span>
+          <span className="ds-logo-toggle">
+            {sidebarOpen ? <PanelLeftClose size={17} /> : <PanelLeft size={17} />}
+          </span>
+        </button>
         <div className="ds-rail-main">
           <Link
             to="/"
@@ -433,8 +534,31 @@ export function AppShell() {
         </div>
       </nav>
 
+      {!sidebarOpen && (
+        <div
+          className="ds-rail-edge"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="拖动展开侧边栏"
+          title="拖动展开并调整侧边栏"
+          onPointerDown={(event) => startResize(event, true)}
+        />
+      )}
+
       {sidebarOpen && (
-        <aside className="ds-sidebar" aria-label="工作区侧边栏">
+        <aside
+          className="ds-sidebar"
+          aria-label="工作区侧边栏"
+          style={{ width: sidebarWidth, flexBasis: sidebarWidth }}
+        >
+          <div
+            className="ds-side-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="调整侧边栏宽度"
+            title="拖动调整侧边栏宽度"
+            onPointerDown={(event) => startResize(event, false)}
+          />
           <div className="ds-side-head">
             <span className="ds-side-title">工作区</span>
             <button
@@ -453,56 +577,35 @@ export function AppShell() {
               <span>组织总览</span>
             </Link>
 
-            <div className="ds-side-section">我的组织</div>
-            {memberships.length === 0 ? (
+            <div className="ds-side-section">仓库</div>
+            {!activeOrg ? (
               <div className="ds-side-empty">
                 还没有加入组织
                 <Link to="/" className="ds-side-empty-link">
                   去组织总览创建
                 </Link>
               </div>
+            ) : reposQuery.isLoading ? (
+              <div className="ds-side-empty">正在加载仓库…</div>
+            ) : activeRepos.length === 0 ? (
+              <div className="ds-side-empty">还没有仓库</div>
             ) : (
-              memberships.map((membership) => (
-                <div key={membership.slug}>
+              <div className="ds-repo-list ds-repo-list-root">
+                {activeRepos.map((item) => (
                   <Link
-                    to={`/o/${membership.slug}`}
-                    className={cn('ds-org-row', membership.slug === orgSlug && 'active')}
+                    key={item.slug}
+                    to={`/o/${activeOrg.slug}/r/${item.slug}`}
+                    className={cn(
+                      'ds-repo-row',
+                      orgSlug === activeOrg.slug && repoSlug === item.slug && 'active',
+                    )}
                   >
-                    <span className="ds-org-avatar">{letterOf(membership.name)}</span>
-                    <span className="ds-org-text">
-                      <span className="ds-org-name">{membership.name}</span>
-                      <span className="ds-org-meta">
-                        /{membership.slug} · {ROLE_LABEL[membership.role]}
-                      </span>
-                    </span>
+                    <Boxes size={13} />
+                    <span className="ds-repo-name">{item.name}</span>
+                    <span className="ds-rev">r{item.latestRevision}</span>
                   </Link>
-
-                  {membership.slug === activeOrgSlug && (
-                    <div className="ds-repo-list">
-                      {reposQuery.isLoading ? (
-                        <div className="ds-side-empty">正在加载仓库…</div>
-                      ) : activeRepos.length === 0 ? (
-                        <div className="ds-side-empty">还没有仓库</div>
-                      ) : (
-                        activeRepos.map((item) => (
-                          <Link
-                            key={item.slug}
-                            to={`/o/${membership.slug}/r/${item.slug}`}
-                            className={cn(
-                              'ds-repo-row',
-                              orgSlug === membership.slug && repoSlug === item.slug && 'active',
-                            )}
-                          >
-                            <Boxes size={13} />
-                            <span className="ds-repo-name">{item.name}</span>
-                            <span className="ds-rev">r{item.latestRevision}</span>
-                          </Link>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
 
@@ -552,33 +655,71 @@ export function AppShell() {
                 )}
 
                 <div className="ds-pop-divider" />
-                <div className="ds-pop-label">切换组织</div>
-                <div className="ds-pop-org-list">
-                  {memberships.map((membership) => (
-                    <Link
-                      key={membership.slug}
-                      to={`/o/${membership.slug}`}
-                      className={cn(
-                        'ds-pop-org-item',
-                        membership.slug === activeOrgSlug && 'active',
-                      )}
-                      onClick={() => setOrgMenuOpen(false)}
+                {memberships.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      className={cn('ds-pop-item ds-pop-switch', orgSubOpen && 'open')}
+                      aria-expanded={orgSubOpen}
+                      onClick={() => setOrgSubOpen((open) => !open)}
                     >
-                      <span className="ds-org-avatar ds-avatar-sm">
-                        {letterOf(membership.name)}
-                      </span>
-                      <span className="ds-pop-org-item-name">{membership.name}</span>
-                      <span className="ds-pop-org-item-role">{ROLE_LABEL[membership.role]}</span>
-                      {membership.slug === activeOrgSlug && <Check size={13} />}
-                    </Link>
-                  ))}
-                  <Link to="/" className="ds-pop-org-item" onClick={() => setOrgMenuOpen(false)}>
-                    <span className="ds-pop-org-item-icon">
-                      <Home size={13} />
-                    </span>
-                    <span className="ds-pop-org-item-name">组织总览</span>
-                  </Link>
-                </div>
+                      <FolderKanban size={14} />
+                      <span style={{ flex: 1 }}>切换组织</span>
+                      <ChevronRight
+                        size={13}
+                        style={{
+                          color: 'var(--ide-muted)',
+                          transform: orgSubOpen ? 'rotate(90deg)' : 'none',
+                          transition: 'transform 120ms ease',
+                        }}
+                      />
+                    </button>
+                    {orgSubOpen && (
+                      <div className="ds-pop-sub" role="menu" aria-label="选择组织">
+                        <div className="ds-pop-label">我的组织</div>
+                        <div className="ds-pop-org-list">
+                          {memberships.map((membership) => (
+                            <Link
+                              key={membership.slug}
+                              to={`/o/${membership.slug}`}
+                              className={cn(
+                                'ds-pop-org-item',
+                                membership.slug === activeOrgSlug && 'active',
+                              )}
+                              onClick={() => {
+                                setOrgMenuOpen(false)
+                                setOrgSubOpen(false)
+                              }}
+                            >
+                              <span className="ds-org-avatar ds-avatar-sm">
+                                {letterOf(membership.name)}
+                              </span>
+                              <span className="ds-pop-org-item-name">{membership.name}</span>
+                              <span className="ds-pop-org-item-role">
+                                {ROLE_LABEL[membership.role]}
+                              </span>
+                              {membership.slug === activeOrgSlug && <Check size={13} />}
+                            </Link>
+                          ))}
+                        </div>
+                        <div className="ds-pop-divider" />
+                        <Link
+                          to="/"
+                          className="ds-pop-org-item"
+                          onClick={() => {
+                            setOrgMenuOpen(false)
+                            setOrgSubOpen(false)
+                          }}
+                        >
+                          <span className="ds-pop-org-item-icon">
+                            <Home size={13} />
+                          </span>
+                          <span className="ds-pop-org-item-name">组织总览</span>
+                        </Link>
+                      </div>
+                    )}
+                  </>
+                )}
 
                 <div className="ds-pop-divider" />
                 <div className="ds-pop-account">

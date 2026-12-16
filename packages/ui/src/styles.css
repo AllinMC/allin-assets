@@ -3100,6 +3100,7 @@ button.ide-chg-item:hover {
 
 /* ── 新应用外壳：图标导轨 + 工作区侧栏 + 主内容区 ─────────────── */
 .ds-app {
+  position: relative;
   height: 100%;
   display: flex;
   overflow: hidden;
@@ -3108,6 +3109,11 @@ button.ide-chg-item:hover {
   font-family: var(--ide-font);
   font-size: 12px;
   line-height: 1.4;
+}
+body.ds-resizing,
+body.ds-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 
 /* 最左侧图标导轨 */
@@ -3129,13 +3135,68 @@ button.ide-chg-item:hover {
   width: 30px;
   height: 30px;
   margin-bottom: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   text-decoration: none;
+  cursor: pointer;
 }
 .ds-rail-logo .ide-logo {
   width: 24px;
   height: 24px;
   border-radius: 7px;
   font-size: 12px;
+}
+.ds-rail-toggle {
+  position: relative;
+  color: var(--ide-text-soft);
+}
+.ds-rail-toggle:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.ds-logo-mark,
+.ds-logo-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+.ds-logo-mark {
+  opacity: 1;
+  transform: scale(1);
+}
+.ds-logo-toggle {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(0.86);
+}
+.ds-rail-toggle:hover .ds-logo-mark,
+.ds-rail-toggle:focus-visible .ds-logo-mark {
+  opacity: 0;
+  transform: scale(0.86);
+}
+.ds-rail-toggle:hover .ds-logo-toggle,
+.ds-rail-toggle:focus-visible .ds-logo-toggle {
+  opacity: 1;
+  transform: scale(1);
+}
+.ds-rail-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 46px;
+  z-index: 40;
+  width: 8px;
+  cursor: col-resize;
+}
+.ds-rail-edge:hover {
+  background: color-mix(in srgb, var(--ide-accent) 22%, transparent);
 }
 .ds-rail-main {
   display: flex;
@@ -3187,6 +3248,18 @@ button.ide-chg-item:hover {
   flex-direction: column;
   background: var(--ide-panel);
   border-right: 1px solid var(--ide-border);
+}
+.ds-side-resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  z-index: 70;
+  width: 6px;
+  cursor: col-resize;
+}
+.ds-side-resizer:hover {
+  background: color-mix(in srgb, var(--ide-accent) 22%, transparent);
 }
 .ds-side-head {
   flex: 0 0 44px;
@@ -3340,6 +3413,11 @@ button.ide-chg-item:hover {
   padding-left: 7px;
   border-left: 1px solid var(--ide-border);
 }
+.ds-repo-list-root {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
 .ds-repo-row {
   display: flex;
   align-items: center;
@@ -3426,8 +3504,7 @@ button.ide-chg-item:hover {
   bottom: calc(100% + 6px);
   width: 292px;
   max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 100px);
-  overflow: auto;
+  overflow: visible;
   padding: 10px;
   border: 1px solid var(--ide-border);
   border-radius: 12px;
@@ -3435,6 +3512,25 @@ button.ide-chg-item:hover {
   color: var(--ide-text);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
   z-index: 90;
+}
+.ds-pop-sub {
+  position: absolute;
+  left: calc(100% + 8px);
+  bottom: 86px;
+  width: 216px;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: 12px;
+  background: var(--ide-panel);
+  color: var(--ide-text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
+  z-index: 95;
+}
+.ds-pop-switch.open {
+  background: var(--ide-sel-inactive);
+  color: var(--ide-text);
 }
 .ds-pop-org {
   display: flex;
