@@ -16,7 +16,7 @@ import {
   Sun,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useMatch, useNavigate } from 'react-router-dom'
+import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api } from '@allin-assets/api-client'
 import { formatBytes, formatTime, previewKind, STATUS_META } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
@@ -43,6 +43,25 @@ interface SearchResult {
   run: () => void
 }
 
+type SearchTab = 'all' | 'files' | 'revisions' | 'submissions' | 'repos' | 'actions'
+
+const SEARCH_TABS: { id: SearchTab; label: string }[] = [
+  { id: 'all', label: '全部' },
+  { id: 'files', label: '文件' },
+  { id: 'revisions', label: '修订' },
+  { id: 'submissions', label: '审批' },
+  { id: 'repos', label: '仓库与组织' },
+  { id: 'actions', label: '操作' },
+]
+
+const SEARCH_TAB_GROUPS: Record<Exclude<SearchTab, 'all'>, string[]> = {
+  files: ['文件'],
+  revisions: ['修订'],
+  submissions: ['提交与审批'],
+  repos: ['仓库', '组织'],
+  actions: ['操作'],
+}
+
 function entryIcon(path: string): ReactNode {
   const kind = previewKind(path)
   if (kind === 'image') return <FileImage size={13} />
@@ -62,11 +81,20 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
   const { setTheme } = useTheme()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  const [tab, setTab] = useState<SearchTab>('all')
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const workspaceMatch = useMatch('/:org/:repo/assets')
-  const overviewMatch = useMatch('/:org/:repo')
-  const orgMatch = useMatch('/:org')
+  const location = useLocation()
+  const ignoreRouteMatch =
+    location.pathname === '/settings' ||
+    location.pathname.startsWith('/settings/') ||
+    location.pathname.startsWith('/o/')
+  const rawWorkspaceMatch = useMatch('/:org/:repo/assets')
+  const rawOverviewMatch = useMatch('/:org/:repo')
+  const rawOrgMatch = useMatch('/:org')
+  const workspaceMatch = ignoreRouteMatch ? null : rawWorkspaceMatch
+  const overviewMatch = ignoreRouteMatch ? null : rawOverviewMatch
+  const orgMatch = ignoreRouteMatch ? null : rawOrgMatch
   const org = workspaceMatch?.params.org ?? overviewMatch?.params.org ?? orgMatch?.params.org
   const repo = workspaceMatch?.params.repo ?? overviewMatch?.params.repo
 
@@ -113,6 +141,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
     if (!open) return
     setQuery('')
     setActive(0)
+    setTab('all')
     const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
     return () => window.clearTimeout(timer)
   }, [open])
@@ -264,21 +293,27 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
     setTheme,
   ])
 
+  const tabResults = useMemo(() => {
+    if (tab === 'all') return results
+    const groups = SEARCH_TAB_GROUPS[tab]
+    return results.filter((item) => groups.includes(item.group))
+  }, [results, tab])
+
   const filtered = useMemo(() => {
     const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     if (tokens.length === 0) {
       // 空输入时限制条目数量，避免一次性渲染过多
-      return results.slice(0, 40)
+      return tabResults.slice(0, 40)
     }
-    return results
+    return tabResults
       .filter((item) => tokens.every((token) => item.keywords.toLowerCase().includes(token)))
       .slice(0, 60)
-  }, [results, query])
+  }, [tabResults, query])
 
-  // 查询变化后把选中项复位
+  // 查询或分类变化后把选中项复位
   useEffect(() => {
     setActive(0)
-  }, [query])
+  }, [query, tab])
 
   useEffect(() => {
     if (active >= filtered.length) setActive(Math.max(filtered.length - 1, 0))
@@ -337,6 +372,21 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
           <Badge variant="outline" className="ide-rev-chip">
             双击 Shift
           </Badge>
+        </div>
+
+        <div className="ide-search-tabs" role="tablist" aria-label="搜索类别">
+          {SEARCH_TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.id}
+              className={cn('ide-search-tab', tab === item.id && 'on')}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
 
         <div className="ide-search-list">

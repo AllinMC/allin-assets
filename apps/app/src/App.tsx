@@ -4,6 +4,7 @@ import { HomePage } from '@/pages/home-page'
 import { LoginPage } from '@/pages/login-page'
 import { RepoOverviewPage } from '@/pages/repo-overview-page'
 import { RepoPage } from '@/pages/repo-page'
+import { SettingsPage } from '@/pages/settings-page'
 import { LegacyOrgRedirect, LegacyRepoRedirect, OrgRedirect } from '@/pages/route-redirects'
 
 export function App() {
@@ -12,6 +13,8 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/settings/:section" element={<SettingsPage />} />
         <Route path="/:org/:repo" element={<RepoOverviewPage />} />
         <Route path="/:org/:repo/assets" element={<RepoPage />} />
         <Route path="/:org" element={<OrgRedirect />} />

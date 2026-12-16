@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Boxes, FolderKanban, GitBranch, Inbox, Lock } from 'lucide-react'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { api, ApiError, type TreeEntry } from '@allin-assets/api-client'
 import { BlurFade, Button } from '@allin-assets/ui'
@@ -24,6 +24,7 @@ export function RepoOverviewPage() {
 }
 
 function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
+  const location = useLocation()
   const repoQuery = useQuery({
     queryKey: ['repo', org, repo],
     queryFn: () => api.repo(org, repo),
@@ -82,6 +83,14 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
     for (const entry of entries) counts[categoryOf(entry.path)] += 1
     return counts
   }, [entries])
+
+  // 仓库概览侧栏的 hash 导航（#composition / #revisions）
+  useEffect(() => {
+    const targetId = location.hash.slice(1)
+    if (!targetId) return
+    const target = document.getElementById(targetId)
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [location.hash, treeQuery.isSuccess, commitsQuery.isSuccess])
 
   if (repoQuery.isLoading || orgQuery.isLoading) {
     return (
@@ -208,7 +217,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
 
           <div className="ov-grid">
             <BlurFade delay={0.07}>
-              <section className="ov-panel">
+              <section className="ov-panel" id="composition">
                 <div className="ov-panel-head">
                   <h2>素材组成</h2>
                   <span>{entries.length > 0 ? `${entries.length} 个素材` : '暂无素材'}</span>
@@ -253,7 +262,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
             </BlurFade>
 
             <BlurFade delay={0.1}>
-              <section className="ov-panel">
+              <section className="ov-panel" id="revisions">
                 <div className="ov-panel-head">
                   <h2>最近修订</h2>
                   <span>main 线性主线</span>

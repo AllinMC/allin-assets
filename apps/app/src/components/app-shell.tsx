@@ -13,6 +13,7 @@ import {
   PanelLeft,
   PanelLeftClose,
   Search,
+  Settings,
   Sun,
   Users,
 } from 'lucide-react'
@@ -42,6 +43,8 @@ import {
 } from '@allin-assets/ui'
 import { SearchEverywhere } from '@/components/ide/search-everywhere'
 import { RepoExplorerSidebar } from '@/components/repo/repo-explorer-sidebar'
+import { RepoOverviewSidebar } from '@/components/repo/repo-overview-sidebar'
+import { SettingsSidebar } from '@/components/settings/settings-sidebar'
 import { MembersDialog } from '@/components/members-dialog'
 import { TokenDialog } from '@/components/token-dialog'
 import { useIsMobile } from '@/lib/use-media-query'
@@ -132,13 +135,16 @@ export function AppShell() {
     wasCollapsed: boolean
   } | null>(null)
 
+  const settingsActive =
+    location.pathname === '/settings' || location.pathname.startsWith('/settings/')
+  const legacyPath = location.pathname.startsWith('/o/')
+  const ignorePathMatch = legacyPath || settingsActive
   const rawOverviewMatch = useMatch('/:org/:repo')
   const rawWorkspaceMatch = useMatch('/:org/:repo/assets')
   const rawOrgPathMatch = useMatch('/:org')
-  const legacyPath = location.pathname.startsWith('/o/')
-  const overviewMatch = legacyPath ? null : rawOverviewMatch
-  const workspaceMatch = legacyPath ? null : rawWorkspaceMatch
-  const orgPathMatch = legacyPath ? null : rawOrgPathMatch
+  const overviewMatch = ignorePathMatch ? null : rawOverviewMatch
+  const workspaceMatch = ignorePathMatch ? null : rawWorkspaceMatch
+  const orgPathMatch = ignorePathMatch ? null : rawOrgPathMatch
   const repoContextMatch = overviewMatch ?? workspaceMatch
   const orgSlug = repoContextMatch?.params.org ?? orgPathMatch?.params.org
   const repoSlug = repoContextMatch?.params.repo
@@ -330,7 +336,7 @@ export function AppShell() {
                     <b>{orgName}</b>
                   </>
                 ) : (
-                  <b>概览</b>
+                  <b>{settingsActive ? '设置' : '概览'}</b>
                 )}
               </div>
             </>
@@ -512,7 +518,7 @@ export function AppShell() {
           </Link>
           <button
             type="button"
-            className="ds-rail-btn"
+            className={cn('ds-rail-btn', searchOpen && 'active')}
             onClick={() => setSearchOpen(true)}
             aria-label="搜索"
             title="搜索（⌘K）"
@@ -522,6 +528,14 @@ export function AppShell() {
         </div>
         <div className="ds-rail-bottom">
           <ThemeMenu />
+          <Link
+            to="/settings"
+            className={cn('ds-rail-btn', settingsActive && 'active')}
+            aria-label="设置"
+            title="设置"
+          >
+            <Settings size={17} />
+          </Link>
         </div>
       </nav>
 
@@ -539,7 +553,15 @@ export function AppShell() {
       {sidebarOpen && (
         <aside
           className="ds-sidebar"
-          aria-label={workspaceMatch ? '资源管理器侧边栏' : '概览侧边栏'}
+          aria-label={
+            settingsActive
+              ? '设置侧边栏'
+              : workspaceMatch
+                ? '资源管理器侧边栏'
+                : overviewMatch
+                  ? '仓库概览侧边栏'
+                  : '首页侧边栏'
+          }
           style={{ width: sidebarWidth, flexBasis: sidebarWidth }}
         >
           <div
@@ -551,11 +573,35 @@ export function AppShell() {
             onPointerDown={(event) => startResize(event, false)}
           />
           <div className="ds-side-head">
-            <span className="ds-side-title">{workspaceMatch ? '资源管理器' : '概览'}</span>
+            <span className="ds-side-title">
+              {settingsActive
+                ? '设置'
+                : workspaceMatch
+                  ? '资源管理器'
+                  : overviewMatch
+                    ? '仓库概览'
+                    : '首页'}
+            </span>
+            <Link
+              to={settingsActive ? '/' : '/settings'}
+              className="ds-side-head-btn"
+              aria-label={settingsActive ? '返回首页' : '设置'}
+              title={settingsActive ? '返回首页' : '设置'}
+            >
+              {settingsActive ? <Home size={15} /> : <Settings size={15} />}
+            </Link>
           </div>
 
-          {workspaceMatch ? (
+          {settingsActive ? (
+            <SettingsSidebar orgName={activeOrg?.name ?? null} />
+          ) : workspaceMatch ? (
             <RepoExplorerSidebar org={orgSlug ?? ''} repo={repoSlug ?? ''} />
+          ) : overviewMatch ? (
+            <RepoOverviewSidebar
+              org={orgSlug ?? ''}
+              repo={repoSlug ?? ''}
+              repoName={repoName ?? ''}
+            />
           ) : (
             <div className="ds-side-scroll">
               <div className="ds-side-section">首页概览</div>
