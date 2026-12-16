@@ -348,7 +348,7 @@ export function RepoPage() {
           <div className="ide-page">
             <p className="text-sm text-destructive">{message}</p>
             <p className="ide-hint" style={{ marginTop: 8 }}>
-              <Link to={`/o/${orgSlug}`} style={{ color: 'var(--ide-link)' }}>
+              <Link to={`/${orgSlug}`} style={{ color: 'var(--ide-link)' }}>
                 ← 返回仓库列表
               </Link>
             </p>

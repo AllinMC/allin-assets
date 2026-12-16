@@ -41,6 +41,7 @@ import {
   type Theme,
 } from '@allin-assets/ui'
 import { SearchEverywhere } from '@/components/ide/search-everywhere'
+import { RepoExplorerSidebar } from '@/components/repo/repo-explorer-sidebar'
 import { MembersDialog } from '@/components/members-dialog'
 import { TokenDialog } from '@/components/token-dialog'
 import { useIsMobile } from '@/lib/use-media-query'
@@ -131,9 +132,12 @@ export function AppShell() {
     wasCollapsed: boolean
   } | null>(null)
 
-  const repoMatch = useMatch('/o/:org/r/:repo')
-  const orgMatch = useMatch('/o/:org')
-  const orgSlug = repoMatch?.params.org ?? orgMatch?.params.org
+  const rawRepoMatch = useMatch('/:org/:repo')
+  const rawOrgPathMatch = useMatch('/:org')
+  const legacyPath = location.pathname.startsWith('/o/')
+  const repoMatch = legacyPath ? null : rawRepoMatch
+  const orgPathMatch = legacyPath ? null : rawOrgPathMatch
+  const orgSlug = repoMatch?.params.org ?? orgPathMatch?.params.org
   const repoSlug = repoMatch?.params.repo
   const authed = !!meQuery.data
 
@@ -310,7 +314,7 @@ export function AppShell() {
                       组织总览
                     </Link>
                     <span className="csep ide-hide-mobile">›</span>
-                    <Link to={`/o/${orgSlug}`} className="ide-hide-mobile">
+                    <Link to={`/${orgSlug}`} className="ide-hide-mobile">
                       {orgName}
                     </Link>
                     <span className="csep ide-hide-mobile">›</span>
@@ -412,13 +416,10 @@ export function AppShell() {
   }
 
   const railRepoHref = repoMatch
-    ? `/o/${orgSlug}/r/${repoSlug}`
+    ? `/${orgSlug}/${repoSlug}`
     : activeOrgSlug && activeRepos[0]
-      ? `/o/${activeOrgSlug}/r/${activeRepos[0].slug}`
-      : activeOrgSlug
-        ? `/o/${activeOrgSlug}`
-        : '/'
-  const orgHref = activeOrgSlug ? `/o/${activeOrgSlug}` : '/'
+      ? `/${activeOrgSlug}/${activeRepos[0].slug}`
+      : '/'
   const memberCount = popoverMembersQuery.data?.items.length
 
   const clampSidebarWidth = (width: number) =>
@@ -468,6 +469,17 @@ export function AppShell() {
     setSidebarOpen(true)
   }
 
+  const handleSidebarClick = (event: ReactMouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement
+    if (
+      target.closest(
+        'a, button, input, textarea, select, [role="button"], [role="tab"], [role="separator"], .ds-org-pop',
+      )
+    )
+      return
+    setSidebarOpen(false)
+  }
+
   return (
     <div className="ds-app">
       <nav className="ds-rail" aria-label="主导航" onClick={handleRailClick}>
@@ -495,14 +507,6 @@ export function AppShell() {
             <Home size={17} />
           </Link>
           <Link
-            to={orgHref}
-            className={cn('ds-rail-btn', !!orgMatch && 'active')}
-            aria-label="组织"
-            title="组织"
-          >
-            <FolderKanban size={17} />
-          </Link>
-          <Link
             to={railRepoHref}
             className={cn('ds-rail-btn', !!repoMatch && 'active')}
             aria-label="仓库工作台"
@@ -522,15 +526,6 @@ export function AppShell() {
         </div>
         <div className="ds-rail-bottom">
           <ThemeMenu />
-          <button
-            type="button"
-            className="ds-rail-btn"
-            onClick={() => setSidebarOpen((open) => !open)}
-            aria-label={sidebarOpen ? '收起侧边栏' : '展开侧边栏'}
-            title={sidebarOpen ? '收起侧边栏' : '展开侧边栏'}
-          >
-            {sidebarOpen ? <PanelLeftClose size={17} /> : <PanelLeft size={17} />}
-          </button>
         </div>
       </nav>
 
@@ -548,8 +543,9 @@ export function AppShell() {
       {sidebarOpen && (
         <aside
           className="ds-sidebar"
-          aria-label="工作区侧边栏"
+          aria-label={repoMatch ? '资源管理器侧边栏' : '工作区侧边栏'}
           style={{ width: sidebarWidth, flexBasis: sidebarWidth }}
+          onClick={handleSidebarClick}
         >
           <div
             className="ds-side-resizer"
@@ -559,55 +555,51 @@ export function AppShell() {
             title="拖动调整侧边栏宽度"
             onPointerDown={(event) => startResize(event, false)}
           />
-          <div className="ds-side-head">
-            <span className="ds-side-title">工作区</span>
-            <button
-              type="button"
-              className="ds-side-icon"
-              onClick={() => setSidebarOpen(false)}
-              aria-label="收起侧边栏"
-            >
-              <PanelLeftClose size={15} />
-            </button>
+          <div className="ds-side-head" title="点击空白处收起侧边栏">
+            <span className="ds-side-title">{repoMatch ? '资源管理器' : '工作区'}</span>
           </div>
 
-          <div className="ds-side-scroll">
-            <Link to="/" className={cn('ds-side-link', location.pathname === '/' && 'active')}>
-              <Home size={14} />
-              <span>组织总览</span>
-            </Link>
+          {repoMatch ? (
+            <RepoExplorerSidebar org={orgSlug ?? ''} repo={repoSlug ?? ''} />
+          ) : (
+            <div className="ds-side-scroll">
+              <Link to="/" className={cn('ds-side-link', location.pathname === '/' && 'active')}>
+                <Home size={14} />
+                <span>组织总览</span>
+              </Link>
 
-            <div className="ds-side-section">仓库</div>
-            {!activeOrg ? (
-              <div className="ds-side-empty">
-                还没有加入组织
-                <Link to="/" className="ds-side-empty-link">
-                  去组织总览创建
-                </Link>
-              </div>
-            ) : reposQuery.isLoading ? (
-              <div className="ds-side-empty">正在加载仓库…</div>
-            ) : activeRepos.length === 0 ? (
-              <div className="ds-side-empty">还没有仓库</div>
-            ) : (
-              <div className="ds-repo-list ds-repo-list-root">
-                {activeRepos.map((item) => (
-                  <Link
-                    key={item.slug}
-                    to={`/o/${activeOrg.slug}/r/${item.slug}`}
-                    className={cn(
-                      'ds-repo-row',
-                      orgSlug === activeOrg.slug && repoSlug === item.slug && 'active',
-                    )}
-                  >
-                    <Boxes size={13} />
-                    <span className="ds-repo-name">{item.name}</span>
-                    <span className="ds-rev">r{item.latestRevision}</span>
+              <div className="ds-side-section">仓库</div>
+              {!activeOrg ? (
+                <div className="ds-side-empty">
+                  还没有加入组织
+                  <Link to="/" className="ds-side-empty-link">
+                    去组织总览创建
                   </Link>
-                ))}
-              </div>
-            )}
-          </div>
+                </div>
+              ) : reposQuery.isLoading ? (
+                <div className="ds-side-empty">正在加载仓库…</div>
+              ) : activeRepos.length === 0 ? (
+                <div className="ds-side-empty">还没有仓库</div>
+              ) : (
+                <div className="ds-repo-list ds-repo-list-root">
+                  {activeRepos.map((item) => (
+                    <Link
+                      key={item.slug}
+                      to={`/${activeOrg.slug}/${item.slug}`}
+                      className={cn(
+                        'ds-repo-row',
+                        orgSlug === activeOrg.slug && repoSlug === item.slug && 'active',
+                      )}
+                    >
+                      <Boxes size={13} />
+                      <span className="ds-repo-name">{item.name}</span>
+                      <span className="ds-rev">r{item.latestRevision}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="ds-side-foot" ref={orgMenuRef}>
             {orgMenuOpen && (
@@ -628,12 +620,8 @@ export function AppShell() {
 
                 {activeOrg ? (
                   <div className="ds-pop-actions">
-                    <Link
-                      to={`/o/${activeOrg.slug}`}
-                      className="ds-pop-action"
-                      onClick={() => setOrgMenuOpen(false)}
-                    >
-                      <FolderKanban size={13} /> 组织页
+                    <Link to="/" className="ds-pop-action" onClick={() => setOrgMenuOpen(false)}>
+                      <Home size={13} /> 组织总览
                     </Link>
                     <button
                       type="button"
@@ -681,7 +669,7 @@ export function AppShell() {
                           {memberships.map((membership) => (
                             <Link
                               key={membership.slug}
-                              to={`/o/${membership.slug}`}
+                              to={`/${membership.slug}`}
                               className={cn(
                                 'ds-pop-org-item',
                                 membership.slug === activeOrgSlug && 'active',

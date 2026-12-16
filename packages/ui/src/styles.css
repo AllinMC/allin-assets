@@ -3276,21 +3276,6 @@ body.ds-resizing * {
   letter-spacing: -0.01em;
   color: var(--ide-text);
 }
-.ds-side-icon {
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ide-muted);
-  cursor: pointer;
-}
-.ds-side-icon:hover {
-  background: var(--ide-hover);
-  color: var(--ide-text);
-}
 .ds-side-scroll {
   flex: 1;
   min-height: 0;
@@ -3299,6 +3284,17 @@ body.ds-resizing * {
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+/* 仓库工作台的资源管理器复用外壳唯一侧栏：目录 / 分类 */
+.ds-side-scroll.ws-ds-nav {
+  gap: 0;
+  padding-top: 0;
+}
+.ds-side-scroll.ws-ds-nav .ws-nav-tabs {
+  margin: 0 -2px 4px;
+}
+.ds-side-scroll.ws-ds-nav .ws-nav-hint {
+  margin: 8px 0 0;
 }
 .ds-side-link {
   display: flex;

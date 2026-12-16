@@ -11,13 +11,9 @@ import {
   LayoutGrid,
   List,
   Lock,
-  PanelLeft,
-  PanelLeftClose,
   PanelRight,
-  Pin,
   RefreshCw,
   Upload,
-  X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
@@ -40,7 +36,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   PropertyList,
-  ScrollArea,
   SearchField,
   Select,
   SelectContent,
@@ -51,15 +46,7 @@ import {
   StatusBarItem,
   ToolWindow,
 } from '@allin-assets/ui'
-import {
-  ACTION_META,
-  fileTypeLabel,
-  formatBytes,
-  formatTime,
-  isTextPath,
-  previewKind,
-  STATUS_META,
-} from '@/lib/format'
+import { ACTION_META, fileTypeLabel, formatBytes, formatTime, STATUS_META } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { NewSubmissionDialog } from '@/components/new-submission-dialog'
 import { FilePreview } from '@/components/repo/file-preview'
@@ -73,24 +60,14 @@ import {
   type RepoSortKey,
 } from '@/components/repo/repo-files-view'
 import { RepoReviewView } from '@/components/repo/repo-review-view'
-import { WorkspaceTree } from '@/components/repo/workspace-tree'
+import { CATEGORY_META, categoryOf, parseCategory, type AssetCat } from '@/lib/repo-explorer'
 
-type AssetCat = 'model' | 'image' | 'audio' | 'text' | 'other'
 type DrawerTab = 'changes' | 'history' | 'review'
 type InspTab = 'preview' | 'version' | 'review'
 type ViewMode = 'thumb' | 'icon' | 'list'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
 const EMPTY_DIFF: DiffEntry[] = []
-
-const CATEGORY_KEYS: AssetCat[] = ['model', 'image', 'audio', 'text', 'other']
-const CATEGORY_META: Record<AssetCat, { label: string; color: string }> = {
-  model: { label: '模型', color: '#8467e8' },
-  image: { label: '图片', color: '#2f8fd9' },
-  audio: { label: '音频', color: '#cf5a70' },
-  text: { label: '文本', color: '#49a37a' },
-  other: { label: '其他', color: '#8b96a7' },
-}
 
 function dirname(path: string): string {
   const index = path.lastIndexOf('/')
@@ -99,22 +76,6 @@ function dirname(path: string): string {
 
 function basename(path: string): string {
   return path.split('/').pop() ?? path
-}
-
-function categoryOf(path: string): AssetCat {
-  const kind = previewKind(path)
-  if (kind === 'model') return 'model'
-  if (kind === 'image') return 'image'
-  if (kind === 'audio') return 'audio'
-  if (isTextPath(path)) return 'text'
-  return 'other'
-}
-
-function parseCategory(raw: string | null): 'all' | AssetCat | null {
-  if (!raw) return null
-  if (raw === 'all') return 'all'
-  if ((CATEGORY_KEYS as string[]).includes(raw)) return raw as AssetCat
-  return null
 }
 
 /** 仓库工作台（桌面端 / Web）：资源管理器（目录 / 分类 / 多视图 / 预览）+ 版本管理（修订 / 变更 / 历史 / 审批） */
@@ -209,8 +170,6 @@ export function RepoWorkspace() {
     [diffEntries],
   )
 
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [sidebarOverlay, setSidebarOverlay] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(true)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [pendingUploadFiles, setPendingUploadFiles] = useState<File[]>([])
@@ -252,16 +211,6 @@ export function RepoWorkspace() {
     else if (viewParam === 'files') setDrawerTab('changes')
   }, [viewParam])
 
-  // Esc 关闭浮层侧边栏
-  useEffect(() => {
-    if (!sidebarOverlay) return
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSidebarOverlay(false)
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [sidebarOverlay])
-
   const consumePendingFiles = useCallback(() => setPendingUploadFiles([]), [])
 
   const searchTerm = searchQuery.trim().toLowerCase()
@@ -292,19 +241,6 @@ export function RepoWorkspace() {
     return files
   }, [visibleFiles, sortKey, sortDir])
 
-  const categoryCounts = useMemo(() => {
-    const counts: Record<'all' | AssetCat, number> = {
-      all: entries.length,
-      model: 0,
-      image: 0,
-      audio: 0,
-      text: 0,
-      other: 0,
-    }
-    for (const entry of entries) counts[categoryOf(entry.path)] += 1
-    return counts
-  }, [entries])
-
   if (repoQuery.isLoading || orgQuery.isLoading) {
     return (
       <main className="ide-center">
@@ -332,8 +268,8 @@ export function RepoWorkspace() {
           <div className="ide-page">
             <p className="text-sm text-destructive">{message}</p>
             <p className="ide-hint" style={{ marginTop: 8 }}>
-              <a href={`/o/${orgSlug}`} style={{ color: 'var(--ide-link)' }}>
-                ← 返回仓库列表
+              <a href="/" style={{ color: 'var(--ide-link)' }}>
+                ← 返回组织总览
               </a>
             </p>
           </div>
@@ -368,12 +304,6 @@ export function RepoWorkspace() {
       else next.set(key, String(value))
     }
     setSearchParams(next)
-  }
-
-  const chooseTab = (tab: 'dir' | 'category') => {
-    if (tab === 'category') updateParams({ cat: 'all', dir: null, file: null })
-    else updateParams({ cat: null, file: null })
-    setSearchQuery('')
   }
 
   const selectCategory = (cat: 'all' | AssetCat) => {
@@ -494,71 +424,6 @@ export function RepoWorkspace() {
       ? `/${dirParam}`
       : '全部素材'
 
-  const sidebarBody = (
-    <>
-      <div className="ws-nav-tabs">
-        <button
-          type="button"
-          className={cn('ws-nav-tab', !catParam && 'on')}
-          onClick={() => chooseTab('dir')}
-        >
-          <FolderOpen size={13} /> 目录
-        </button>
-        <button
-          type="button"
-          className={cn('ws-nav-tab', !!catParam && 'on')}
-          onClick={() => chooseTab('category')}
-        >
-          <LayoutGrid size={13} /> 分类
-        </button>
-      </div>
-      {catParam ? (
-        <div className="ws-cat-list">
-          <button
-            type="button"
-            className={cn('win-nav-item', catParam === 'all' && 'sel')}
-            onClick={() => selectCategory('all')}
-          >
-            <LayoutGrid size={14} className="win-ic" />
-            <span className="win-nav-label">全部素材</span>
-            <span className="win-nav-meta">{categoryCounts.all}</span>
-          </button>
-          {CATEGORY_KEYS.filter((key) => categoryCounts[key] > 0).map((key) => (
-            <button
-              key={key}
-              type="button"
-              className={cn('win-nav-item', catParam === key && 'sel')}
-              onClick={() => selectCategory(key)}
-            >
-              <span
-                className="ws-cat-dot"
-                style={{ background: CATEGORY_META[key].color }}
-                aria-hidden="true"
-              />
-              <span className="win-nav-label">{CATEGORY_META[key].label}</span>
-              <span className="win-nav-meta">{categoryCounts[key]}</span>
-            </button>
-          ))}
-          <div className="ws-nav-hint">分类视图跨目录汇总全部素材，适合整体盘点与检索。</div>
-        </div>
-      ) : (
-        <>
-          <WorkspaceTree
-            entries={entries}
-            selectedDir={dirParam}
-            statusByPath={statusByPath}
-            lockedPaths={lockedPaths}
-            onSelectDir={(path) => {
-              selectDir(path)
-              setSidebarOverlay(false)
-            }}
-          />
-          <div className="ws-nav-hint">目录即路径包：选中目录即可查看该路径下的全部素材。</div>
-        </>
-      )}
-    </>
-  )
-
   return (
     <main
       className="ide-center ws-root"
@@ -576,39 +441,8 @@ export function RepoWorkspace() {
       )}
 
       <div className="ide-explorer">
-        {sidebarOpen && !sidebarOverlay && (
-          <ToolWindow
-            side="left"
-            title="资源管理器"
-            actions={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label="收起侧边栏"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <PanelLeftClose size={14} />
-              </Button>
-            }
-          >
-            {sidebarBody}
-          </ToolWindow>
-        )}
-
         <div className="ide-explorer-main">
           <div className="ws-topbar">
-            {!sidebarOpen && !sidebarOverlay && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="展开侧边栏"
-                onClick={() => setSidebarOverlay(true)}
-              >
-                <PanelLeft size={15} />
-              </Button>
-            )}
             <div className="win-address ws-address">
               {catParam ? (
                 <LayoutGrid size={13} className="win-address-ic" />
@@ -1199,48 +1033,6 @@ export function RepoWorkspace() {
           </>
         }
       />
-
-      {sidebarOverlay && (
-        <div className="ide-sidebar-layer">
-          <div className="ide-sidebar-backdrop" onClick={() => setSidebarOverlay(false)} />
-          <aside className="ide-sidebar-float" role="dialog" aria-modal="true" aria-label="侧边栏">
-            <div className="ide-sidebar-float-head">
-              <span className="ide-brand">
-                <span className="ide-logo">A</span>
-                <span className="ide-brand-text">AllinAssets</span>
-              </span>
-              <span className="ide-grow" />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="固定侧边栏"
-                onClick={() => {
-                  setSidebarOpen(true)
-                  setSidebarOverlay(false)
-                }}
-              >
-                <Pin size={14} />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="收起侧边栏"
-                onClick={() => setSidebarOverlay(false)}
-              >
-                <X size={15} />
-              </Button>
-            </div>
-            <div className="ide-tw-head">
-              <span className="ide-tw-title">资源管理器</span>
-            </div>
-            <ScrollArea className="ide-tw-scroll">
-              <div className="ide-tw-body">{sidebarBody}</div>
-            </ScrollArea>
-          </aside>
-        </div>
-      )}
 
       <Dialog
         open={!!viewerEntry}

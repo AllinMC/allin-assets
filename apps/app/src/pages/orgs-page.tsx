@@ -51,7 +51,7 @@ export function OrgsPage() {
       toast.success(`已创建组织 ${data.org.name}`)
       setOpen(false)
       form.reset()
-      navigate(`/o/${data.org.slug}`)
+      navigate(`/${data.org.slug}`)
     },
     onError: (error: Error) => toast.error(error.message),
   })
@@ -92,7 +92,7 @@ export function OrgsPage() {
               <BlurFade delay={0.05}>
                 <div className="ide-list">
                   {orgs.map((org) => (
-                    <Link key={org.slug} to={`/o/${org.slug}`} className="ide-list-row">
+                    <Link key={org.slug} to={`/${org.slug}`} className="ide-list-row">
                       <FolderKanban size={14} className="ide-muted" />
                       <div>
                         <div className="ide-list-title">{org.name}</div>

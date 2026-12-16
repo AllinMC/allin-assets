@@ -64,8 +64,8 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const repoMatch = useMatch('/o/:org/r/:repo')
-  const orgMatch = useMatch('/o/:org')
+  const repoMatch = useMatch('/:org/:repo')
+  const orgMatch = useMatch('/:org')
   const org = repoMatch?.params.org ?? orgMatch?.params.org
   const repo = repoMatch?.params.repo
 
@@ -120,7 +120,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
   const repoHref = (extra?: Record<string, string>) => {
     if (!org || !repo) return '/'
     const params = new URLSearchParams(extra)
-    return `/o/${org}/r/${repo}${params.toString() ? `?${params.toString()}` : ''}`
+    return `/${org}/${repo}${params.toString() ? `?${params.toString()}` : ''}`
   }
 
   const results = useMemo<SearchResult[]>(() => {
@@ -206,7 +206,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
         subtitle: `/${item.slug} · r${item.latestRevision}`,
         icon: <FolderGit2 size={13} />,
         keywords: `repo 仓库 ${item.name} ${item.slug}`,
-        run: () => navigate(`/o/${org}/r/${item.slug}`),
+        run: () => navigate(`/${org}/${item.slug}`),
       })
     }
 
@@ -218,7 +218,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
         subtitle: `/${membership.slug} · ${ROLE_LABEL[membership.role]}`,
         icon: <FolderKanban size={13} />,
         keywords: `org 组织 ${membership.name} ${membership.slug}`,
-        run: () => navigate(`/o/${membership.slug}`),
+        run: () => navigate(`/${membership.slug}`),
       })
     }
 
