@@ -685,10 +685,10 @@ export function AppShell() {
               org={orgSlug ?? ''}
               repo={repoSlug ?? ''}
               repoName={repoName ?? ''}
+              onOpenSearch={() => setSearchOpen(true)}
             />
           ) : (
             <HomeDrawer
-              memberships={memberships}
               orgSlug={orgSlug}
               activeOrgSlug={activeOrgSlug}
               onOpenSearch={() => setSearchOpen(true)}

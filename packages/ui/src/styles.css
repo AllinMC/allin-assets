@@ -5992,6 +5992,408 @@ body.ds-resizing * {
   }
 }
 
+/* 首页 / 组织首页抽屉：上下文工具面板（状态 / 待审批 / 工具 / 常用仓库） */
+.gh-drawer {
+  gap: 8px;
+}
+.gh-drawer-card,
+.gh-drawer-section,
+.gh-drawer-repos {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: 10px;
+  background: var(--ide-panel);
+}
+.gh-drawer-card-head,
+.gh-drawer-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gh-drawer-card-title,
+.gh-drawer-section-head > span:first-child {
+  color: var(--ide-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.gh-drawer-count {
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: var(--ide-hover);
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.gh-drawer-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.gh-drawer-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--ide-hover);
+  min-width: 0;
+}
+.gh-drawer-stats b {
+  color: var(--ide-text);
+  font-size: 15px;
+  line-height: 1.1;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.gh-drawer-stats span {
+  color: var(--ide-muted);
+  font-size: 9.5px;
+}
+.gh-drawer-quota {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  padding-top: 7px;
+  border-top: 1px solid var(--ide-border);
+  color: var(--ide-muted);
+  font-size: 10px;
+}
+.gh-drawer-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 6px;
+  color: var(--ide-text);
+  text-decoration: none;
+  transition: background 140ms ease;
+}
+.gh-drawer-pending:hover {
+  background: var(--ide-hover);
+}
+.gh-drawer-pending-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.gh-drawer-pending-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-muted);
+  font-size: 10px;
+}
+.gh-drawer-more {
+  padding: 2px 6px;
+  color: var(--ide-muted);
+  font-size: 10px;
+}
+.gh-drawer-section .gh-drawer-nav {
+  gap: 2px;
+}
+.gh-drawer-section .gh-drawer-item {
+  height: 29px;
+  padding: 0 6px;
+  font-size: 11.5px;
+}
+.gh-drawer-repos {
+  gap: 2px;
+}
+.gh-drawer-repos .gh-drawer-repos-head {
+  padding: 0 2px 4px;
+}
+.gh-drawer-repo-list {
+  max-height: 248px;
+  overflow: auto;
+}
+.gh-drawer-repo-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.gh-drawer-repo-row .gh-drawer-repo-item {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+}
+.gh-drawer-repo-row .gh-drawer-repo-path {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+.gh-drawer-repo-row .gh-drawer-repo-path b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-drawer-repo-org {
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--ide-mono);
+  font-size: 9px;
+}
+.gh-drawer-repo-rev {
+  flex: 0 0 auto;
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 9px;
+}
+.gh-drawer-repo-quick {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--ide-muted);
+  text-decoration: none;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+.gh-drawer-repo-quick:hover {
+  background: var(--ide-hover);
+  color: var(--ide-link);
+}
+.gh-drawer-spin,
+.rp-side-spin {
+  animation: gh-spin 0.9s linear infinite;
+}
+@keyframes gh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 仓库概览抽屉：上下文工具面板（状态 / 工具 / 待审批 / 文件锁） */
+.rp-side {
+  gap: 10px;
+  padding: 8px 10px 12px;
+}
+.rp-side-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: 10px;
+  background: var(--ide-panel);
+}
+.rp-side-card-icon {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--ide-sel-inactive);
+  color: var(--ide-text-soft);
+}
+.rp-side-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rp-side-card-main b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.rp-side-card-main span {
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.rp-side-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.rp-side-stats > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 9px;
+  border: 1px solid var(--ide-border);
+  border-radius: 9px;
+  background: var(--ide-panel);
+}
+.rp-side-stats b {
+  color: var(--ide-text);
+  font-size: 15px;
+  line-height: 1.1;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.rp-side-stats span {
+  color: var(--ide-muted);
+  font-size: 9.5px;
+}
+.rp-side-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.rp-side-action {
+  height: 29px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--ide-border);
+  border-radius: 7px;
+  background: var(--ide-panel);
+  color: var(--ide-text-soft);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
+}
+.rp-side-action:first-child {
+  grid-column: 1 / -1;
+}
+.rp-side-action > svg {
+  flex: 0 0 auto;
+  color: var(--ide-muted);
+}
+.rp-side-action > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-side-action kbd {
+  flex: 0 0 auto;
+  padding: 1px 4px;
+  border: 1px solid var(--ide-border);
+  border-radius: 4px;
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 8.5px;
+}
+.rp-side-action:hover:not(:disabled) {
+  border-color: var(--ide-border-strong);
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.rp-side-action:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.rp-side-section {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: 10px;
+  background: var(--ide-panel);
+}
+.rp-side-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ide-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.rp-side-count {
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: var(--ide-hover);
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.rp-side-empty {
+  padding: 2px 0;
+  color: var(--ide-muted);
+  font-size: 10.5px;
+}
+.rp-side-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 6px;
+  color: var(--ide-text);
+  text-decoration: none;
+  transition: background 140ms ease;
+}
+.rp-side-pending:hover {
+  background: var(--ide-hover);
+}
+.rp-side-pending-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.rp-side-pending-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-muted);
+  font-size: 10px;
+}
+.rp-side-lock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 0;
+  color: var(--ide-text-soft);
+  font-size: 10.5px;
+}
+.rp-side-lock > svg {
+  flex: 0 0 auto;
+  color: var(--ide-muted);
+}
+.rp-side-lock-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--ide-mono);
+  font-size: 9.5px;
+}
+.rp-side-more {
+  padding-top: 2px;
+  color: var(--ide-muted);
+  font-size: 10px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-tab,
   .rp-tab,
@@ -6003,9 +6405,17 @@ body.ds-resizing * {
   .gh-drawer-item,
   .gh-drawer-item > svg,
   .gh-drawer-repo-item,
+  .gh-drawer-pending,
+  .gh-drawer-repo-quick,
+  .rp-side-action,
+  .rp-side-pending,
   .repo-crumb-switch,
   .ov-data-bar > span {
     transition: none !important;
+  }
+  .gh-drawer-spin,
+  .rp-side-spin {
+    animation: none !important;
   }
   .rp-card:hover,
   .gh-repo-card:hover {

@@ -21,7 +21,7 @@
 - 集中式工作副本与 `aa` CLI（clone / status / add / commit / log / diff / update）
 - 审批流（submission → review → merge）
 - 资产预览：图片 / 模型（bbmodel）/ 音频
-- 用户端 Web 工作台（桌面 / Web）：图标导轨 + 唯一侧栏位置（根路径默认进入组织首页 `/:org`，GitHub 组织页层级：组织头 + 概览 / 仓库 / 成员 / 设置标签、热门仓库 / 仓库列表、组织信息 / 成员侧栏，首页 / 组织首页抽屉为 GitHub 抽屉式导航（主导航 首页 / 全部仓库 / 提交与审批 / 版本控制 + 搜索 / 访问令牌 / 进入工作台 + 可搜索常用仓库），组织设置内置到组织页「设置」标签；仓库页面顶部「组织 / 仓库」面包屑可下拉切换仓库，侧栏为素材库 / 概览 / 修订记录 + 头部 + / 网格 / 更多菜单与当前仓库信息；工作台资源管理器；设置分组导航（仅个人 / 产品）；底部组织 / 账号入口；导轨按页面高亮选中态），`/studio/props` 为素材库页面（默认卡片网格，搜索 / 分类筛选 / 紧凑视图，概览与修订记录标签，进入仓库资源 `/:org/:repo` / `/:org/:repo/assets`）；资源管理与版本管理统一工作台（缩略图 / 图标 / 列表视图、预览 / 版本 / 审批详情、变更 / 历史 / 审批抽屉、修订切换）、`/settings` 设置页（个人 / 产品分组与设置搜索）、Search Everywhere（双击 Shift 或 ⌘K，分类标签）、Magic UI 动效（MagicCard / DotPattern / BlurFade / ShimmerButton / BorderBeam / AnimatedGradientText / NumberTicker）、系统拖拽上传
+- 用户端 Web 工作台（桌面 / Web）：图标导轨 + 唯一侧栏位置（根路径默认进入组织首页 `/:org`，GitHub 组织页层级：组织头 + 概览 / 仓库 / 成员 / 设置标签、热门仓库 / 仓库列表、组织信息 / 成员侧栏，首页 / 组织首页侧栏为上下文工具面板（组织状态、待审批列表、Search Everywhere / 访问令牌 / 刷新工具、可搜索常用仓库与工作台直达），组织设置内置到组织页「设置」标签；仓库页面顶部「组织 / 仓库」面包屑可下拉切换仓库，仓库页侧栏为仓库上下文工具面板（状态 / 搜索 / 文件锁弹窗 / 刷新 / 待审批与文件锁列表）与头部 + / 网格 / 更多菜单；工作台资源管理器；设置分组导航（仅个人 / 产品）；底部组织 / 账号入口；导轨按页面高亮选中态），`/studio/props` 为素材库页面（默认卡片网格，搜索 / 分类筛选 / 紧凑视图，概览与修订记录标签，进入仓库资源 `/:org/:repo` / `/:org/:repo/assets`）；资源管理与版本管理统一工作台（缩略图 / 图标 / 列表视图、预览 / 版本 / 审批详情、变更 / 历史 / 审批抽屉、修订切换）、`/settings` 设置页（个人 / 产品分组与设置搜索）、Search Everywhere（双击 Shift 或 ⌘K，分类标签）、Magic UI 动效（MagicCard / DotPattern / BlurFade / ShimmerButton / BorderBeam / AnimatedGradientText / NumberTicker）、系统拖拽上传
 - 存储后端：本地磁盘、S3 兼容（可插拔）
 - 管理端（独立用户体系）
 
