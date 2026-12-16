@@ -64,10 +64,11 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const repoMatch = useMatch('/:org/:repo')
+  const workspaceMatch = useMatch('/:org/:repo/assets')
+  const overviewMatch = useMatch('/:org/:repo')
   const orgMatch = useMatch('/:org')
-  const org = repoMatch?.params.org ?? orgMatch?.params.org
-  const repo = repoMatch?.params.repo
+  const org = workspaceMatch?.params.org ?? overviewMatch?.params.org ?? orgMatch?.params.org
+  const repo = workspaceMatch?.params.repo ?? overviewMatch?.params.repo
 
   const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me, enabled: open })
   const orgQuery = useQuery({
@@ -116,11 +117,11 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
     return () => window.clearTimeout(timer)
   }, [open])
 
-  // 从任意位置跳转到当前仓库的某个视图
+  // 从任意位置跳转到当前仓库工作台（资源管理器的深层视图）
   const repoHref = (extra?: Record<string, string>) => {
     if (!org || !repo) return '/'
     const params = new URLSearchParams(extra)
-    return `/${org}/${repo}${params.toString() ? `?${params.toString()}` : ''}`
+    return `/${org}/${repo}/assets${params.toString() ? `?${params.toString()}` : ''}`
   }
 
   const results = useMemo<SearchResult[]>(() => {
@@ -203,7 +204,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
         key: `repo:${item.id}`,
         group: '仓库',
         title: item.name,
-        subtitle: `/${item.slug} · r${item.latestRevision}`,
+        subtitle: `/${org}/${item.slug} · r${item.latestRevision}`,
         icon: <FolderGit2 size={13} />,
         keywords: `repo 仓库 ${item.name} ${item.slug}`,
         run: () => navigate(`/${org}/${item.slug}`),
@@ -226,9 +227,9 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
       {
         key: 'action:orgs',
         group: '操作',
-        title: '打开：组织总览',
+        title: '打开：概览',
         icon: <LayoutGrid size={13} />,
-        keywords: 'orgs home 组织总览 首页',
+        keywords: 'orgs home 组织总览 概览 首页',
         run: () => navigate('/'),
       },
       {

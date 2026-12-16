@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Navigate, useLocation, useParams } from 'react-router-dom'
 import { api } from '@allin-assets/api-client'
 
-/** /:org 不再展示独立组织页：直接进入该组织第一个仓库，没有仓库则回组织总览 */
+/** /:org 不再展示独立组织页：直接进入该组织第一个仓库概览，没有仓库则回首页概览 */
 export function OrgRedirect() {
   const { org = '' } = useParams()
   const reposQuery = useQuery({
@@ -27,14 +27,14 @@ export function OrgRedirect() {
   return <Navigate to={first ? `/${org}/${first.slug}` : '/'} replace />
 }
 
-/** 旧地址 /o/:org/r/:repo → /:org/:repo，保留查询参数 */
+/** 旧地址 /o/:org/r/:repo → /:org/:repo/assets（旧链接指向工作台），保留查询参数 */
 export function LegacyRepoRedirect() {
   const { org = '', repo = '' } = useParams()
   const location = useLocation()
-  return <Navigate to={`/${org}/${repo}${location.search}`} replace />
+  return <Navigate to={`/${org}/${repo}/assets${location.search}`} replace />
 }
 
-/** 旧地址 /o/:org → /:org（再由 OrgRedirect 进入首个仓库） */
+/** 旧地址 /o/:org → /:org（再由 OrgRedirect 进入首个仓库概览） */
 export function LegacyOrgRedirect() {
   const { org = '' } = useParams()
   return <Navigate to={`/${org}`} replace />

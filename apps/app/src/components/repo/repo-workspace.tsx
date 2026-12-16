@@ -269,7 +269,7 @@ export function RepoWorkspace() {
             <p className="text-sm text-destructive">{message}</p>
             <p className="ide-hint" style={{ marginTop: 8 }}>
               <a href="/" style={{ color: 'var(--ide-link)' }}>
-                ← 返回组织总览
+                ← 返回概览
               </a>
             </p>
           </div>

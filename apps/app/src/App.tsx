@@ -1,7 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/app-shell'
+import { HomePage } from '@/pages/home-page'
 import { LoginPage } from '@/pages/login-page'
-import { OrgsPage } from '@/pages/orgs-page'
+import { RepoOverviewPage } from '@/pages/repo-overview-page'
 import { RepoPage } from '@/pages/repo-page'
 import { LegacyOrgRedirect, LegacyRepoRedirect, OrgRedirect } from '@/pages/route-redirects'
 
@@ -10,8 +11,9 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<AppShell />}>
-        <Route index element={<OrgsPage />} />
-        <Route path="/:org/:repo" element={<RepoPage />} />
+        <Route index element={<HomePage />} />
+        <Route path="/:org/:repo" element={<RepoOverviewPage />} />
+        <Route path="/:org/:repo/assets" element={<RepoPage />} />
         <Route path="/:org" element={<OrgRedirect />} />
         <Route path="/o/:org/r/:repo" element={<LegacyRepoRedirect />} />
         <Route path="/o/:org" element={<LegacyOrgRedirect />} />

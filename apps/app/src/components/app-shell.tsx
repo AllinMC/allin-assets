@@ -132,13 +132,16 @@ export function AppShell() {
     wasCollapsed: boolean
   } | null>(null)
 
-  const rawRepoMatch = useMatch('/:org/:repo')
+  const rawOverviewMatch = useMatch('/:org/:repo')
+  const rawWorkspaceMatch = useMatch('/:org/:repo/assets')
   const rawOrgPathMatch = useMatch('/:org')
   const legacyPath = location.pathname.startsWith('/o/')
-  const repoMatch = legacyPath ? null : rawRepoMatch
+  const overviewMatch = legacyPath ? null : rawOverviewMatch
+  const workspaceMatch = legacyPath ? null : rawWorkspaceMatch
   const orgPathMatch = legacyPath ? null : rawOrgPathMatch
-  const orgSlug = repoMatch?.params.org ?? orgPathMatch?.params.org
-  const repoSlug = repoMatch?.params.repo
+  const repoContextMatch = overviewMatch ?? workspaceMatch
+  const orgSlug = repoContextMatch?.params.org ?? orgPathMatch?.params.org
+  const repoSlug = repoContextMatch?.params.repo
   const authed = !!meQuery.data
 
   const orgQuery = useQuery({
@@ -302,7 +305,7 @@ export function AppShell() {
         <WindowTitleBar
           left={
             <>
-              <Link to="/" className="ide-brand" aria-label="返回组织总览">
+              <Link to="/" className="ide-brand" aria-label="返回概览">
                 <span className="ide-logo">A</span>
                 <span className="ide-brand-text">AllinAssets</span>
               </Link>
@@ -311,7 +314,7 @@ export function AppShell() {
                 {orgSlug && repoSlug ? (
                   <>
                     <Link to="/" className="ide-hide-mobile">
-                      组织总览
+                      概览
                     </Link>
                     <span className="csep ide-hide-mobile">›</span>
                     <Link to={`/${orgSlug}`} className="ide-hide-mobile">
@@ -322,12 +325,12 @@ export function AppShell() {
                   </>
                 ) : orgSlug ? (
                   <>
-                    <Link to="/">组织总览</Link>
+                    <Link to="/">概览</Link>
                     <span className="csep">›</span>
                     <b>{orgName}</b>
                   </>
                 ) : (
-                  <b>组织总览</b>
+                  <b>概览</b>
                 )}
               </div>
             </>
@@ -415,11 +418,16 @@ export function AppShell() {
     )
   }
 
-  const railRepoHref = repoMatch
+  const railRepoHref = repoContextMatch
     ? `/${orgSlug}/${repoSlug}`
     : activeOrgSlug && activeRepos[0]
       ? `/${activeOrgSlug}/${activeRepos[0].slug}`
       : '/'
+  const totalRepoRevisions = activeRepos.reduce((sum, item) => sum + item.latestRevision, 0)
+  const latestRepoRevision = activeRepos.reduce(
+    (latest, item) => Math.max(latest, item.latestRevision),
+    0,
+  )
   const memberCount = popoverMembersQuery.data?.items.length
 
   const clampSidebarWidth = (width: number) =>
@@ -463,21 +471,9 @@ export function AppShell() {
   }
 
   const handleRailClick = (event: ReactMouseEvent<HTMLElement>) => {
-    if (sidebarOpen) return
     const target = event.target as HTMLElement
     if (target.closest('a, button, [role="separator"]')) return
-    setSidebarOpen(true)
-  }
-
-  const handleSidebarClick = (event: ReactMouseEvent<HTMLElement>) => {
-    const target = event.target as HTMLElement
-    if (
-      target.closest(
-        'a, button, input, textarea, select, [role="button"], [role="tab"], [role="separator"], .ds-org-pop',
-      )
-    )
-      return
-    setSidebarOpen(false)
+    setSidebarOpen((open) => !open)
   }
 
   return (
@@ -501,16 +497,16 @@ export function AppShell() {
           <Link
             to="/"
             className={cn('ds-rail-btn', location.pathname === '/' && 'active')}
-            aria-label="组织总览"
-            title="组织总览"
+            aria-label="概览"
+            title="概览"
           >
             <Home size={17} />
           </Link>
           <Link
             to={railRepoHref}
-            className={cn('ds-rail-btn', !!repoMatch && 'active')}
-            aria-label="仓库工作台"
-            title="仓库工作台"
+            className={cn('ds-rail-btn', !!repoContextMatch && 'active')}
+            aria-label="仓库概览"
+            title="仓库概览"
           >
             <Boxes size={17} />
           </Link>
@@ -543,9 +539,8 @@ export function AppShell() {
       {sidebarOpen && (
         <aside
           className="ds-sidebar"
-          aria-label={repoMatch ? '资源管理器侧边栏' : '工作区侧边栏'}
+          aria-label={workspaceMatch ? '资源管理器侧边栏' : '概览侧边栏'}
           style={{ width: sidebarWidth, flexBasis: sidebarWidth }}
-          onClick={handleSidebarClick}
         >
           <div
             className="ds-side-resizer"
@@ -555,17 +550,18 @@ export function AppShell() {
             title="拖动调整侧边栏宽度"
             onPointerDown={(event) => startResize(event, false)}
           />
-          <div className="ds-side-head" title="点击空白处收起侧边栏">
-            <span className="ds-side-title">{repoMatch ? '资源管理器' : '工作区'}</span>
+          <div className="ds-side-head">
+            <span className="ds-side-title">{workspaceMatch ? '资源管理器' : '概览'}</span>
           </div>
 
-          {repoMatch ? (
+          {workspaceMatch ? (
             <RepoExplorerSidebar org={orgSlug ?? ''} repo={repoSlug ?? ''} />
           ) : (
             <div className="ds-side-scroll">
+              <div className="ds-side-section">首页概览</div>
               <Link to="/" className={cn('ds-side-link', location.pathname === '/' && 'active')}>
                 <Home size={14} />
-                <span>组织总览</span>
+                <span>概览</span>
               </Link>
 
               <div className="ds-side-section">仓库</div>
@@ -573,7 +569,7 @@ export function AppShell() {
                 <div className="ds-side-empty">
                   还没有加入组织
                   <Link to="/" className="ds-side-empty-link">
-                    去组织总览创建
+                    去概览查看
                   </Link>
                 </div>
               ) : reposQuery.isLoading ? (
@@ -588,7 +584,10 @@ export function AppShell() {
                       to={`/${activeOrg.slug}/${item.slug}`}
                       className={cn(
                         'ds-repo-row',
-                        orgSlug === activeOrg.slug && repoSlug === item.slug && 'active',
+                        !!overviewMatch &&
+                          orgSlug === activeOrg.slug &&
+                          repoSlug === item.slug &&
+                          'active',
                       )}
                     >
                       <Boxes size={13} />
@@ -598,6 +597,32 @@ export function AppShell() {
                   ))}
                 </div>
               )}
+
+              <div className="ds-side-section">数据</div>
+              <div className="ds-side-data" aria-label="概览数据">
+                <div className="ds-side-data-row">
+                  <span>仓库</span>
+                  <b>{reposQuery.isLoading ? '…' : activeRepos.length}</b>
+                </div>
+                <div className="ds-side-data-row">
+                  <span>最新修订</span>
+                  <b>
+                    {reposQuery.isLoading
+                      ? '…'
+                      : latestRepoRevision > 0
+                        ? `r${latestRepoRevision}`
+                        : '—'}
+                  </b>
+                </div>
+                <div className="ds-side-data-row">
+                  <span>累计修订</span>
+                  <b>{reposQuery.isLoading ? '…' : totalRepoRevisions}</b>
+                </div>
+                <div className="ds-side-data-row">
+                  <span>我的组织</span>
+                  <b>{memberships.length}</b>
+                </div>
+              </div>
             </div>
           )}
 
@@ -621,7 +646,7 @@ export function AppShell() {
                 {activeOrg ? (
                   <div className="ds-pop-actions">
                     <Link to="/" className="ds-pop-action" onClick={() => setOrgMenuOpen(false)}>
-                      <Home size={13} /> 组织总览
+                      <Home size={13} /> 概览
                     </Link>
                     <button
                       type="button"
@@ -637,7 +662,7 @@ export function AppShell() {
                 ) : (
                   <div className="ds-pop-actions">
                     <Link to="/" className="ds-pop-action" onClick={() => setOrgMenuOpen(false)}>
-                      <Home size={13} /> 组织总览
+                      <Home size={13} /> 首页概览
                     </Link>
                   </div>
                 )}
@@ -702,7 +727,7 @@ export function AppShell() {
                           <span className="ds-pop-org-item-icon">
                             <Home size={13} />
                           </span>
-                          <span className="ds-pop-org-item-name">组织总览</span>
+                          <span className="ds-pop-org-item-name">概览</span>
                         </Link>
                       </div>
                     )}
