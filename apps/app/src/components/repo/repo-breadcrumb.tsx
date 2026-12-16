@@ -11,15 +11,17 @@ import {
   DropdownMenuTrigger,
 } from '@allin-assets/ui'
 
-/** 仓库页面面包屑：组织 / 当前仓库（可下拉直接切换当前组织下的仓库） */
+/** 仓库页面面包屑：组织 / 当前仓库（可下拉直接切换当前组织下的仓库；workspace 模式下切到目标仓库的资源管理器） */
 export function RepoBreadcrumb({
   org,
   repo,
   repoName,
+  destination = 'overview',
 }: {
   org: string
   repo: string
   repoName?: string
+  destination?: 'overview' | 'workspace'
 }) {
   const navigate = useNavigate()
   const orgQuery = useQuery({
@@ -66,7 +68,13 @@ export function RepoBreadcrumb({
               <DropdownMenuItem
                 key={item.id}
                 className="repo-crumb-item"
-                onSelect={() => navigate(`/${org}/${item.slug}`)}
+                onSelect={() =>
+                  navigate(
+                    destination === 'workspace'
+                      ? `/${org}/${item.slug}/assets`
+                      : `/${org}/${item.slug}`,
+                  )
+                }
               >
                 <Boxes size={13} />
                 <span className="repo-crumb-item-name">{item.name}</span>

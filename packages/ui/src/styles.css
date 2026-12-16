@@ -2488,6 +2488,14 @@ button.ide-chg-item:hover {
 }
 
 /* ── 桌面 / Web 统一工作台：资源管理器 × 版本管理 ─────────────── */
+.ws-repo-crumb {
+  flex: 0 0 auto;
+  padding: 6px 10px 0;
+  background: var(--ide-editor);
+}
+.ws-repo-crumb .repo-crumbs {
+  margin-bottom: 0;
+}
 .ws-topbar {
   flex: 0 0 auto;
   display: flex;

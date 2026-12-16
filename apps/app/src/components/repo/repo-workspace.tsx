@@ -54,6 +54,7 @@ import { AssetContextMenu } from '@/components/repo/asset-context-menu'
 import { FilePreview } from '@/components/repo/file-preview'
 import { StatusPopover } from '@/components/ide/status-popover'
 import { LocksDialog } from '@/components/repo/locks-dialog'
+import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
 import { RepoCommitView } from '@/components/repo/repo-commit-view'
 import {
   RepoFileGrid,
@@ -571,6 +572,14 @@ export function RepoWorkspace() {
 
       <div className="ide-explorer">
         <div className="ide-explorer-main">
+          <div className="ws-repo-crumb">
+            <RepoBreadcrumb
+              org={orgSlug}
+              repo={repoSlug}
+              repoName={repo.name}
+              destination="workspace"
+            />
+          </div>
           <div className="ws-topbar">
             <div className="win-nav-btns">
               <Button
