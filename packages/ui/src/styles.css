@@ -2073,3 +2073,385 @@ button.ide-chg-item:hover {
     padding: 0 6px 10px;
   }
 }
+
+/* ── Windows 资源管理器风格仓库视图 ─────────────────────────── */
+.ide-explorer-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.win-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-editor);
+}
+.win-nav-btns {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.win-address {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 1px solid var(--ide-field-border);
+  border-radius: 5px;
+  background: var(--ide-field);
+  color: var(--ide-text-soft);
+}
+.win-address:focus-within {
+  border-color: var(--ide-accent);
+}
+.win-address-ic {
+  flex: 0 0 auto;
+  color: var(--ide-muted);
+}
+.win-crumbs {
+  flex: 1 1 auto;
+  padding-left: 0;
+  gap: 2px;
+}
+.win-crumb {
+  height: 22px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ide-text-soft);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.win-crumb:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.win-search {
+  flex: 0 1 200px;
+  min-width: 120px;
+}
+.win-search .ide-field {
+  height: 28px;
+  border-radius: 5px;
+  font-size: 11.5px;
+}
+.win-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--ide-editor);
+}
+.win-table {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.win-thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 140px 140px 92px;
+  height: 28px;
+  align-items: stretch;
+  background: var(--ide-panel);
+  border-bottom: 1px solid var(--ide-border);
+}
+.win-th {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--ide-border);
+  background: transparent;
+  color: var(--ide-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.win-th:last-child {
+  border-right: 0;
+}
+.win-th:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.win-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 140px 140px 92px;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--ide-text);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.win-row:hover {
+  background: var(--ide-hover);
+}
+.win-row.sel {
+  background: var(--ide-sel);
+}
+.win-row.folder .win-name-text {
+  font-weight: 500;
+}
+.win-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.win-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.win-col-date,
+.win-col-type {
+  color: var(--ide-text-soft);
+  font-size: 11px;
+}
+.win-col-size {
+  justify-content: flex-end;
+  color: var(--ide-text-soft);
+  font-family: var(--ide-mono);
+  font-size: 10.5px;
+}
+.win-sort-ic {
+  color: var(--ide-accent);
+  flex: 0 0 auto;
+}
+.win-ic {
+  flex: 0 0 auto;
+}
+.win-ic.folder {
+  color: #e3a52b;
+}
+.win-ic.image {
+  color: #2f8fdc;
+}
+.win-ic.audio {
+  color: #a05ad9;
+}
+.win-ic.model {
+  color: #d47a22;
+}
+.win-ic.text {
+  color: #5f8f48;
+}
+.win-ic.other {
+  color: var(--ide-muted);
+}
+.win-ic.drive {
+  color: var(--ide-link);
+}
+
+/* Windows 资源管理器导航窗格 */
+.win-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 4px;
+}
+.win-nav-group {
+  padding: 2px 0 4px;
+}
+.win-nav-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ide-muted);
+  letter-spacing: 0.02em;
+}
+.win-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ide-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.win-nav-item:hover {
+  background: var(--ide-hover);
+}
+.win-nav-item.sel {
+  background: var(--ide-sel);
+  color: var(--ide-text);
+}
+.win-nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.win-nav-meta {
+  flex: 0 0 auto;
+  font-family: var(--ide-mono);
+  font-size: 9.5px;
+  color: var(--ide-muted);
+}
+.win-nav-dot {
+  flex: 0 0 auto;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ide-accent);
+}
+.win-nav-empty {
+  padding: 8px 10px;
+  font-size: 11px;
+  color: var(--ide-muted);
+}
+.win-tree-chev {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 20px;
+  flex: 0 0 14px;
+  color: var(--ide-muted);
+}
+.win-tree-chev:hover {
+  color: var(--ide-text);
+}
+.win-tree-row {
+  height: 26px;
+}
+.win-lock-count {
+  font-size: 9px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: var(--ide-accent);
+  color: #fff;
+}
+
+/* 浮层侧边栏（GitHub 风格抽屉） */
+.ide-sidebar-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.ide-sidebar-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.38);
+  backdrop-filter: blur(1.5px);
+}
+.ide-sidebar-float {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 300px;
+  max-width: 86vw;
+  display: flex;
+  flex-direction: column;
+  background: var(--ide-panel);
+  border-right: 1px solid var(--ide-border);
+  box-shadow: 8px 0 28px rgb(0 0 0 / 0.35);
+  z-index: 1;
+  animation: ide-sidebar-in 160ms ease-out;
+}
+@keyframes ide-sidebar-in {
+  from {
+    transform: translateX(-16px);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ide-sidebar-float-head {
+  flex: 0 0 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--ide-border);
+}
+.ide-sidebar-float .ide-tw-scroll {
+  flex: 1;
+  min-height: 0;
+}
+.ide-sidebar-float .ide-tw-body {
+  padding: 0 4px 10px;
+}
+
+@media (max-width: 1120px) {
+  .win-search {
+    flex-basis: 160px;
+  }
+  .win-thead,
+  .win-row {
+    grid-template-columns: minmax(140px, 1fr) 120px 120px 80px;
+  }
+}
+@media (max-width: 900px) {
+  .win-thead,
+  .win-row {
+    grid-template-columns: minmax(140px, 1fr) 110px 84px;
+  }
+  .win-col-date {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .win-toolbar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+  }
+  .win-address {
+    flex: 1 1 160px;
+  }
+  .win-search {
+    flex: 1 1 100%;
+  }
+  .win-thead,
+  .win-row {
+    grid-template-columns: minmax(0, 1fr) 90px;
+  }
+  .win-col-type {
+    display: none;
+  }
+}

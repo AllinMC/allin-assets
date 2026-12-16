@@ -21,7 +21,7 @@
 - 集中式工作副本与 `aa` CLI（clone / status / add / commit / log / diff / update）
 - 审批流（submission → review → merge）
 - 资产预览：图片 / 模型（bbmodel）/ 音频
-- 用户端 Web 工作台：IntelliJ IDEA 风格配色的资源管理器式界面（目录树 / 文件网格 / 详细信息 / 移动端适配）、Search Everywhere（双击 Shift 或 ⌘K）、版本控制视图（提交图谱 / log / 提交详情）、系统拖拽上传
+- 用户端 Web 工作台：Windows 资源管理器式文件浏览（导航窗格 / 地址栏 / 排序 / 搜索 / 详细信息）、可收缩的浮层侧边栏、Search Everywhere（双击 Shift 或 ⌘K）、版本控制视图（提交图谱 / log / 提交详情）、系统拖拽上传
 - 存储后端：本地磁盘、S3 兼容（可插拔）
 - 管理端（独立用户体系）
 

@@ -39,7 +39,7 @@ AllinAssets/
 │   │       ├── infrastructure/# 基础设施：db / crypto / ids
 │   │       └── interfaces/http/# 接口层：app、*context、http-error、routes/
 │   ├── app/             # 用户端 SPA（React + Vite + Tailwind v4 + shadcn/ui + Magic UI）
-│   │   └── src/         # pages / components（ide 外壳与搜索、repo 工作台）/ lib（业务：format / permissions 等）
+│   │   └── src/         # pages / components（ide 外壳与搜索、repo Windows 风格资源管理器）/ lib（业务：format / permissions 等）
 │   ├── admin/           # 管理端 SPA（独立用户体系）
 │   ├── cli/             # CLI `aa`（TypeScript → bun build --compile）
 │   └── desktop/         # Electron 壳（P2）

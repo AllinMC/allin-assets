@@ -1,28 +1,19 @@
 import { useMemo, useState } from 'react'
-import {
-  Box,
-  ChevronDown,
-  ChevronRight,
-  File as FileIcon,
-  FileImage,
-  FileText,
-  Folder,
-  Music,
-} from 'lucide-react'
-import type { ChangeAction, TreeEntry } from '@allin-assets/api-client'
-import { Button, SearchField, cn } from '@allin-assets/ui'
-import { ACTION_META, isTextPath, previewKind } from '@/lib/format'
+import { ChevronDown, ChevronRight, HardDrive, History, Home } from 'lucide-react'
+import type { ChangeAction, DiffEntry, TreeEntry } from '@allin-assets/api-client'
+import { Badge, cn } from '@allin-assets/ui'
+import { ACTION_META } from '@/lib/format'
+import { FileTypeIcon } from '@/components/repo/file-type-icon'
 
 interface FolderNode {
   name: string
   path: string
   folders: FolderNode[]
-  files: TreeEntry[]
 }
 
-function buildTree(entries: TreeEntry[]): FolderNode {
-  const root: FolderNode = { name: '', path: '', folders: [], files: [] }
-  const folderMap = new Map<string, FolderNode>([['', root]])
+function buildFolderTree(entries: TreeEntry[]): FolderNode {
+  const root: FolderNode = { name: '', path: '', folders: [] }
+  const map = new Map<string, FolderNode>([['', root]])
   for (const entry of entries) {
     const parts = entry.path.split('/')
     let current = root
@@ -30,165 +21,175 @@ function buildTree(entries: TreeEntry[]): FolderNode {
     for (let index = 0; index < parts.length - 1; index++) {
       const name = parts[index]!
       prefix = prefix ? `${prefix}/${name}` : name
-      let next = folderMap.get(prefix)
+      let next = map.get(prefix)
       if (!next) {
-        next = { name, path: prefix, folders: [], files: [] }
-        folderMap.set(prefix, next)
+        next = { name, path: prefix, folders: [] }
+        map.set(prefix, next)
         current.folders.push(next)
       }
       current = next
     }
-    current.files.push(entry)
   }
   const sortNode = (node: FolderNode) => {
     node.folders.sort((a, b) => a.name.localeCompare(b.name))
-    node.files.sort((a, b) => a.path.localeCompare(b.path))
     node.folders.forEach(sortNode)
   }
   sortNode(root)
   return root
 }
 
-function EntryIcon({ path }: { path: string }) {
-  const kind = previewKind(path)
-  if (kind === 'image') return <FileImage size={13} />
-  if (kind === 'audio') return <Music size={13} />
-  if (kind === 'model') return <Box size={13} />
-  if (isTextPath(path)) return <FileText size={13} />
-  return <FileIcon size={13} />
-}
-
-/** 目录树（侧栏）：点击文件夹进入该目录，点击箭头折叠/展开；点击文件选中 */
+/** Windows 资源管理器风格的导航窗格：快速访问 / 此电脑（文件夹树）/ 最近更改 */
 export function RepoFileTree({
   entries,
+  revision,
   selectedPath,
   selectedDir,
   statusByPath,
+  changedEntries,
   rootName,
   onSelectFile,
   onSelectDir,
 }: {
   entries: TreeEntry[]
+  revision: number
   selectedPath: string | null
   selectedDir: string
   statusByPath: Map<string, ChangeAction>
+  changedEntries: DiffEntry[]
   rootName: string
   onSelectFile: (path: string) => void
-  onSelectDir: (dir: string) => void
+  onSelectDir: (path: string) => void
 }) {
-  const [filter, setFilter] = useState('')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
-  const tree = useMemo(() => {
-    const keyword = filter.trim().toLowerCase()
-    const visible = keyword
-      ? entries.filter((entry) => entry.path.toLowerCase().includes(keyword))
-      : entries
-    return buildTree(visible)
-  }, [entries, filter])
+  const tree = useMemo(() => buildFolderTree(entries), [entries])
+  const recentChanges = useMemo(
+    () => changedEntries.filter((entry) => entry.action !== 'delete').slice(0, 6),
+    [changedEntries],
+  )
+  const changedPaths = useMemo(() => [...statusByPath.keys()], [statusByPath])
+  const folderHasChanges = (path: string) =>
+    changedPaths.some((changed) => changed.startsWith(`${path}/`))
 
   const toggle = (path: string) => setCollapsed((state) => ({ ...state, [path]: !state[path] }))
 
   const renderFolder = (node: FolderNode, depth: number) => {
-    const isCol = !!collapsed[node.path]
+    const isCollapsed = !!collapsed[node.path]
+    const hasChildren = node.folders.length > 0
     return (
       <div key={`dir:${node.path}`}>
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="xs"
-          className={cn('ide-tree-row', selectedDir === node.path && 'sel')}
-          style={{ paddingLeft: 8 + depth * 12 }}
+          className={cn('win-nav-item win-tree-row', selectedDir === node.path && 'sel')}
+          style={{ paddingLeft: 8 + depth * 14 }}
           onClick={() => {
             onSelectDir(node.path)
-            if (isCol) setCollapsed((state) => ({ ...state, [node.path]: false }))
+            if (isCollapsed) setCollapsed((state) => ({ ...state, [node.path]: false }))
           }}
         >
           <span
-            className="chev"
+            className="win-tree-chev"
             onClick={(event) => {
               event.stopPropagation()
-              toggle(node.path)
+              if (hasChildren) toggle(node.path)
             }}
           >
-            {isCol ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
+            {hasChildren ? (
+              isCollapsed ? (
+                <ChevronRight size={10} />
+              ) : (
+                <ChevronDown size={10} />
+              )
+            ) : null}
           </span>
-          <span className="icn">
-            <Folder size={13} />
-          </span>
-          <span className="fname">{node.name}</span>
-          <span className="ide-muted ide-mono" style={{ fontSize: 9.5 }}>
-            {node.folders.length + node.files.length}
-          </span>
-        </Button>
-        {!isCol && (
-          <>
-            {node.folders.map((child) => renderFolder(child, depth + 1))}
-            {node.files.map((entry) => renderFile(entry, depth + 1))}
-          </>
-        )}
+          <FileTypeIcon folder size={14} />
+          <span className="win-nav-label">{node.name}</span>
+          {folderHasChanges(node.path) && <span className="win-nav-dot" title="包含更改" />}
+        </button>
+        {!isCollapsed && node.folders.map((child) => renderFolder(child, depth + 1))}
       </div>
-    )
-  }
-
-  const renderFile = (entry: TreeEntry, depth: number) => {
-    const status = statusByPath.get(entry.path)
-    const letter = status ? ACTION_META[status].letter : null
-    return (
-      <Button
-        key={entry.path}
-        type="button"
-        variant="ghost"
-        size="xs"
-        className={cn('ide-tree-row', selectedPath === entry.path && 'sel')}
-        style={{ paddingLeft: 8 + depth * 12 }}
-        onClick={() => onSelectFile(entry.path)}
-      >
-        <span className="chev" />
-        <span className="icn">
-          <EntryIcon path={entry.path} />
-        </span>
-        <span className="fname">{entry.path.split('/').pop()}</span>
-        {status && (
-          <span className={`ide-st-${status === 'add' ? 'A' : status === 'modify' ? 'M' : 'D'}`}>
-            {letter}
-          </span>
-        )}
-      </Button>
     )
   }
 
   return (
-    <div>
-      <div style={{ padding: '2px 4px 6px' }}>
-        <SearchField
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder="过滤路径…"
-        />
+    <nav className="win-nav" aria-label="资源管理器导航窗格">
+      <div className="win-nav-group">
+        <div className="win-nav-heading">快速访问</div>
+        <button type="button" className="win-nav-item" onClick={() => onSelectDir('')}>
+          <Home size={14} className="win-ic" />
+          <span className="win-nav-label">主文件夹</span>
+        </button>
+        {tree.folders.slice(0, 6).map((folder) => (
+          <button
+            key={`quick:${folder.path}`}
+            type="button"
+            className="win-nav-item"
+            onClick={() => onSelectDir(folder.path)}
+          >
+            <FileTypeIcon folder size={14} />
+            <span className="win-nav-label">{folder.name}</span>
+          </button>
+        ))}
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        className={cn('ide-tree-row', selectedDir === '' && 'sel')}
-        style={{ paddingLeft: 8, fontWeight: 600 }}
-        onClick={() => onSelectDir('')}
-      >
-        <span className="chev" />
-        <span className="icn">
-          <Folder size={13} />
-        </span>
-        <span className="fname">{rootName}</span>
-      </Button>
-      {entries.length === 0 ? (
-        <div className="ide-tw-empty">这个修订里还没有文件</div>
-      ) : (
-        <>
-          {tree.folders.map((folder) => renderFolder(folder, 0))}
-          {tree.files.map((entry) => renderFile(entry, 0))}
-        </>
+
+      <div className="win-nav-group">
+        <div className="win-nav-heading">此电脑</div>
+        <div className="win-tree">
+          <button
+            type="button"
+            className={cn('win-nav-item win-tree-row', selectedDir === '' && 'sel')}
+            onClick={() => onSelectDir('')}
+          >
+            <span
+              className="win-tree-chev"
+              onClick={(event) => {
+                event.stopPropagation()
+                if (tree.folders.length > 0) toggle('')
+              }}
+            >
+              {tree.folders.length > 0 ? (
+                collapsed[''] ? (
+                  <ChevronRight size={10} />
+                ) : (
+                  <ChevronDown size={10} />
+                )
+              ) : null}
+            </span>
+            <HardDrive size={14} className="win-ic drive" />
+            <span className="win-nav-label">{rootName}</span>
+            {changedPaths.length > 0 && <span className="win-nav-dot" title="包含更改" />}
+            <span className="win-nav-meta">r{revision}</span>
+          </button>
+          {!collapsed[''] && tree.folders.map((folder) => renderFolder(folder, 1))}
+          {entries.length === 0 && <div className="win-nav-empty">这个修订里还没有文件</div>}
+        </div>
+      </div>
+
+      {recentChanges.length > 0 && (
+        <div className="win-nav-group">
+          <div className="win-nav-heading">
+            <History size={11} /> 最近更改
+          </div>
+          {recentChanges.map((entry) => {
+            const status = entry.action
+            return (
+              <button
+                key={`changed:${entry.path}`}
+                type="button"
+                className={cn('win-nav-item', selectedPath === entry.path && 'sel')}
+                onClick={() => onSelectFile(entry.path)}
+                title={entry.path}
+              >
+                <FileTypeIcon path={entry.path} size={14} />
+                <span className="win-nav-label">{entry.path.split('/').pop()}</span>
+                <Badge variant="outline" className={ACTION_META[status].className}>
+                  {ACTION_META[status].letter}
+                </Badge>
+              </button>
+            )
+          })}
+        </div>
       )}
-    </div>
+    </nav>
   )
 }

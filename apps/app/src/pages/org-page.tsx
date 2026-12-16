@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Boxes, Plus } from 'lucide-react'
+import { ArrowRight, Boxes, Plus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { api, ApiError } from '@allin-assets/api-client'
 import { formatBytes } from '@/lib/format'
 import { can, ROLE_LABEL } from '@/lib/permissions'
+import { MembersDialog } from '@/components/members-dialog'
 import {
   Badge,
   BlurFade,
@@ -37,6 +38,7 @@ export function OrgPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [membersOpen, setMembersOpen] = useState(false)
 
   const orgQuery = useQuery({
     queryKey: ['org', orgSlug],
@@ -123,11 +125,16 @@ export function OrgPage() {
                   </Badge>
                 </div>
               </div>
-              {canCreate && (
-                <Button onClick={() => setOpen(true)}>
-                  <Plus size={14} /> 创建仓库
+              <div className="flex items-center gap-2">
+                <Button variant="outline" onClick={() => setMembersOpen(true)}>
+                  <Users size={14} /> 成员
                 </Button>
-              )}
+                {canCreate && (
+                  <Button onClick={() => setOpen(true)}>
+                    <Plus size={14} /> 创建仓库
+                  </Button>
+                )}
+              </div>
             </div>
           </BlurFade>
 
@@ -219,6 +226,13 @@ export function OrgPage() {
           </div>
         </div>
       </div>
+
+      <MembersDialog
+        open={membersOpen}
+        onOpenChange={setMembersOpen}
+        org={orgSlug}
+        canManage={can(role, 'member.manage')}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">

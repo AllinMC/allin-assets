@@ -118,3 +118,37 @@ export const ACTION_META: Record<
     className: 'ide-stbox D',
   },
 }
+
+const FILE_TYPE_LABEL: Record<string, string> = {
+  png: 'PNG 图像',
+  jpg: 'JPG 图像',
+  jpeg: 'JPEG 图像',
+  gif: 'GIF 图像',
+  webp: 'WebP 图像',
+  svg: 'SVG 图像',
+  bmp: 'BMP 图像',
+  avif: 'AVIF 图像',
+  wav: 'WAV 音频',
+  mp3: 'MP3 音频',
+  ogg: 'OGG 音频',
+  m4a: 'M4A 音频',
+  flac: 'FLAC 音频',
+  aac: 'AAC 音频',
+  bbmodel: 'Blockbench 模型',
+  txt: '文本文档',
+  md: 'Markdown 文档',
+  json: 'JSON 文件',
+  yml: 'YAML 文件',
+  yaml: 'YAML 文件',
+  xml: 'XML 文件',
+  csv: 'CSV 文件',
+}
+
+/** Windows 资源管理器风格的文件类型标签 */
+export function fileTypeLabel(path: string): string {
+  const name = path.split('/').pop() ?? path
+  const dot = name.lastIndexOf('.')
+  if (dot <= 0) return '文件'
+  const ext = name.slice(dot + 1).toLowerCase()
+  return FILE_TYPE_LABEL[ext] ?? `${ext.toUpperCase()} 文件`
+}

@@ -65,16 +65,32 @@ export function NewSubmissionDialog({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const changes: SubmissionChange[] = []
+      // 先在浏览器内计算 sha256，再通过 objects/batch 协商：已存在的对象跳过上传
+      const prepared = []
       for (const row of rows) {
         const path = row.path.trim()
         const buffer = await row.file.arrayBuffer()
         const sha256 = await sha256Hex(buffer)
-        await api.uploadObject(org, repo, sha256, new Uint8Array(buffer))
+        prepared.push({ row, path, buffer, sha256 })
+      }
+      const batch = await api.objectsBatch(org, repo, {
+        operation: 'upload',
+        objects: prepared.map((item) => ({ sha256: item.sha256, size: item.buffer.byteLength })),
+      })
+      const needUpload = new Set(
+        batch.objects.filter((item) => item.actions.upload).map((item) => item.sha256),
+      )
+      const changes: SubmissionChange[] = []
+      const uploaded = new Set<string>()
+      for (const item of prepared) {
+        if (needUpload.has(item.sha256) && !uploaded.has(item.sha256)) {
+          uploaded.add(item.sha256)
+          await api.uploadObject(org, repo, item.sha256, new Uint8Array(item.buffer))
+        }
         changes.push({
-          path,
-          action: existingPaths.has(path) ? 'modify' : 'add',
-          sha256,
+          path: item.path,
+          action: existingPaths.has(item.path) ? 'modify' : 'add',
+          sha256: item.sha256,
         })
       }
       return api.createSubmission(org, repo, {

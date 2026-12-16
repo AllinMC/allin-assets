@@ -143,6 +143,31 @@ export interface Member {
   displayName: string
   role: Role
 }
+/** 文件锁（路径级独占锁） */
+export interface Lock {
+  id: string
+  repoId: string
+  path: string
+  holderId: string
+  expiresAt: string
+}
+/** 个人访问令牌（列表不回显明文） */
+export interface PersonalToken {
+  id: string
+  name: string
+  expiresAt: string | null
+  createdAt: string
+}
+/** 对象批量协商结果条目 */
+export interface ObjectBatchResult {
+  sha256: string
+  size: number
+  actions: {
+    upload?: { href: string }
+    download?: { href: string }
+  }
+  error?: { code: string; message: string }
+}
 
 /** 对象下载 / 预览地址（同源 Cookie 鉴权，可直接用于 img / audio） */
 export function objectUrl(org: string, repo: string, sha256: string): string {
@@ -162,12 +187,25 @@ export const api = {
   logout: () => request<{ ok: true }>('/auth/logout', { method: 'POST', body: {} }),
   register: (body: { email: string; password: string; displayName: string }) =>
     request<{ user: User }>('/auth/register', { method: 'POST', body }),
+  tokens: () => request<{ items: PersonalToken[] }>('/auth/tokens'),
+  createToken: (body: { name: string; expiresAt?: string }) =>
+    request<{ id: string; token: string }>('/auth/tokens', { method: 'POST', body }),
+  deleteToken: (id: string) => request<{ ok: true }>(`/auth/tokens/${id}`, { method: 'DELETE' }),
 
   orgs: () => request<{ items: OrgWithRole[] }>('/orgs'),
   org: (org: string) => request<{ org: Org; role: Role }>(`/orgs/${org}`),
   createOrg: (body: { slug: string; name: string }) =>
     request<{ org: Org; role: Role }>('/orgs', { method: 'POST', body }),
   members: (org: string) => request<{ items: Member[] }>(`/orgs/${org}/members`),
+  addMember: (org: string, body: { email?: string; userId?: string; role: Role }) =>
+    request<{ userId: string; role: Role }>(`/orgs/${org}/members`, { method: 'POST', body }),
+  updateMember: (org: string, userId: string, body: { role: Role }) =>
+    request<{ userId: string; role: Role }>(`/orgs/${org}/members/${userId}`, {
+      method: 'PATCH',
+      body,
+    }),
+  removeMember: (org: string, userId: string) =>
+    request<{ ok: true }>(`/orgs/${org}/members/${userId}`, { method: 'DELETE' }),
 
   repos: (org: string) => request<{ items: Repo[] }>(`/orgs/${org}/repos`),
   repo: (org: string, repo: string) => request<{ repo: Repo }>(`/orgs/${org}/repos/${repo}`),
@@ -180,6 +218,8 @@ export const api = {
     request<{ items: Revision[] }>(
       `/orgs/${org}/repos/${repo}/commits${limit ? `?limit=${limit}` : ''}`,
     ),
+  commit: (org: string, repo: string, rev: number) =>
+    request<{ revision: Revision }>(`/orgs/${org}/repos/${repo}/commits/${rev}`),
   diff: (org: string, repo: string, from?: number, to?: number) => {
     const qs = new URLSearchParams()
     if (from !== undefined) qs.set('from', String(from))
@@ -230,4 +270,23 @@ export const api = {
       `/orgs/${org}/repos/${repo}/objects/${sha256}`,
       { method: 'PUT', raw: bytes },
     ),
+  objectsBatch: (
+    org: string,
+    repo: string,
+    body: { operation: 'upload' | 'download'; objects: { sha256: string; size: number }[] },
+  ) =>
+    request<{ objects: ObjectBatchResult[] }>(`/orgs/${org}/repos/${repo}/objects/batch`, {
+      method: 'POST',
+      body,
+    }),
+
+  locks: (org: string, repo: string) =>
+    request<{ items: Lock[] }>(`/orgs/${org}/repos/${repo}/locks`),
+  addLock: (org: string, repo: string, path: string) =>
+    request<{ lock: Lock }>(`/orgs/${org}/repos/${repo}/locks`, {
+      method: 'POST',
+      body: { path },
+    }),
+  releaseLock: (org: string, repo: string, id: string) =>
+    request<{ ok: true }>(`/orgs/${org}/repos/${repo}/locks/${id}`, { method: 'DELETE' }),
 }

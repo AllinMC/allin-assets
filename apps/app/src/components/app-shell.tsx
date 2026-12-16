@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { LogOut, Monitor, Moon, Search, Sun } from 'lucide-react'
+import { KeyRound, LogOut, Monitor, Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, useMatch, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '@allin-assets/api-client'
@@ -18,6 +18,7 @@ import {
   type Theme,
 } from '@allin-assets/ui'
 import { SearchEverywhere } from '@/components/ide/search-everywhere'
+import { TokenDialog } from '@/components/token-dialog'
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -32,6 +33,7 @@ export function AppShell() {
   const { theme, setTheme } = useTheme()
   const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false })
   const [searchOpen, setSearchOpen] = useState(false)
+  const [tokensOpen, setTokensOpen] = useState(false)
 
   const repoMatch = useMatch('/o/:org/r/:repo')
   const orgMatch = useMatch('/o/:org')
@@ -221,6 +223,11 @@ export function AppShell() {
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setTokensOpen(true)}>
+                  <KeyRound size={13} />
+                  访问令牌
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => void handleLogout()}>
                   <LogOut size={13} />
                   退出登录
@@ -236,6 +243,7 @@ export function AppShell() {
       </div>
 
       <SearchEverywhere open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <TokenDialog open={tokensOpen} onOpenChange={setTokensOpen} />
     </div>
   )
 }
