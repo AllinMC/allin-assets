@@ -1,9 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Boxes, FolderKanban, GitBranch, Inbox, Lock } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, type TreeEntry } from '@allin-assets/api-client'
-import { BlurFade, Button } from '@allin-assets/ui'
+import {
+  AnimatedGradientText,
+  BlurFade,
+  BorderBeam,
+  Button,
+  DotPattern,
+  MagicCard,
+  NumberTicker,
+  ShimmerButton,
+} from '@allin-assets/ui'
 import { formatBytes, formatTime } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, type AssetCat } from '@/lib/repo-explorer'
@@ -25,6 +34,7 @@ export function RepoOverviewPage() {
 
 function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
   const location = useLocation()
+  const navigate = useNavigate()
   const repoQuery = useQuery({
     queryKey: ['repo', org, repo],
     queryFn: () => api.repo(org, repo),
@@ -146,72 +156,139 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
     <main className="ide-center">
       <div className="ide-editor">
         <div className="ide-page ov-page">
-          <BlurFade>
-            <nav className="ov-crumbs" aria-label="面包屑">
-              <Link to="/">概览</Link>
-              <span className="csep">›</span>
-              <span>{orgData.org.name}</span>
-              <span className="csep">›</span>
-              <b>{repoData.name}</b>
-            </nav>
-            <div className="ov-head">
-              <div>
-                <div className="ov-eyebrow">
-                  <FolderKanban size={13} /> 仓库概览
+          <div className="ov-hero">
+            <DotPattern
+              className="ov-dots text-[var(--ide-muted)]"
+              width={22}
+              height={22}
+              glow
+              cr={1}
+            />
+            <BlurFade>
+              <nav className="ov-crumbs" aria-label="面包屑">
+                <Link to="/">概览</Link>
+                <span className="csep">›</span>
+                <span>{orgData.org.name}</span>
+                <span className="csep">›</span>
+                <b>{repoData.name}</b>
+              </nav>
+              <div className="ov-head">
+                <div>
+                  <div className="ov-eyebrow">
+                    <FolderKanban size={13} /> 仓库概览
+                  </div>
+                  <h1 className="ov-title">
+                    <AnimatedGradientText
+                      className="ov-gradient-title"
+                      colorFrom="#3871e1"
+                      colorTo="#8b5cf6"
+                      speed={0.7}
+                    >
+                      {repoData.name}
+                    </AnimatedGradientText>
+                  </h1>
+                  <div className="ov-sub">
+                    <span className="ov-mono">
+                      /{org}/{repo}
+                    </span>
+                    <span>·</span>
+                    <span>{ROLE_LABEL[orgData.role]}</span>
+                    <span>·</span>
+                    <span>{latest > 0 ? `main @ r${latest}` : '尚无修订'}</span>
+                  </div>
                 </div>
-                <h1 className="ov-title">{repoData.name}</h1>
-                <div className="ov-sub">
-                  <span className="ov-mono">
-                    /{org}/{repo}
-                  </span>
-                  <span>·</span>
-                  <span>{ROLE_LABEL[orgData.role]}</span>
-                  <span>·</span>
-                  <span>{latest > 0 ? `main @ r${latest}` : '尚无修订'}</span>
-                </div>
-              </div>
-              <Button asChild size="sm" className="ov-enter">
-                <Link to={workspaceHref}>
+                <ShimmerButton
+                  type="button"
+                  className="ov-shimmer"
+                  background="#3871e1"
+                  shimmerColor="#ffffff"
+                  shimmerSize="0.08em"
+                  shimmerDuration="2.6s"
+                  borderRadius="8px"
+                  onClick={() => navigate(workspaceHref)}
+                >
                   进入仓库资源 <ArrowRight size={14} />
-                </Link>
-              </Button>
-            </div>
-          </BlurFade>
+                </ShimmerButton>
+              </div>
+            </BlurFade>
+          </div>
 
           <BlurFade delay={0.04}>
             <div className="ov-stats">
-              <div className="ov-stat">
+              <MagicCard
+                className="ov-stat ov-stat-magic"
+                gradientSize={220}
+                gradientColor="rgba(56, 113, 225, 0.10)"
+                gradientFrom="#3871e1"
+                gradientTo="#8b5cf6"
+                gradientOpacity={0.85}
+              >
                 <span className="ov-stat-label">
                   <GitBranch size={12} /> 最新修订
                 </span>
-                <span className="ov-stat-value">{latest > 0 ? `r${latest}` : '—'}</span>
+                <span className="ov-stat-value">
+                  {latest > 0 ? (
+                    <>
+                      r<NumberTicker value={latest} className="ov-stat-tick" />
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </span>
                 <span className="ov-stat-hint">
                   {latestCommit ? latestCommit.message : '尚无提交'}
                 </span>
-              </div>
-              <div className="ov-stat">
+              </MagicCard>
+              <MagicCard
+                className="ov-stat ov-stat-magic"
+                gradientSize={220}
+                gradientColor="rgba(56, 113, 225, 0.10)"
+                gradientFrom="#3871e1"
+                gradientTo="#8b5cf6"
+                gradientOpacity={0.85}
+              >
                 <span className="ov-stat-label">
                   <Boxes size={12} /> 素材总数
                 </span>
-                <span className="ov-stat-value">{entries.length}</span>
+                <span className="ov-stat-value">
+                  <NumberTicker value={entries.length} className="ov-stat-tick" />
+                </span>
                 <span className="ov-stat-hint">
                   {formatBytes(totalBytes)} · {pathPackages} 个路径包
                 </span>
-              </div>
-              <div className="ov-stat">
+              </MagicCard>
+              <MagicCard
+                className="ov-stat ov-stat-magic"
+                gradientSize={220}
+                gradientColor="rgba(56, 113, 225, 0.10)"
+                gradientFrom="#3871e1"
+                gradientTo="#8b5cf6"
+                gradientOpacity={0.85}
+              >
                 <span className="ov-stat-label">
                   <Inbox size={12} /> 待审批
                 </span>
-                <span className="ov-stat-value">{pendingCount}</span>
+                <span className="ov-stat-value">
+                  <NumberTicker value={pendingCount} className="ov-stat-tick" />
+                </span>
                 <span className="ov-stat-hint">共 {submissions.length} 个审批单</span>
-              </div>
-              <div className="ov-stat">
+              </MagicCard>
+              <MagicCard
+                className="ov-stat ov-stat-magic"
+                gradientSize={220}
+                gradientColor="rgba(56, 113, 225, 0.10)"
+                gradientFrom="#3871e1"
+                gradientTo="#8b5cf6"
+                gradientOpacity={0.85}
+              >
                 <span className="ov-stat-label">
                   <Lock size={12} /> 文件锁
                 </span>
-                <span className="ov-stat-value">{locks.length}</span>
+                <span className="ov-stat-value">
+                  <NumberTicker value={locks.length} className="ov-stat-tick" />
+                </span>
                 <span className="ov-stat-hint">当前有效锁</span>
-              </div>
+              </MagicCard>
             </div>
           </BlurFade>
 
@@ -291,6 +368,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
 
           <BlurFade delay={0.13}>
             <section className="ov-panel ov-panel-work">
+              <BorderBeam size={120} duration={12} colorFrom="#3871e1" colorTo="#8b5cf6" />
               <div>
                 <h2>仓库资源</h2>
                 <p>浏览目录与分类素材、查看版本历史与审批队列，并上传新资源。</p>

@@ -10,8 +10,10 @@ import { api } from '@allin-assets/api-client'
 import { formatBytes } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
 import {
+  AnimatedGradientText,
   Badge,
   BlurFade,
+  BorderBeam,
   Button,
   Dialog,
   DialogContent,
@@ -19,9 +21,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DotPattern,
   Input,
   Label,
+  MagicCard,
   NumberTicker,
+  ShimmerButton,
 } from '@allin-assets/ui'
 
 const orgSchema = z.object({
@@ -70,19 +75,46 @@ export function HomePage() {
     <main className="ide-center">
       <div className="ide-editor">
         <div className="ide-page ov-page">
-          <BlurFade>
-            <div className="ide-page-head ov-head">
-              <div>
-                <h1 className="ide-page-title">概览</h1>
-                <p className="ide-page-sub">
-                  查看组织、仓库与资产数据；在侧栏选择仓库查看仓库概览，再从概览进入仓库资源。
-                </p>
+          <div className="ov-hero">
+            <DotPattern
+              className="ov-dots text-[var(--ide-muted)]"
+              width={22}
+              height={22}
+              glow
+              cr={1}
+            />
+            <BlurFade>
+              <div className="ide-page-head ov-head">
+                <div>
+                  <h1 className="ide-page-title">
+                    <AnimatedGradientText
+                      className="ov-gradient-title"
+                      colorFrom="#3871e1"
+                      colorTo="#8b5cf6"
+                      speed={0.7}
+                    >
+                      概览
+                    </AnimatedGradientText>
+                  </h1>
+                  <p className="ide-page-sub">
+                    查看组织、仓库与资产数据；在侧栏选择仓库查看仓库概览，再从概览进入仓库资源。
+                  </p>
+                </div>
+                <ShimmerButton
+                  type="button"
+                  className="ov-shimmer"
+                  background="#3871e1"
+                  shimmerColor="#ffffff"
+                  shimmerSize="0.08em"
+                  shimmerDuration="2.6s"
+                  borderRadius="8px"
+                  onClick={() => setOpen(true)}
+                >
+                  <Plus size={14} /> 创建组织
+                </ShimmerButton>
               </div>
-              <Button onClick={() => setOpen(true)}>
-                <Plus size={14} /> 创建组织
-              </Button>
-            </div>
-          </BlurFade>
+            </BlurFade>
+          </div>
 
           {orgsQuery.isLoading ? (
             <div className="ov-empty">正在加载概览…</div>
@@ -103,28 +135,56 @@ export function HomePage() {
             <>
               <BlurFade delay={0.04}>
                 <div className="ov-stats">
-                  <div className="ov-stat">
+                  <MagicCard
+                    className="ov-stat ov-stat-magic"
+                    gradientSize={220}
+                    gradientColor="rgba(56, 113, 225, 0.10)"
+                    gradientFrom="#3871e1"
+                    gradientTo="#8b5cf6"
+                    gradientOpacity={0.85}
+                  >
                     <span className="ov-stat-label">我的组织</span>
                     <span className="ov-stat-value">
-                      <NumberTicker value={orgs.length} />
+                      <NumberTicker value={orgs.length} className="ov-stat-tick" />
                     </span>
                     <span className="ov-stat-hint">已加入的组织数量</span>
-                  </div>
-                  <div className="ov-stat">
+                  </MagicCard>
+                  <MagicCard
+                    className="ov-stat ov-stat-magic"
+                    gradientSize={220}
+                    gradientColor="rgba(56, 113, 225, 0.10)"
+                    gradientFrom="#3871e1"
+                    gradientTo="#8b5cf6"
+                    gradientOpacity={0.85}
+                  >
                     <span className="ov-stat-label">当前组织仓库</span>
                     <span className="ov-stat-value">
-                      <NumberTicker value={repos.length} />
+                      <NumberTicker value={repos.length} className="ov-stat-tick" />
                     </span>
                     <span className="ov-stat-hint">{currentOrg?.name ?? '—'}</span>
-                  </div>
-                  <div className="ov-stat">
+                  </MagicCard>
+                  <MagicCard
+                    className="ov-stat ov-stat-magic"
+                    gradientSize={220}
+                    gradientColor="rgba(56, 113, 225, 0.10)"
+                    gradientFrom="#3871e1"
+                    gradientTo="#8b5cf6"
+                    gradientOpacity={0.85}
+                  >
                     <span className="ov-stat-label">累计修订</span>
                     <span className="ov-stat-value">
-                      <NumberTicker value={totalRevisions} />
+                      <NumberTicker value={totalRevisions} className="ov-stat-tick" />
                     </span>
                     <span className="ov-stat-hint">当前组织仓库合计</span>
-                  </div>
-                  <div className="ov-stat">
+                  </MagicCard>
+                  <MagicCard
+                    className="ov-stat ov-stat-magic"
+                    gradientSize={220}
+                    gradientColor="rgba(56, 113, 225, 0.10)"
+                    gradientFrom="#3871e1"
+                    gradientTo="#8b5cf6"
+                    gradientOpacity={0.85}
+                  >
                     <span className="ov-stat-label">当前组织</span>
                     <span className="ov-stat-value ov-stat-text">{currentOrg?.name ?? '—'}</span>
                     <span className="ov-stat-hint">
@@ -132,7 +192,7 @@ export function HomePage() {
                         ? `/${currentOrg.slug} · ${ROLE_LABEL[currentOrg.role]}`
                         : '在底部组织菜单切换'}
                     </span>
-                  </div>
+                  </MagicCard>
                 </div>
               </BlurFade>
 
@@ -181,12 +241,20 @@ export function HomePage() {
                       <div className="ov-empty">当前组织还没有仓库</div>
                     ) : (
                       <div className="ov-repo-grid">
-                        {repos.map((repo) => (
+                        {repos.map((repo, index) => (
                           <Link
                             key={repo.id}
                             to={`/${currentOrg.slug}/${repo.slug}`}
                             className="ov-repo-card"
                           >
+                            {index === 0 && (
+                              <BorderBeam
+                                size={70}
+                                duration={11}
+                                colorFrom="#3871e1"
+                                colorTo="#8b5cf6"
+                              />
+                            )}
                             <div className="ov-repo-card-top">
                               <span className="ov-repo-ic">
                                 <Boxes size={14} />

@@ -39,7 +39,8 @@
 - 页面：`src/pages/{login,home,repo-overview,repo,settings}-page.tsx` 与 `src/pages/route-redirects.tsx`（不再有独立组织页；首页概览与仓库概览复用 `.ov-*` 样式，设置页使用 `.set-*` 样式，设置项元数据在 `src/lib/settings-sections.ts`）。
 - 应用外壳与全局搜索：`src/components/app-shell.tsx`（桌面 / Web：图标导轨（Logo 展开 / 收起，悬停切换图标；导轨空白区 hover pointer 与 Logo 一致、点击切换；无独立展开收起按钮；侧栏内容区点击不收起；侧栏右缘 / 导轨边缘拖拽缩放，宽度持久化 `allin:sidebar-width`；导轨含概览 / 仓库概览 / 搜索 / 主题 / 设置，按当前页面切换 active 选中态，搜索打开时搜索图标选中）+ 唯一侧栏位置按页面切换内容（首页侧栏：首页概览 / 仓库 / 数据；仓库概览侧栏：`components/repo/repo-overview-sidebar.tsx`；资源管理器：`components/repo/repo-explorer-sidebar.tsx`；设置侧栏：`components/settings/settings-sidebar.tsx`），侧栏头部统一为标题 + 右侧按钮（中间留白）；底部组织 / 账号弹层（组织信息与成员数、概览 / 成员管理、「切换组织」二级菜单、访问令牌、退出登录；不展示组织页，不默认罗列全部组织）；⌘B / Ctrl+B 监听；手机端暂保留旧标题栏外壳）、`src/components/ide/search-everywhere.tsx`（聚合搜索弹层，分类标签 + 深链跳转）、`src/lib/use-media-query.ts`（响应式断点）。
 - 通用 IDE 外壳组件（共享）：`packages/ui/src/components/ide/`：`window-title-bar` / `tool-window` / `status-bar` / `property-list` / `search-field`；IDE 主题 token 与样式在 `packages/ui/src/styles.css`。
-- 复用的 shadcn 组件：Button / Badge / Tabs / Input / Textarea / ScrollArea / Tooltip / Dialog / DropdownMenu / Select / Card / Label；复用的 Magic UI 组件：BlurFade（首页概览 / 仓库概览 / 登录页入场）、NumberTicker（概览统计）、BorderBeam（登录卡片）。
+- 复用的 shadcn 组件：Button / Badge / Tabs / Input / Textarea / ScrollArea / Tooltip / Dialog / DropdownMenu / Select / Card / Label；复用的 Magic UI 组件：BlurFade / NumberTicker / BorderBeam / MagicCard / DotPattern / ShimmerButton / AnimatedGradientText（具体用法见下）。
+- 动效与 Magic UI：BlurFade（首页 / 仓库概览 / 设置页分区与设置侧栏分组入场）、NumberTicker（首页与仓库概览统计数字滚动）、MagicCard（首页 / 仓库概览统计卡与设置卡片指针跟随描边 / 高亮）、DotPattern（首页 / 仓库概览 / 设置页头部 glow 点阵背景）、AnimatedGradientText（页面标题渐变动画）、BorderBeam（登录卡片、首页首个仓库卡片与仓库概览「仓库资源」面板）、ShimmerButton（首页「创建组织」与仓库概览「进入仓库资源」主按钮）；CSS 过渡 / 动画覆盖侧栏滑入、路由视图入场、搜索弹层弹出、导航与卡片悬停反馈，并在 `prefers-reduced-motion: reduce` 下关闭。
 - 响应式：CSS 断点 1280 / 1120 / 960 / 820 / 760 逐级收缩侧栏宽度、隐藏标题栏次要项、切换搜索图标入口、图片预览自适应缩放；≤820px 走移动端布局（全屏文件查看器 + 列表 → 详情两级导航），窄屏不再出现文字换行 / 控件挤压。
 - 设置页：`src/pages/settings-page.tsx`（组织 / 个人 / 产品设置与详情，复用 `members-dialog.tsx`、`token-dialog.tsx`）、`src/components/settings/settings-sidebar.tsx`（设置搜索与分组路由）、`src/lib/settings-sections.ts`（设置项注册）；样式 `.set-*` 位于 `packages/ui/src/styles.css`。
 - 仓库工作台：`src/components/repo/`：`repo-explorer-sidebar.tsx`（复用外壳唯一侧栏的目录 / 分类资源管理器）、`repo-overview-sidebar.tsx`（仓库概览侧栏导航）、`workspace-tree.tsx`、`repo-workspace.tsx`、`repo-files-view.tsx`（缩略图 / 图标 / 列表）、`file-preview.tsx`、`bbmodel-preview.tsx`、`file-type-icon.tsx`、`repo-commit-view.tsx`、`repo-review-view.tsx`、`repo-review-queue.tsx`、`repo-changes-panel.tsx`、`locks-dialog.tsx`；`src/lib/repo-explorer.ts`（分类 / 路径辅助）；`new-submission-dialog.tsx`；组织成员弹窗 `members-dialog.tsx`、令牌弹窗 `token-dialog.tsx`。
@@ -74,6 +75,7 @@
 - [x] 独立侧栏与侧栏头部：首页 / 仓库概览 / 资源管理器 / 设置四个独立侧栏；统一标题 + 右侧按钮（中间留白），下方导航路由；仓库概览哈希导航（`#composition` / `#revisions`）与当前仓库信息
 - [x] 设置页：`/settings` 与 `/settings/:section`（个人 / 组织结构 / 产品分组、设置搜索与 `/` 聚焦实时过滤、主题偏好、快捷键、通知、连接、我的分析、组织信息 / 成员 / 配额 / 令牌 / 使用限制、产品说明；成员 / 令牌弹窗复用）
 - [x] 导轨与搜索完善：空白区 hover 光标与 Logo 一致为 pointer；导轨新增设置入口并按页面切换选中态（概览 / 仓库概览 / 搜索打开 / 设置）；Search Everywhere 增加分类标签（全部 / 文件 / 修订 / 审批 / 仓库与组织 / 操作）
+- [x] Magic UI 与动效补齐：首页 / 仓库概览 / 设置页接入 BlurFade、NumberTicker、MagicCard、DotPattern、AnimatedGradientText、BorderBeam、ShimmerButton；侧栏滑入、路由入场、搜索弹层弹出与悬停过渡；`prefers-reduced-motion` 降级；浏览器实测通过
 - [x] 补齐后端接口对接：组织成员管理、CLI 访问令牌、文件锁、单修订详情、对象批量协商；浏览器实测锁 / 令牌 / 成员 / 提交详情 / 批量协商
 
 ## 5. 验收标准
@@ -84,6 +86,7 @@
 - 文件浏览：导航窗格带 A/M/D 标记与更改圆点；Windows 风格地址栏可后退 / 前进 / 上级 / 刷新 / 面包屑；列头排序与详细信息 / 大图标切换生效；搜索递归过滤当前子树；图片 / 音频 / bbmodel / 文本预览正常；右侧详细信息与底部状态栏联动；移动端为全屏查看器；从系统拖拽文件可打开上传弹窗并预填。
 - 侧栏与概览：首页侧栏（首页概览 / 仓库 / 数据）、仓库概览侧栏（仓库概览 / 素材组成 / 最近修订及当前仓库信息）、工作台资源管理器侧栏、设置侧栏（搜索 + 分组路由）为四个独立侧栏；侧栏顶部统一标题 + 右侧按钮（中间留白）；首页点击仓库进入仓库概览，主页面按钮进入 `/assets`；仓库概览哈希导航切换高亮；主内容区不出现第二个侧栏。
 - 设置页 `/settings` 与 `/settings/:section`：侧栏标题「设置」+ 返回首页按钮；设置搜索输入遇到 `/` 聚焦并实时过滤；个人 / 组织结构 / 产品分组与分页可切换且当前项高亮（导航链接 active）；主区顶部「设置」栏、当前组织名称 +「组织偏好和设置」、组织 / 产品卡片行；成员与权限、访问令牌分页可打开对应弹窗；偏好设置可切换主题三选；导航导轨设置图标选中。
+- Magic UI / 动效：首页与仓库概览统计卡 MagicCard 指针高亮、DotPattern 点阵背景、渐变标题、NumberTicker 数字、ShimmerButton 主按钮、BorderBeam（登录 / 仓库卡片 / 仓库资源面板）、设置页 BlurFade 与 MagicCard 卡片正常；侧栏滑入、路由视图入场、搜索弹层弹出与悬停过渡生效；`prefers-reduced-motion` 下关闭动画；1440 与 390 无横向溢出。
 - 后端接口：成员管理、访问令牌、文件锁、单修订详情、对象批量协商在用户端均有入口并可用；`bun run typecheck/lint/format:check/build` 与 `bun test` 全绿。
 - 审批：待审批单可通过 / 拒绝；通过后可合并主线；合并后 tree / 修订 / 差异更新。
 - 版本控制：有可读的提交图谱 + log；点击提交显示提交详情，底部变更列表切换文件进行新旧对比；“查看此版本文件”回到该修订文件浏览。

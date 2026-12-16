@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { cn } from '@allin-assets/ui'
+import { BlurFade, cn } from '@allin-assets/ui'
 import {
   SETTINGS_ORG,
   SETTINGS_PERSONAL,
@@ -71,7 +71,7 @@ export function SettingsSidebar({ orgName }: { orgName: string | null }) {
       {empty && <div className="ds-side-empty">没有匹配的设置项</div>}
 
       {personal.length > 0 && (
-        <div className="set-side-group">
+        <BlurFade className="set-side-group" delay={0.02}>
           <div className="ds-side-section">个人</div>
           {personal.map((item) => (
             <NavLink
@@ -83,11 +83,11 @@ export function SettingsSidebar({ orgName }: { orgName: string | null }) {
               <span>{item.label}</span>
             </NavLink>
           ))}
-        </div>
+        </BlurFade>
       )}
 
       {(orgItems.length > 0 || !normalized) && (
-        <div className="set-side-group">
+        <BlurFade className="set-side-group" delay={0.05}>
           <div className="ds-side-section">组织结构</div>
           <NavLink
             to="/settings"
@@ -115,11 +115,11 @@ export function SettingsSidebar({ orgName }: { orgName: string | null }) {
               ))}
             </div>
           )}
-        </div>
+        </BlurFade>
       )}
 
       {product.length > 0 && (
-        <div className="set-side-group">
+        <BlurFade className="set-side-group" delay={0.08}>
           <div className="ds-side-section">产品</div>
           {product.map((item) => (
             <NavLink
@@ -131,7 +131,7 @@ export function SettingsSidebar({ orgName }: { orgName: string | null }) {
               <span>{item.label}</span>
             </NavLink>
           ))}
-        </div>
+        </BlurFade>
       )}
     </div>
   )

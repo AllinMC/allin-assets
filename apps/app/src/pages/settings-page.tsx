@@ -3,7 +3,16 @@ import { ChevronRight, KeyRound, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '@allin-assets/api-client'
-import { Badge, Button, useTheme, type Theme } from '@allin-assets/ui'
+import {
+  AnimatedGradientText,
+  Badge,
+  BlurFade,
+  Button,
+  DotPattern,
+  MagicCard,
+  useTheme,
+  type Theme,
+} from '@allin-assets/ui'
 import { MembersDialog } from '@/components/members-dialog'
 import { TokenDialog } from '@/components/token-dialog'
 import { formatBytes } from '@/lib/format'
@@ -20,6 +29,14 @@ const THEME_OPTIONS: { value: Theme; label: string }[] = [
   { value: 'dark', label: '深色' },
   { value: 'system', label: '跟随系统' },
 ]
+
+const MAGIC_CARD_PROPS = {
+  gradientSize: 260,
+  gradientColor: 'rgba(56, 113, 225, 0.08)',
+  gradientFrom: '#3871e1',
+  gradientTo: '#8b5cf6',
+  gradientOpacity: 0.85,
+} as const
 
 function quotaText(value: number | null | undefined): string {
   if (value === undefined) return '—'
@@ -302,50 +319,80 @@ export function SettingsPage() {
       <div className="set-scroll">
         <div className="set-content">
           {!sectionParam ? (
-            <>
-              <div className="set-hero">
-                <h1>{currentOrg?.name ?? '设置'}</h1>
-                <p>{currentOrg ? '组织偏好和设置' : '个人偏好和设置'}</p>
-              </div>
-              <div className="set-card">
-                {SETTINGS_ORG.map((item) => (
-                  <SettingsRow key={item.id} item={item} />
-                ))}
-              </div>
-              <div className="set-section-head">
-                <h2>产品</h2>
-                <p>配置核心产品和功能</p>
-              </div>
-              <div className="set-card">
-                {SETTINGS_PRODUCT.map((item) => (
-                  <SettingsRow key={item.id} item={item} />
-                ))}
-              </div>
-            </>
-          ) : !section ? (
-            <div className="set-hero">
-              <h1>设置项不存在</h1>
-              <p>找不到对应的设置页面。</p>
-              <Button asChild size="sm" variant="outline">
-                <Link to="/settings">返回设置</Link>
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div className="set-detail-head">
-                <span className="set-detail-icon">
-                  <section.icon size={20} />
-                </span>
-                <div>
-                  <Link to="/settings" className="set-back-link">
-                    设置
-                  </Link>
-                  <h1>{section.label}</h1>
-                  <p>{section.description}</p>
+            <div className="set-view" key="overview">
+              <BlurFade>
+                <div className="set-hero ov-hero">
+                  <DotPattern
+                    className="ov-dots text-[var(--ide-muted)]"
+                    width={22}
+                    height={22}
+                    glow
+                    cr={1}
+                  />
+                  <h1>
+                    <AnimatedGradientText
+                      className="ov-gradient-title"
+                      colorFrom="#3871e1"
+                      colorTo="#8b5cf6"
+                      speed={0.7}
+                    >
+                      {currentOrg?.name ?? '设置'}
+                    </AnimatedGradientText>
+                  </h1>
+                  <p>{currentOrg ? '组织偏好和设置' : '个人偏好和设置'}</p>
                 </div>
+              </BlurFade>
+              <BlurFade delay={0.04}>
+                <MagicCard className="set-card set-card-magic" {...MAGIC_CARD_PROPS}>
+                  {SETTINGS_ORG.map((item) => (
+                    <SettingsRow key={item.id} item={item} />
+                  ))}
+                </MagicCard>
+              </BlurFade>
+              <BlurFade delay={0.08}>
+                <div className="set-section-head">
+                  <h2>产品</h2>
+                  <p>配置核心产品和功能</p>
+                </div>
+                <MagicCard className="set-card set-card-magic" {...MAGIC_CARD_PROPS}>
+                  {SETTINGS_PRODUCT.map((item) => (
+                    <SettingsRow key={item.id} item={item} />
+                  ))}
+                </MagicCard>
+              </BlurFade>
+            </div>
+          ) : !section ? (
+            <BlurFade key="missing">
+              <div className="set-hero">
+                <h1>设置项不存在</h1>
+                <p>找不到对应的设置页面。</p>
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/settings">返回设置</Link>
+                </Button>
               </div>
-              <div className="set-card">{renderSectionContent(section)}</div>
-            </>
+            </BlurFade>
+          ) : (
+            <div className="set-view" key={section.id}>
+              <BlurFade>
+                <div className="set-detail-head">
+                  <span className="set-detail-icon">
+                    <section.icon size={20} />
+                  </span>
+                  <div>
+                    <Link to="/settings" className="set-back-link">
+                      设置
+                    </Link>
+                    <h1>{section.label}</h1>
+                    <p>{section.description}</p>
+                  </div>
+                </div>
+              </BlurFade>
+              <BlurFade delay={0.06}>
+                <MagicCard className="set-card set-card-magic" {...MAGIC_CARD_PROPS}>
+                  {renderSectionContent(section)}
+                </MagicCard>
+              </BlurFade>
+            </div>
           )}
         </div>
       </div>
