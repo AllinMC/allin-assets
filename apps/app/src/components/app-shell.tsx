@@ -3,7 +3,6 @@ import {
   Boxes,
   Check,
   ChevronDown,
-  ChevronRight,
   Copy,
   FolderKanban,
   FolderOpen,
@@ -788,11 +787,24 @@ export function AppShell() {
                     {activeOrg ? letterOf(activeOrg.name) : letterOf(user.displayName)}
                   </span>
                   <div className="ds-pop-org-main">
-                    <div className="ds-pop-org-name">{activeOrg?.name ?? '还没有组织'}</div>
+                    <div className="ds-pop-org-name-row">
+                      <div className="ds-pop-org-name">{activeOrg?.name ?? '还没有组织'}</div>
+                      {activeOrg && (
+                        <span className="ds-pop-role">{ROLE_LABEL[activeOrg.role]}</span>
+                      )}
+                    </div>
                     <div className="ds-pop-org-sub">
-                      {activeOrg
-                        ? `组织 · ${memberCount ?? '…'} 名成员 · ${ROLE_LABEL[activeOrg.role]}`
-                        : user.email}
+                      {activeOrg ? (
+                        <>
+                          <span>组织</span>
+                          <span className="ds-pop-dot">·</span>
+                          <span>{memberCount ?? '…'} 名成员</span>
+                          <span className="ds-pop-dot">·</span>
+                          <span>{activeRepos.length} 个仓库</span>
+                        </>
+                      ) : (
+                        user.email
+                      )}
                     </div>
                   </div>
                 </div>
@@ -825,9 +837,9 @@ export function AppShell() {
                   </div>
                 )}
 
-                <div className="ds-pop-divider" />
                 {memberships.length > 0 && (
                   <>
+                    <div className="ds-pop-divider" />
                     <button
                       type="button"
                       className={cn('ds-pop-item ds-pop-switch', orgSubOpen && 'open')}
@@ -836,13 +848,10 @@ export function AppShell() {
                     >
                       <FolderKanban size={14} />
                       <span style={{ flex: 1 }}>切换组织</span>
-                      <ChevronRight
-                        size={13}
-                        style={{
-                          color: 'var(--ide-muted)',
-                          transform: orgSubOpen ? 'rotate(90deg)' : 'none',
-                          transition: 'transform 120ms ease',
-                        }}
+                      <span className="ds-pop-switch-count">{memberships.length}</span>
+                      <ChevronDown
+                        size={14}
+                        className={cn('ds-pop-chevron', orgSubOpen && 'open')}
                       />
                     </button>
                     {orgSubOpen && (
@@ -873,31 +882,19 @@ export function AppShell() {
                             </Link>
                           ))}
                         </div>
-                        <div className="ds-pop-divider" />
-                        <Link
-                          to={activeOrg ? `/${activeOrg.slug}` : '/'}
-                          className="ds-pop-org-item"
-                          onClick={() => {
-                            setOrgMenuOpen(false)
-                            setOrgSubOpen(false)
-                          }}
-                        >
-                          <span className="ds-pop-org-item-icon">
-                            <Home size={13} />
-                          </span>
-                          <span className="ds-pop-org-item-name">组织首页</span>
-                        </Link>
                       </div>
                     )}
                   </>
                 )}
 
                 <div className="ds-pop-divider" />
+                <div className="ds-pop-label">个人账号</div>
                 <div className="ds-pop-account">
-                  <span style={{ fontWeight: 600, color: 'var(--ide-text)' }}>
-                    {user.displayName}
-                  </span>
-                  <span>{user.email}</span>
+                  <span className="ds-pop-account-avatar">{initials(user.displayName)}</span>
+                  <div className="ds-pop-account-main">
+                    <span className="ds-pop-account-name">{user.displayName}</span>
+                    <span className="ds-pop-account-email">{user.email}</span>
+                  </div>
                 </div>
                 <button
                   type="button"

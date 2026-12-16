@@ -3438,6 +3438,7 @@ body.ds-resizing * {
   flex: 0 0 24px;
   width: 24px;
   height: 24px;
+  border: 1px solid var(--ide-border);
   border-radius: 6px;
   display: grid;
   place-items: center;
@@ -3542,16 +3543,28 @@ body.ds-resizing * {
   gap: 8px;
   height: 42px;
   padding: 0 8px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
   background: var(--ide-sel-inactive);
   color: var(--ide-text);
   text-align: left;
   cursor: pointer;
   font-family: inherit;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
 }
 .ds-org-chip:hover {
   background: var(--ide-hover);
+  border-color: var(--ide-border);
+}
+.ds-org-chip[aria-expanded='true'] {
+  background: var(--ide-sel-inactive);
+  border-color: var(--ide-border);
+}
+.ds-org-chip:focus-visible {
+  outline: 2px solid var(--ide-accent);
+  outline-offset: 1px;
 }
 .ds-org-chip-text {
   flex: 1;
@@ -3577,95 +3590,175 @@ body.ds-resizing * {
 .ds-org-pop {
   position: absolute;
   left: 8px;
-  bottom: calc(100% + 6px);
-  width: 292px;
+  bottom: calc(100% + 10px);
+  width: 296px;
   max-width: calc(100vw - 24px);
   overflow: visible;
   padding: 10px;
   border: 1px solid var(--ide-border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--ide-panel);
   color: var(--ide-text);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.24);
   z-index: 90;
+  animation: ds-org-pop-in 140ms ease-out;
+}
+.ds-org-pop::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background: var(--ide-panel);
+  border-right: 1px solid var(--ide-border);
+  border-bottom: 1px solid var(--ide-border);
+  transform: rotate(45deg);
+}
+@keyframes ds-org-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .ds-pop-sub {
-  position: absolute;
-  left: calc(100% + 8px);
-  bottom: 86px;
-  width: 216px;
-  max-height: 50vh;
+  max-height: 180px;
+  margin-top: 4px;
   overflow: auto;
-  padding: 10px;
+  padding: 6px 4px 4px;
   border: 1px solid var(--ide-border);
-  border-radius: 12px;
-  background: var(--ide-panel);
+  border-radius: 9px;
+  background: var(--ide-editor);
   color: var(--ide-text);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.2);
-  z-index: 95;
 }
 .ds-pop-switch.open {
   background: var(--ide-sel-inactive);
   color: var(--ide-text);
 }
+.ds-pop-switch-count {
+  flex: 0 0 auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--ide-panel);
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 9px;
+}
+.ds-pop-chevron {
+  flex: 0 0 auto;
+  color: var(--ide-muted);
+  transition: transform 120ms ease;
+}
+.ds-pop-chevron.open {
+  transform: rotate(180deg);
+}
 .ds-pop-org {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 2px 2px 4px;
+  padding: 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: 10px;
+  background: var(--ide-sel-inactive);
 }
 .ds-pop-org-main {
+  flex: 1;
+  min-width: 0;
+}
+.ds-pop-org-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
 }
 .ds-pop-org-name {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13.5px;
   font-weight: 600;
 }
+.ds-pop-role {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid var(--ide-border);
+  border-radius: 999px;
+  background: var(--ide-panel);
+  color: var(--ide-accent);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
 .ds-pop-org-sub {
-  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
   color: var(--ide-muted);
   font-size: 10.5px;
+}
+.ds-pop-dot {
+  color: var(--ide-muted);
 }
 .ds-pop-actions {
   display: flex;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 .ds-pop-action {
   flex: 1;
-  height: 28px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   padding: 0 6px;
   border: 1px solid var(--ide-border);
-  border-radius: 6px;
+  border-radius: 7px;
   background: var(--ide-panel);
   color: var(--ide-text-soft);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 500;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
 }
 .ds-pop-action:hover {
   background: var(--ide-hover);
   color: var(--ide-text);
 }
+.ds-pop-action:focus-visible {
+  outline: 2px solid var(--ide-accent);
+  outline-offset: 1px;
+}
 .ds-pop-divider {
   height: 1px;
-  margin: 9px 0;
+  margin: 8px 0;
   background: var(--ide-border);
 }
 .ds-pop-label {
-  margin: 0 4px 3px;
+  margin: 2px 8px 4px;
   color: var(--ide-muted);
   font-size: 10px;
   font-weight: 600;
+  letter-spacing: 0.02em;
 }
 .ds-pop-org-list {
   display: flex;
@@ -3677,11 +3770,12 @@ body.ds-resizing * {
   align-items: center;
   gap: 8px;
   height: 32px;
-  padding: 0 6px;
-  border-radius: 5px;
+  padding: 0 8px;
+  border-radius: 6px;
   color: var(--ide-text);
   font-size: 12px;
   text-decoration: none;
+  transition: background 120ms ease;
 }
 .ds-pop-org-item:hover {
   background: var(--ide-hover);
@@ -3716,27 +3810,62 @@ body.ds-resizing * {
 }
 .ds-pop-account {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 2px 6px 6px;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 8px 6px;
   color: var(--ide-muted);
   font-size: 10.5px;
+}
+.ds-pop-account-avatar {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--ide-border);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ide-sel-inactive);
+  color: var(--ide-text-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+.ds-pop-account-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ds-pop-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ds-pop-account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ds-pop-item {
   width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
-  padding: 0 6px;
+  height: 32px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ide-text-soft);
   font-family: inherit;
   font-size: 11.5px;
   text-align: left;
   cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
 }
 .ds-pop-item:hover {
   background: var(--ide-hover);
