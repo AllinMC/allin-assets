@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { FileUp, X } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { api, sha256Hex, type SubmissionChange } from '@allin-assets/api-client'
 import { ACTION_META } from '@/lib/format'
@@ -31,6 +31,8 @@ export function NewSubmissionDialog({
   repo,
   latestRevision,
   existingPaths,
+  initialFiles,
+  onInitialFilesUsed,
   onCreated,
 }: {
   open: boolean
@@ -39,6 +41,8 @@ export function NewSubmissionDialog({
   repo: string
   latestRevision: number
   existingPaths: Set<string>
+  initialFiles?: File[]
+  onInitialFilesUsed?: () => void
   onCreated: () => void
 }) {
   const [rows, setRows] = useState<UploadRow[]>([])
@@ -46,6 +50,18 @@ export function NewSubmissionDialog({
   const [description, setDescription] = useState('')
   const nextId = useRef(1)
   const fileInput = useRef<HTMLInputElement>(null)
+
+  // 拖拽上传：把拖入的文件追加进待上传列表
+  useEffect(() => {
+    if (!open || !initialFiles || initialFiles.length === 0) return
+    const next: UploadRow[] = initialFiles.map((file) => ({
+      id: nextId.current++,
+      file,
+      path: file.webkitRelativePath || file.name,
+    }))
+    setRows((prev) => [...prev, ...next])
+    onInitialFilesUsed?.()
+  }, [open, initialFiles, onInitialFilesUsed])
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -133,7 +149,7 @@ export function NewSubmissionDialog({
         if (!mutation.isPending) onOpenChange(next)
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>上传并提交</DialogTitle>
           <DialogDescription>

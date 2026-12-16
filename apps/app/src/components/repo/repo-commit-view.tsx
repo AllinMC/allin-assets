@@ -1,6 +1,8 @@
 import type { DiffEntry, Revision, TreeEntry } from '@allin-assets/api-client'
+import { Button } from '@allin-assets/ui'
 import { formatTime } from '@/lib/format'
 import { FilePreview } from '@/components/repo/file-preview'
+import { RepoChangesPanel } from '@/components/repo/repo-changes-panel'
 
 function toTreeEntry(
   path: string,
@@ -42,7 +44,7 @@ function Pane({
   )
 }
 
-/** 提交详情视图（中央编辑区）：提交信息 + 选中变更文件的新旧对比 */
+/** 提交详情视图（中央编辑区）：提交信息 + 变更文件列表 + 选中文件的新旧对比 */
 export function RepoCommitView({
   org,
   repo,
@@ -50,6 +52,8 @@ export function RepoCommitView({
   authorName,
   entries,
   selected,
+  onSelect,
+  onViewFiles,
 }: {
   org: string
   repo: string
@@ -57,6 +61,8 @@ export function RepoCommitView({
   authorName: string
   entries: DiffEntry[]
   selected: DiffEntry | null
+  onSelect: (entry: DiffEntry) => void
+  onViewFiles?: () => void
 }) {
   const prevLabel = `r${Math.max(commit.number - 1, 0)}`
   const nextLabel = `r${commit.number}`
@@ -64,21 +70,32 @@ export function RepoCommitView({
   return (
     <div className="ide-commit">
       <div className="ide-commit-head">
-        <h2>
-          r{commit.number} · {commit.message || '（无提交说明）'}
-        </h2>
-        <div className="ide-commit-meta">
-          提交人 {authorName} · {formatTime(commit.createdAt)} · {entries.length} 个文件变更
-        </div>
-      </div>
-
-      {!selected ? (
-        <div className="ide-diff-empty">
-          <div>
-            {entries.length === 0 ? '这次提交没有文件变更' : '在底部“变更”列表中选择文件查看对比'}
+        <div style={{ minWidth: 0 }}>
+          <h2>
+            r{commit.number} · {commit.message || '（无提交说明）'}
+          </h2>
+          <div className="ide-commit-meta">
+            提交人 {authorName} · {formatTime(commit.createdAt)} · {entries.length} 个文件变更
           </div>
         </div>
-      ) : (
+        {onViewFiles && (
+          <Button variant="outline" size="xs" onClick={onViewFiles}>
+            查看此版本文件
+          </Button>
+        )}
+      </div>
+
+      {entries.length > 0 && (
+        <div className="ide-commit-changes">
+          <RepoChangesPanel
+            entries={entries}
+            selectedPath={selected?.path ?? null}
+            onPick={(entry) => onSelect(entry)}
+          />
+        </div>
+      )}
+
+      {selected ? (
         <div className="ide-diff-cols">
           <Pane
             label={`${prevLabel} · 旧`}
@@ -98,6 +115,10 @@ export function RepoCommitView({
             org={org}
             repo={repo}
           />
+        </div>
+      ) : (
+        <div className="ide-diff-empty">
+          {entries.length === 0 ? '这次提交没有文件变更' : '在上方“变更文件”列表中选择文件查看对比'}
         </div>
       )}
     </div>

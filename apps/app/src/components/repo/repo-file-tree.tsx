@@ -58,17 +58,23 @@ function EntryIcon({ path }: { path: string }) {
   return <FileIcon size={13} />
 }
 
-/** 项目工具窗口：某修订的文件树（带 A/M/D 变更标记与过滤） */
+/** 目录树（侧栏）：点击文件夹进入该目录，点击箭头折叠/展开；点击文件选中 */
 export function RepoFileTree({
   entries,
   selectedPath,
+  selectedDir,
   statusByPath,
-  onSelect,
+  rootName,
+  onSelectFile,
+  onSelectDir,
 }: {
   entries: TreeEntry[]
   selectedPath: string | null
+  selectedDir: string
   statusByPath: Map<string, ChangeAction>
-  onSelect: (path: string) => void
+  rootName: string
+  onSelectFile: (path: string) => void
+  onSelectDir: (dir: string) => void
 }) {
   const [filter, setFilter] = useState('')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
@@ -91,11 +97,20 @@ export function RepoFileTree({
           type="button"
           variant="ghost"
           size="xs"
-          className="ide-tree-row"
+          className={cn('ide-tree-row', selectedDir === node.path && 'sel')}
           style={{ paddingLeft: 8 + depth * 12 }}
-          onClick={() => toggle(node.path)}
+          onClick={() => {
+            onSelectDir(node.path)
+            if (isCol) setCollapsed((state) => ({ ...state, [node.path]: false }))
+          }}
         >
-          <span className="chev">
+          <span
+            className="chev"
+            onClick={(event) => {
+              event.stopPropagation()
+              toggle(node.path)
+            }}
+          >
             {isCol ? <ChevronRight size={10} /> : <ChevronDown size={10} />}
           </span>
           <span className="icn">
@@ -127,7 +142,7 @@ export function RepoFileTree({
         size="xs"
         className={cn('ide-tree-row', selectedPath === entry.path && 'sel')}
         style={{ paddingLeft: 8 + depth * 12 }}
-        onClick={() => onSelect(entry.path)}
+        onClick={() => onSelectFile(entry.path)}
       >
         <span className="chev" />
         <span className="icn">
@@ -152,6 +167,20 @@ export function RepoFileTree({
           placeholder="过滤路径…"
         />
       </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className={cn('ide-tree-row', selectedDir === '' && 'sel')}
+        style={{ paddingLeft: 8, fontWeight: 600 }}
+        onClick={() => onSelectDir('')}
+      >
+        <span className="chev" />
+        <span className="icn">
+          <Folder size={13} />
+        </span>
+        <span className="fname">{rootName}</span>
+      </Button>
       {entries.length === 0 ? (
         <div className="ide-tw-empty">这个修订里还没有文件</div>
       ) : (

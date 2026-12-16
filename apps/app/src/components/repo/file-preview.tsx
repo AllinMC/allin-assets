@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { File as FileIcon, Music } from 'lucide-react'
+import { Box, File as FileIcon, FileText, Music } from 'lucide-react'
 import { objectUrl, type TreeEntry } from '@allin-assets/api-client'
 import { isTextPath, mimeForPath, previewKind } from '@/lib/format'
 import { BbmodelPreview } from '@/components/bbmodel-preview'
@@ -166,6 +166,49 @@ export function FilePreview({
     <div className="ide-diff-empty">
       <FileIcon size={compact ? 18 : 26} />
       <div>该类型暂不支持预览，可下载后查看</div>
+    </div>
+  )
+}
+
+/** 资源管理器网格用的缩略图：图片加载真实缩略图，其余用类型图标 */
+export function FileThumb({ org, repo, entry }: { org: string; repo: string; entry: TreeEntry }) {
+  const kind = previewKind(entry.path)
+  const href = objectUrl(org, repo, entry.sha256)
+  const blobUrl = useBlobUrl(href, kind === 'image' ? mimeForPath(entry.path) : null)
+
+  if (kind === 'image') {
+    return (
+      <div className="ide-file-thumb ide-file-thumb-image">
+        {blobUrl ? (
+          <img src={blobUrl} alt={entry.path} className="ide-file-thumb-img" loading="lazy" />
+        ) : null}
+      </div>
+    )
+  }
+  if (kind === 'audio') {
+    return (
+      <div className="ide-file-thumb">
+        <Music size={34} />
+      </div>
+    )
+  }
+  if (kind === 'model') {
+    return (
+      <div className="ide-file-thumb">
+        <Box size={34} />
+      </div>
+    )
+  }
+  if (isTextPath(entry.path)) {
+    return (
+      <div className="ide-file-thumb">
+        <FileText size={34} />
+      </div>
+    )
+  }
+  return (
+    <div className="ide-file-thumb">
+      <FileIcon size={34} />
     </div>
   )
 }

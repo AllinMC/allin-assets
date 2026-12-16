@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, FolderKanban, LayoutGrid, Plus } from 'lucide-react'
+import { ArrowRight, FolderKanban, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
@@ -19,12 +19,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EditorTabs,
   Input,
   Label,
   NumberTicker,
-  SideStripe,
-  ToolWindow,
 } from '@allin-assets/ui'
 
 const orgSchema = z.object({
@@ -33,7 +30,7 @@ const orgSchema = z.object({
 })
 type OrgValues = z.infer<typeof orgSchema>
 
-/** 组织总览：IDE 外壳（左侧组织列表 + 中央列表页） */
+/** 组织总览：组织列表 + 创建组织 */
 export function OrgsPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -60,105 +57,65 @@ export function OrgsPage() {
   })
 
   return (
-    <>
-      <SideStripe
-        side="left"
-        items={[{ key: 'orgs', icon: <LayoutGrid size={14} />, label: '组织总览', active: true }]}
-      />
-
-      <ToolWindow
-        side="left"
-        title="组织"
-        actions={
-          <Badge variant="outline" className="ide-rev-chip">
-            {orgs.length}
-          </Badge>
-        }
-      >
-        {orgs.length === 0 ? (
-          <div className="ide-tw-empty">还没有加入组织</div>
-        ) : (
-          orgs.map((org) => (
-            <Link key={org.slug} to={`/o/${org.slug}`} className="ide-tree-row">
-              <span className="icn">
-                <FolderKanban size={13} />
-              </span>
-              <span className="fname">{org.name}</span>
-              <Badge variant="outline" className="ide-rev-chip">
-                {ROLE_LABEL[org.role]}
-              </Badge>
-            </Link>
-          ))
-        )}
-      </ToolWindow>
-
-      <main className="ide-center">
-        <EditorTabs
-          value="orgs"
-          onValueChange={() => undefined}
-          items={[{ value: 'orgs', icon: <LayoutGrid size={13} />, label: '组织总览' }]}
-        />
-        <div className="ide-navbar">
-          <div className="ide-crumbs">
-            <b>组织总览</b>
-          </div>
-          <div className="ide-grow" />
-          <Button size="xs" onClick={() => setOpen(true)}>
-            <Plus size={12} /> 创建组织
-          </Button>
-        </div>
-        <div className="ide-editor">
-          <div className="ide-page">
-            <BlurFade>
-              <h1 className="ide-page-title">你的组织</h1>
-              <p className="ide-page-sub">
-                已加入 <NumberTicker value={orgs.length} /> 个组织，选择一个进入资产管理空间。
-              </p>
-            </BlurFade>
-
-            <div style={{ marginTop: 16 }}>
-              {orgs.length === 0 ? (
-                <BlurFade delay={0.05}>
-                  <div className="ide-empty">
-                    <FolderKanban size={22} />
-                    <div>还没有组织</div>
-                    <div style={{ maxWidth: 380 }}>
-                      创建第一个组织开始使用；创建者自动成为该组织的所有者，可以邀请成员并创建资产仓库。
-                    </div>
-                    <Button onClick={() => setOpen(true)}>
-                      <Plus size={12} /> 创建组织
-                    </Button>
-                  </div>
-                </BlurFade>
-              ) : (
-                <BlurFade delay={0.05}>
-                  <div className="ide-list">
-                    {orgs.map((org) => (
-                      <Link key={org.slug} to={`/o/${org.slug}`} className="ide-list-row">
-                        <FolderKanban size={14} className="ide-muted" />
-                        <div>
-                          <div className="ide-list-title">{org.name}</div>
-                          <div className="ide-list-sub">/{org.slug}</div>
-                        </div>
-                        <div className="ide-list-meta">
-                          单对象{' '}
-                          {org.quotaObjectSize === null ? '不限' : formatBytes(org.quotaObjectSize)}
-                          <br />
-                          容量 {org.quotaStorage === null ? '不限' : formatBytes(org.quotaStorage)}
-                        </div>
-                        <Badge variant="outline" className="ide-rev-chip">
-                          {ROLE_LABEL[org.role]}
-                        </Badge>
-                        <ArrowRight size={13} className="ide-muted" />
-                      </Link>
-                    ))}
-                  </div>
-                </BlurFade>
-              )}
+    <main className="ide-center">
+      <div className="ide-editor">
+        <div className="ide-page">
+          <BlurFade>
+            <div className="ide-page-head">
+              <div>
+                <h1 className="ide-page-title">你的组织</h1>
+                <p className="ide-page-sub">
+                  已加入 <NumberTicker value={orgs.length} /> 个组织，选择一个进入资产管理空间。
+                </p>
+              </div>
+              <Button onClick={() => setOpen(true)}>
+                <Plus size={14} /> 创建组织
+              </Button>
             </div>
+          </BlurFade>
+
+          <div style={{ marginTop: 4 }}>
+            {orgs.length === 0 ? (
+              <BlurFade delay={0.05}>
+                <div className="ide-empty">
+                  <FolderKanban size={22} />
+                  <div>还没有组织</div>
+                  <div style={{ maxWidth: 380 }}>
+                    创建第一个组织开始使用；创建者自动成为该组织的所有者，可以邀请成员并创建资产仓库。
+                  </div>
+                  <Button onClick={() => setOpen(true)}>
+                    <Plus size={12} /> 创建组织
+                  </Button>
+                </div>
+              </BlurFade>
+            ) : (
+              <BlurFade delay={0.05}>
+                <div className="ide-list">
+                  {orgs.map((org) => (
+                    <Link key={org.slug} to={`/o/${org.slug}`} className="ide-list-row">
+                      <FolderKanban size={14} className="ide-muted" />
+                      <div>
+                        <div className="ide-list-title">{org.name}</div>
+                        <div className="ide-list-sub">/{org.slug}</div>
+                      </div>
+                      <div className="ide-list-meta">
+                        单对象{' '}
+                        {org.quotaObjectSize === null ? '不限' : formatBytes(org.quotaObjectSize)}
+                        <br />
+                        容量 {org.quotaStorage === null ? '不限' : formatBytes(org.quotaStorage)}
+                      </div>
+                      <Badge variant="outline" className="ide-rev-chip">
+                        {ROLE_LABEL[org.role]}
+                      </Badge>
+                      <ArrowRight size={13} className="ide-muted" />
+                    </Link>
+                  ))}
+                </div>
+              </BlurFade>
+            )}
           </div>
         </div>
-      </main>
+      </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
@@ -199,6 +156,6 @@ export function OrgsPage() {
           </form>
         </DialogContent>
       </Dialog>
-    </>
+    </main>
   )
 }
