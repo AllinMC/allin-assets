@@ -32,6 +32,9 @@
 - 样式：`apps/app/src/index.css` 定义 `--ide-*` token 与 `.ide-*` 类（标题栏 / 工具窗口 / 标签页 / 导航条 / 底部面板 / 状态栏 / 文件预览 / 审批 / 提交对比 / Search 弹层 / 登录页）。
 - 页面：`src/pages/{login,orgs,org,repo}-page.tsx`。
 - IDE 外壳与全局搜索：`src/components/app-shell.tsx`（标题栏 + 状态栏 + 双击 Shift / ⌘K 监听）、`src/components/ide/search-everywhere.tsx`（聚合搜索弹层）。
+- 通用 IDE 外壳组件（共享）：`packages/ui/src/components/ide/`：`window-title-bar` / `side-stripe` / `tool-window` / `editor-tabs` / `status-bar` / `property-list` / `search-field`；IDE 主题 token 与样式在 `packages/ui/src/styles.css`，`apps/app/src/index.css` 只保留 Tailwind 入口。
+- 复用的 shadcn 组件：Button / Badge / Tabs / Input / Textarea / ScrollArea / Tooltip / Dialog / DropdownMenu / Select / Card / Label；复用的 Magic UI 组件：BlurFade（组织页 / 登录页入场）、NumberTicker（组织统计）、BorderBeam（登录卡片）。
+- 响应式：CSS 断点 1280 / 1120 / 960 / 760 逐级收缩侧栏宽度、隐藏标题栏次要项与右栏、切换搜索图标入口、图片预览自适应；窄屏不再出现文字换行 / 控件挤压。
 - 仓库工作台：`src/components/repo/`：`file-preview.tsx`、`repo-file-tree.tsx`、`repo-git-log.tsx`、`repo-review-queue.tsx`、`repo-review-view.tsx`、`repo-commit-view.tsx`、`repo-files-view.tsx`、`repo-changes-panel.tsx`；`new-submission-dialog.tsx`、`bbmodel-preview.tsx` 保留。
 - 共享包：shadcn/ui + Magic UI 组件放在 `packages/ui`（`src/components`、`src/lib/{utils,theme}`、`src/styles.css`），API 客户端放在 `packages/api-client`；`apps/app` 通过 `@allin-assets/ui` / `@allin-assets/api-client` 引用（业务库 `src/lib/{format,permissions}`）。
 - 数据：TanStack Query 缓存键（`['org',org]`、`['repo',org,repo]`、`['tree',org,repo,rev]`、`['commits',org,repo]`、`['submissions',org,repo]`、`['submission',org,repo,id]`、`['diff',org,repo,from,to]`、`['members',org]`、`['repos',org]`、`['me']`）在页面、外壳与搜索之间共享。
@@ -50,6 +53,8 @@
 - [x] Search Everywhere：双击 Shift / ⌘K，聚合搜索 + 键盘操作 + 深链跳转
 - [x] 上传并提交弹窗（保留原逻辑）
 - [x] 真机验证（headless Chromium + CDP 截图 14 张 + 交互脚本：搜索回车跳转、上传弹窗开关）
+- [x] 复用 shadcn / Magic UI 重构：通用 IDE 外壳组件抽到 `packages/ui`，替换自造按钮 / 徽标 / 输入等
+- [x] 响应式修复（多视口溢出诊断脚本验证 1440→900 无横向溢出，标题栏不再挤压）
 - [x] 文档同步：ARCHITECTURE、CHANGELOG、README、本规格
 
 ## 5. 验收标准

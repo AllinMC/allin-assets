@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Submission } from '@allin-assets/api-client'
+import { Badge, Button, cn } from '@allin-assets/ui'
 import { formatTime, STATUS_META } from '@/lib/format'
-import { cn } from '@allin-assets/ui'
 
 /** 提交与审批工具窗口：审批单队列 */
 export function RepoReviewQueue({
@@ -22,18 +22,24 @@ export function RepoReviewQueue({
   return (
     <div>
       <div className="ide-fbar">
-        <button
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
           className={cn('ide-fchip', filter === 'all' && 'on')}
           onClick={() => setFilter('all')}
         >
           全部 <span className="n">{submissions.length}</span>
-        </button>
-        <button
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
           className={cn('ide-fchip', filter === 'in_review' && 'on')}
           onClick={() => setFilter('in_review')}
         >
           待处理 <span className="n">{pendingCount}</span>
-        </button>
+        </Button>
       </div>
       {visible.length === 0 ? (
         <div className="ide-tw-empty">
@@ -41,23 +47,25 @@ export function RepoReviewQueue({
         </div>
       ) : (
         visible.map((submission) => (
-          <button
+          <Button
             key={submission.id}
+            type="button"
+            variant="ghost"
             className={cn('ide-qitem', selectedId === submission.id && 'on')}
             onClick={() => onSelect(submission.id)}
           >
             <span className="ide-qtop">
               <span className="ide-qtitle">{submission.title}</span>
-              <span className={STATUS_META[submission.status].className}>
+              <Badge variant="outline" className={STATUS_META[submission.status].className}>
                 {STATUS_META[submission.status].label}
-              </span>
+              </Badge>
             </span>
-            <div className="ide-qmeta">
+            <span className="ide-qmeta">
               {authorNames.get(submission.authorId) ?? submission.authorId.slice(0, 8)} · 基线 r
               {submission.baseRevision}
-            </div>
-            <div className="ide-qmeta">{formatTime(submission.createdAt)}</div>
-          </button>
+            </span>
+            <span className="ide-qmeta">{formatTime(submission.createdAt)}</span>
+          </Button>
         ))
       )}
     </div>

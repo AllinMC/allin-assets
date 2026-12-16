@@ -20,7 +20,17 @@ import { useMatch, useNavigate } from 'react-router-dom'
 import { api } from '@allin-assets/api-client'
 import { formatBytes, formatTime, previewKind, STATUS_META } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
-import { useTheme, cn } from '@allin-assets/ui'
+import {
+  Badge,
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Input,
+  useTheme,
+} from '@allin-assets/ui'
 
 interface SearchResult {
   key: string
@@ -288,16 +298,21 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
   }
 
   return (
-    <div
-      className="ide-search-overlay"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose()
       }}
     >
-      <div className="ide-search-dialog" role="dialog" aria-label="Search Everywhere">
+      <DialogContent className="ide-search-dialog" showCloseButton={false}>
+        <DialogTitle className="sr-only">Search Everywhere</DialogTitle>
+        <DialogDescription className="sr-only">
+          搜索文件、修订、审批单、仓库、组织或操作
+        </DialogDescription>
+
         <div className="ide-search-head">
           <Search size={16} />
-          <input
+          <Input
             ref={inputRef}
             className="ide-search-input"
             value={query}
@@ -315,13 +330,12 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
               } else if (event.key === 'Enter') {
                 event.preventDefault()
                 choose(filtered[active])
-              } else if (event.key === 'Escape') {
-                event.preventDefault()
-                onClose()
               }
             }}
           />
-          <span className="ide-rev-chip">双击 Shift</span>
+          <Badge variant="outline" className="ide-rev-chip">
+            双击 Shift
+          </Badge>
         </div>
 
         <div className="ide-search-list">
@@ -335,8 +349,9 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
               return (
                 <div key={item.key}>
                   {showGroup && <div className="ide-search-group">{item.group}</div>}
-                  <button
+                  <Button
                     id={`ide-search-item-${index}`}
+                    variant="ghost"
                     className={cn('ide-search-item', index === active && 'on')}
                     onMouseMove={() => {
                       if (index !== active) setActive(index)
@@ -348,7 +363,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
                     </span>
                     <span className="s-title">{item.title}</span>
                     {item.subtitle && <span className="s-sub">{item.subtitle}</span>}
-                  </button>
+                  </Button>
                 </div>
               )
             })
@@ -364,7 +379,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
             {repo ? ` / ${repo}` : ''}
           </span>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

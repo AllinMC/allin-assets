@@ -1,4 +1,5 @@
 import type { ChangeAction, TreeEntry } from '@allin-assets/api-client'
+import { Badge } from '@allin-assets/ui'
 import { formatBytes } from '@/lib/format'
 import { FilePreview } from '@/components/repo/file-preview'
 
@@ -26,8 +27,12 @@ export function RepoFilesView({
     <div className={isVisual ? 'ide-canvas' : 'ide-file-plain'}>
       {isVisual && (
         <div className="ide-canvas-tools">
-          <span className="ide-chip-btn">1:1</span>
-          <span className="ide-chip-btn">适应窗口</span>
+          <Badge variant="outline" className="ide-chip-btn">
+            1:1
+          </Badge>
+          <Badge variant="outline" className="ide-chip-btn">
+            适应窗口
+          </Badge>
           <span className="ide-mono">{formatBytes(entry.size)}</span>
         </div>
       )}

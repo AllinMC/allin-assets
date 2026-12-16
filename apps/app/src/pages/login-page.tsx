@@ -5,7 +5,16 @@ import { useForm } from 'react-hook-form'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { Button, Input, Label, Tabs, TabsList, TabsTrigger } from '@allin-assets/ui'
+import {
+  BlurFade,
+  BorderBeam,
+  Button,
+  Input,
+  Label,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '@allin-assets/ui'
 import { api, ApiError } from '@allin-assets/api-client'
 
 const loginSchema = z.object({
@@ -28,7 +37,6 @@ export function LoginPage() {
   const [tab, setTab] = useState<'login' | 'register'>('login')
 
   const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false })
-  if (meQuery.isSuccess) return <Navigate to="/" replace />
 
   const loginForm = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -68,131 +76,136 @@ export function LoginPage() {
     },
   })
 
+  if (meQuery.isSuccess) return <Navigate to="/" replace />
+
   return (
     <div className="ide-login">
-      <div className="ide-login-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-          <span className="ide-logo" style={{ width: 26, height: 26, fontSize: 13 }}>
-            A
-          </span>
-          <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>AllinAssets</div>
-            <div className="ide-hint">集中式 · 多租户 · 可审计的游戏美术资产库</div>
+      <BlurFade className="w-full max-w-[380px]">
+        <div className="ide-login-card relative overflow-hidden">
+          <BorderBeam size={160} duration={12} colorFrom="#3871e1" colorTo="#71a1fe" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+            <span className="ide-logo" style={{ width: 26, height: 26, fontSize: 13 }}>
+              A
+            </span>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>AllinAssets</div>
+              <div className="ide-hint">集中式 · 多租户 · 可审计的游戏美术资产库</div>
+            </div>
+          </div>
+
+          <Tabs
+            value={tab}
+            onValueChange={(value) => setTab(value as 'login' | 'register')}
+            className="mb-4"
+          >
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="login">登录</TabsTrigger>
+              <TabsTrigger value="register">注册</TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          {tab === 'login' ? (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={loginForm.handleSubmit((values) => login.mutate(values))}
+            >
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="login-email">邮箱</Label>
+                <Input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  {...loginForm.register('email')}
+                />
+                {loginForm.formState.errors.email && (
+                  <p className="text-xs text-destructive">
+                    {loginForm.formState.errors.email.message}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="login-password">密码</Label>
+                <Input
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  {...loginForm.register('password')}
+                />
+                {loginForm.formState.errors.password && (
+                  <p className="text-xs text-destructive">
+                    {loginForm.formState.errors.password.message}
+                  </p>
+                )}
+              </div>
+              <Button type="submit" disabled={login.isPending} className="mt-1 w-full">
+                {login.isPending ? '登录中…' : '登录'}
+              </Button>
+            </form>
+          ) : (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={registerForm.handleSubmit((values) => register.mutate(values))}
+            >
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="register-name">昵称</Label>
+                <Input
+                  id="register-name"
+                  autoComplete="nickname"
+                  placeholder="你的显示名称"
+                  {...registerForm.register('displayName')}
+                />
+                {registerForm.formState.errors.displayName && (
+                  <p className="text-xs text-destructive">
+                    {registerForm.formState.errors.displayName.message}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="register-email">邮箱</Label>
+                <Input
+                  id="register-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  {...registerForm.register('email')}
+                />
+                {registerForm.formState.errors.email && (
+                  <p className="text-xs text-destructive">
+                    {registerForm.formState.errors.email.message}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="register-password">密码</Label>
+                <Input
+                  id="register-password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="至少 8 位"
+                  {...registerForm.register('password')}
+                />
+                {registerForm.formState.errors.password && (
+                  <p className="text-xs text-destructive">
+                    {registerForm.formState.errors.password.message}
+                  </p>
+                )}
+              </div>
+              <Button type="submit" disabled={register.isPending} className="mt-1 w-full">
+                {register.isPending ? '注册中…' : '注册并登录'}
+              </Button>
+              <p className="text-center text-[11px] text-muted-foreground">
+                公开注册由管理员开关控制；若已关闭请联系管理员。
+              </p>
+            </form>
+          )}
+
+          <div className="ide-hint" style={{ marginTop: 16, textAlign: 'center' }}>
+            快捷键：双击 Shift 唤起 Search Everywhere
           </div>
         </div>
-
-        <Tabs
-          value={tab}
-          onValueChange={(value) => setTab(value as 'login' | 'register')}
-          className="mb-4"
-        >
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="login">登录</TabsTrigger>
-            <TabsTrigger value="register">注册</TabsTrigger>
-          </TabsList>
-        </Tabs>
-
-        {tab === 'login' ? (
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={loginForm.handleSubmit((values) => login.mutate(values))}
-          >
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="login-email">邮箱</Label>
-              <Input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                {...loginForm.register('email')}
-              />
-              {loginForm.formState.errors.email && (
-                <p className="text-xs text-destructive">
-                  {loginForm.formState.errors.email.message}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="login-password">密码</Label>
-              <Input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="••••••••"
-                {...loginForm.register('password')}
-              />
-              {loginForm.formState.errors.password && (
-                <p className="text-xs text-destructive">
-                  {loginForm.formState.errors.password.message}
-                </p>
-              )}
-            </div>
-            <Button type="submit" disabled={login.isPending} className="mt-1 w-full">
-              {login.isPending ? '登录中…' : '登录'}
-            </Button>
-          </form>
-        ) : (
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={registerForm.handleSubmit((values) => register.mutate(values))}
-          >
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="register-name">昵称</Label>
-              <Input
-                id="register-name"
-                autoComplete="nickname"
-                placeholder="你的显示名称"
-                {...registerForm.register('displayName')}
-              />
-              {registerForm.formState.errors.displayName && (
-                <p className="text-xs text-destructive">
-                  {registerForm.formState.errors.displayName.message}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="register-email">邮箱</Label>
-              <Input
-                id="register-email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                {...registerForm.register('email')}
-              />
-              {registerForm.formState.errors.email && (
-                <p className="text-xs text-destructive">
-                  {registerForm.formState.errors.email.message}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="register-password">密码</Label>
-              <Input
-                id="register-password"
-                type="password"
-                autoComplete="new-password"
-                placeholder="至少 8 位"
-                {...registerForm.register('password')}
-              />
-              {registerForm.formState.errors.password && (
-                <p className="text-xs text-destructive">
-                  {registerForm.formState.errors.password.message}
-                </p>
-              )}
-            </div>
-            <Button type="submit" disabled={register.isPending} className="mt-1 w-full">
-              {register.isPending ? '注册中…' : '注册并登录'}
-            </Button>
-            <p className="text-center text-[11px] text-muted-foreground">
-              公开注册由管理员开关控制；若已关闭请联系管理员。
-            </p>
-          </form>
-        )}
-
-        <div className="ide-hint" style={{ marginTop: 16, textAlign: 'center' }}>
-          快捷键：双击 Shift 唤起 Search Everywhere
-        </div>
-      </div>
+      </BlurFade>
     </div>
   )
 }

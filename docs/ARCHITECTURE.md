@@ -46,7 +46,7 @@ AllinAssets/
 ├── packages/
 │   ├── protocol/        # zod 契约：按上下文分目录（common/auth/admin/org/repo/submission/object/lock）
 │   ├── api-client/      # 类型化 API 客户端（api / 类型 / objectUrl / sha256Hex）
-│   └── ui/              # shadcn/ui + Magic UI 组件（src/components）+ Tailwind 主题（src/styles.css）
+│   └── ui/              # shadcn/ui + Magic UI 组件 + IDE 外壳通用组件（src/components/ide）+ Tailwind 主题（src/styles.css）
 └── docs/                # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 ```
 

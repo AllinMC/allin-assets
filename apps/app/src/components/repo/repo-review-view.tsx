@@ -3,6 +3,7 @@ import { Check, GitMerge, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { api, type SubmissionDetail } from '@allin-assets/api-client'
+import { Badge, Button, Textarea } from '@allin-assets/ui'
 import { ACTION_META, formatTime, STATUS_META } from '@/lib/format'
 
 /** 审批单详情视图（中央编辑区） */
@@ -65,7 +66,9 @@ export function RepoReviewView({
     <div className="ide-rv">
       <div className="ide-rv-title">
         <h1>{submission.title}</h1>
-        <span className={STATUS_META[status].className}>{STATUS_META[status].label}</span>
+        <Badge variant="outline" className={STATUS_META[status].className}>
+          {STATUS_META[status].label}
+        </Badge>
         <span className="ide-rv-id">#{submission.id.slice(0, 10)}</span>
       </div>
       <div className="ide-rv-sub">
@@ -79,9 +82,9 @@ export function RepoReviewView({
       <div className="ide-chg-wrap">
         {changes.map((change) => (
           <div className="ide-chg-item" key={change.path}>
-            <span className={ACTION_META[change.action].className}>
+            <Badge variant="outline" className={ACTION_META[change.action].className}>
               {ACTION_META[change.action].letter}
-            </span>
+            </Badge>
             <span className="ide-mono">{change.path}</span>
             <span className="ide-grow" />
             {change.sha256 && (
@@ -101,11 +104,12 @@ export function RepoReviewView({
       ) : (
         reviews.map((item) => (
           <div key={item.id} className="ide-review-note" style={{ alignItems: 'flex-start' }}>
-            <span
+            <Badge
+              variant="outline"
               className={item.verdict === 'approve' ? 'ide-chip approved' : 'ide-chip rejected'}
             >
               {item.verdict === 'approve' ? '通过' : '拒绝'}
-            </span>
+            </Badge>
             <span style={{ fontWeight: 600 }}>
               {memberNames.get(item.reviewerId) ?? item.reviewerId.slice(0, 8)}
             </span>
@@ -120,32 +124,39 @@ export function RepoReviewView({
           <div className="ide-sect" style={{ marginBottom: 4 }}>
             评审意见
           </div>
-          <textarea
+          <Textarea
             className="ide-cmt"
             placeholder="写下评审意见（可选）…"
             value={comment}
             onChange={(event) => setComment(event.target.value)}
           />
           <div className="ide-rv-actions">
-            <button className="ide-btn" disabled={pending} onClick={() => review.mutate('reject')}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => review.mutate('reject')}
+            >
               <X size={12} /> 拒绝
-            </button>
-            <button
-              className="ide-btn primary"
+            </Button>
+            <Button
+              type="button"
+              size="sm"
               disabled={pending}
               onClick={() => review.mutate('approve')}
             >
               <Check size={12} /> 通过
-            </button>
+            </Button>
           </div>
         </>
       )}
 
       {canReview && status === 'approved' && (
         <div className="ide-rv-actions">
-          <button className="ide-btn primary" disabled={pending} onClick={() => merge.mutate()}>
+          <Button type="button" size="sm" disabled={pending} onClick={() => merge.mutate()}>
             <GitMerge size={12} /> 合并到主线
-          </button>
+          </Button>
         </div>
       )}
 

@@ -22,7 +22,20 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, objectUrl, type DiffEntry } from '@allin-assets/api-client'
-import { cn, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@allin-assets/ui'
+import {
+  Badge,
+  Button,
+  cn,
+  EditorTabs,
+  PropertyList,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SideStripe,
+  ToolWindow,
+} from '@allin-assets/ui'
 import {
   ACTION_META,
   formatBytes,
@@ -283,115 +296,121 @@ export function RepoPage() {
     }
   })()
 
+  const panelSubmission = detail?.submission ?? selectedSubmission
+
   return (
     <>
-      {/* 左侧图标栏 */}
-      <div className="ide-stripe left">
-        <button
-          className={cn('ide-sbtn', view === 'files' && 'on')}
-          title="项目（文件浏览）"
-          onClick={() => {
-            openView('files')
-          }}
-        >
-          <FolderGit2 size={14} />
-        </button>
-        <button
-          className={cn('ide-sbtn', view === 'review' && 'on')}
-          title="提交与审批"
-          onClick={() => openView('review')}
-        >
-          <Inbox size={14} />
-        </button>
-        <button
-          className={cn('ide-sbtn', view === 'git' && 'on')}
-          title="版本控制"
-          onClick={() => openView('git')}
-        >
-          <GitBranch size={14} />
-        </button>
-      </div>
+      <SideStripe
+        side="left"
+        items={[
+          {
+            key: 'files',
+            icon: <FolderGit2 size={14} />,
+            label: '项目（文件浏览）',
+            active: view === 'files',
+            onSelect: () => openView('files'),
+          },
+          {
+            key: 'review',
+            icon: <Inbox size={14} />,
+            label: '提交与审批',
+            active: view === 'review',
+            onSelect: () => openView('review'),
+          },
+          {
+            key: 'git',
+            icon: <GitBranch size={14} />,
+            label: '版本控制',
+            active: view === 'git',
+            onSelect: () => openView('git'),
+          },
+        ]}
+      />
 
-      {/* 左侧工具窗口 */}
       {leftOpen && (
-        <aside className="ide-tw left">
-          <div className="ide-tw-head">
-            <span>{view === 'files' ? '项目' : view === 'review' ? '提交与审批' : '版本控制'}</span>
-            <span className="ide-tw-actions">
-              <button
-                className="ide-mini-btn"
-                onClick={() => setLeftOpen(false)}
-                title="隐藏工具窗口"
-              >
-                <X size={11} />
-              </button>
-            </span>
-          </div>
-          <div className="ide-tw-body">
-            {view === 'files' && (
-              <RepoFileTree
-                entries={entries}
-                selectedPath={selectedEntryPath}
-                statusByPath={statusByPath}
-                onSelect={(path) => updateParams({ view: null, file: path })}
-              />
-            )}
-            {view === 'review' && (
-              <RepoReviewQueue
-                submissions={submissions}
-                selectedId={selectedSubmissionId}
-                authorNames={authorNames}
-                onSelect={openSubmission}
-              />
-            )}
-            {view === 'git' && (
-              <RepoGitLog
-                revisions={revisions}
-                latestRevision={latest}
-                selectedCommit={selectedCommit}
-                authorNames={authorNames}
-                onSelect={openCommit}
-              />
-            )}
-          </div>
-        </aside>
+        <ToolWindow
+          side="left"
+          title={view === 'files' ? '项目' : view === 'review' ? '提交与审批' : '版本控制'}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="隐藏工具窗口"
+              onClick={() => setLeftOpen(false)}
+            >
+              <X size={12} />
+            </Button>
+          }
+        >
+          {view === 'files' && (
+            <RepoFileTree
+              entries={entries}
+              selectedPath={selectedEntryPath}
+              statusByPath={statusByPath}
+              onSelect={(path) => updateParams({ view: null, file: path })}
+            />
+          )}
+          {view === 'review' && (
+            <RepoReviewQueue
+              submissions={submissions}
+              selectedId={selectedSubmissionId}
+              authorNames={authorNames}
+              onSelect={openSubmission}
+            />
+          )}
+          {view === 'git' && (
+            <RepoGitLog
+              revisions={revisions}
+              latestRevision={latest}
+              selectedCommit={selectedCommit}
+              authorNames={authorNames}
+              onSelect={openCommit}
+            />
+          )}
+        </ToolWindow>
       )}
 
-      {/* 中央编辑区 */}
       <main className="ide-center">
-        <div className="ide-tabs">
-          <button
-            className={cn('ide-tab', view === 'files' && 'on')}
-            onClick={() => openView('files')}
-          >
-            {selectedEntry ? (
-              <FileKindIcon path={selectedEntry.path} size={13} />
-            ) : (
-              <FolderGit2 size={13} />
-            )}
-            <span className="tname">
-              {selectedEntry ? selectedEntry.path.split('/').pop() : '文件浏览'}
-            </span>
-            {selectedStatus && (
-              <span className={`ide-st-${ACTION_META[selectedStatus].letter}`}>
-                {ACTION_META[selectedStatus].letter}
-              </span>
-            )}
-          </button>
-          <button
-            className={cn('ide-tab', view === 'review' && 'on')}
-            onClick={() => openView('review')}
-          >
-            <Inbox size={13} />
-            <span className="tname">提交与审批</span>
-            {pendingCount > 0 && <span className="ide-chip pending">{pendingCount}</span>}
-          </button>
-          <button className={cn('ide-tab', view === 'git' && 'on')} onClick={() => openView('git')}>
-            <GitBranch size={13} />
-            <span className="tname">提交 r{selectedCommit}</span>
-          </button>
-          <span className="ide-grow" />
-        </div>
+        <EditorTabs
+          value={view}
+          onValueChange={(value) => openView(value as View)}
+          items={[
+            {
+              value: 'files',
+              icon: selectedEntry ? (
+                <FileKindIcon path={selectedEntry.path} size={13} />
+              ) : (
+                <FolderGit2 size={13} />
+              ),
+              label: selectedEntry ? selectedEntry.path.split('/').pop() : '文件浏览',
+              status:
+                selectedStatus && selectedEntry ? (
+                  <span
+                    className={`ide-st-${selectedStatus === 'add' ? 'A' : selectedStatus === 'modify' ? 'M' : 'D'}`}
+                  >
+                    {ACTION_META[selectedStatus].letter}
+                  </span>
+                ) : undefined,
+            },
+            {
+              value: 'review',
+              icon: <Inbox size={13} />,
+              label: '提交与审批',
+              badge:
+                pendingCount > 0 ? (
+                  <Badge variant="outline" className="ide-chip pending">
+                    {pendingCount}
+                  </Badge>
+                ) : undefined,
+            },
+            {
+              value: 'git',
+              icon: <GitBranch size={13} />,
+              label: `提交 r${selectedCommit}`,
+            },
+          ]}
+        />
 
         <div className="ide-navbar">
           <div className="ide-crumbs">
@@ -435,7 +454,10 @@ export function RepoPage() {
               <Select
                 value={String(viewRev)}
                 onValueChange={(value) =>
-                  updateParams({ rev: Number(value) === latest ? null : Number(value), file: null })
+                  updateParams({
+                    rev: Number(value) === latest ? null : Number(value),
+                    file: null,
+                  })
                 }
               >
                 <SelectTrigger className="h-6 w-[86px] text-[11px]" aria-label="选择修订">
@@ -450,20 +472,21 @@ export function RepoPage() {
                 </SelectContent>
               </Select>
               {canWrite && (
-                <button className="ide-btn primary sm" onClick={() => setUploadOpen(true)}>
+                <Button size="xs" onClick={() => setUploadOpen(true)}>
                   <Upload size={12} /> 上传并提交
-                </button>
+                </Button>
               )}
             </>
           )}
           {view === 'review' && (
-            <button className="ide-btn sm" onClick={() => void submissionsQuery.refetch()}>
+            <Button variant="outline" size="xs" onClick={() => void submissionsQuery.refetch()}>
               <RefreshCw size={12} /> 刷新
-            </button>
+            </Button>
           )}
           {view === 'git' && commit && (
-            <button
-              className="ide-btn sm"
+            <Button
+              variant="outline"
+              size="xs"
               onClick={() =>
                 updateParams({
                   view: null,
@@ -473,7 +496,7 @@ export function RepoPage() {
               }
             >
               <FolderGit2 size={12} /> 查看此版本文件
-            </button>
+            </Button>
           )}
         </div>
 
@@ -487,9 +510,9 @@ export function RepoPage() {
                   上传文件并提交第一张审批单；评审通过并合并后，会生成 r1 并在这里浏览。
                 </div>
                 {canWrite && (
-                  <button className="ide-btn primary" onClick={() => setUploadOpen(true)}>
+                  <Button onClick={() => setUploadOpen(true)}>
                     <Upload size={12} /> 上传并提交
-                  </button>
+                  </Button>
                 )}
               </div>
             ) : (
@@ -546,13 +569,15 @@ export function RepoPage() {
                 <span className="cnt">{diffEntries.length}</span>
               </span>
               <span className="ide-grow" />
-              <button
-                className="ide-mini-btn"
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => setBottomOpen((open) => !open)}
-                title={bottomOpen ? '收起' : '展开'}
+                aria-label={bottomOpen ? '收起变更面板' : '展开变更面板'}
               >
                 {bottomOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-              </button>
+              </Button>
             </div>
             {bottomOpen && (
               <div className="ide-bottom-body">
@@ -567,134 +592,151 @@ export function RepoPage() {
         )}
       </main>
 
-      {/* 右侧工具窗口（属性 / 审批详情 / 提交详情） */}
       {rightOpen && (
-        <aside className="ide-tw right">
-          <div className="ide-tw-head">
-            <span>{view === 'files' ? '属性' : view === 'review' ? '审批详情' : '提交详情'}</span>
-            <span className="ide-tw-actions">
-              <button
-                className="ide-mini-btn"
-                onClick={() => setRightOpen(false)}
-                title="隐藏属性面板"
-              >
-                <X size={11} />
-              </button>
-            </span>
-          </div>
-          <div className="ide-tw-body">
-            {view === 'files' && selectedEntry && (
-              <div className="ide-props">
-                <div className="ide-prop-thumb ide-checker">
-                  <div style={{ color: 'var(--ide-link)' }}>
-                    <FileKindIcon path={selectedEntry.path} size={34} />
-                  </div>
+        <ToolWindow
+          side="right"
+          title={view === 'files' ? '属性' : view === 'review' ? '审批详情' : '提交详情'}
+          actions={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="隐藏属性面板"
+              onClick={() => setRightOpen(false)}
+            >
+              <X size={12} />
+            </Button>
+          }
+        >
+          {view === 'files' && selectedEntry && (
+            <div className="ide-props">
+              <div className="ide-prop-thumb ide-checker">
+                <div style={{ color: 'var(--ide-link)' }}>
+                  <FileKindIcon path={selectedEntry.path} size={34} />
                 </div>
-                <dl className="ide-kv">
-                  <dt>路径</dt>
-                  <dd>{selectedEntry.path}</dd>
-                  <dt>类型</dt>
-                  <dd>{typeLabel(selectedEntry.path)}</dd>
-                  <dt>大小</dt>
-                  <dd>{formatBytes(selectedEntry.size)}</dd>
-                  <dt>修订</dt>
-                  <dd>r{viewRev}</dd>
-                  <dt>SHA-256</dt>
-                  <dd>{selectedEntry.sha256.slice(0, 16)}…</dd>
-                  <dt>状态</dt>
-                  <dd>{selectedStatus ? ACTION_META[selectedStatus].label : '未修改'}</dd>
-                </dl>
-                <div className="ide-tw-btns">
+              </div>
+              <PropertyList
+                items={[
+                  { label: '路径', value: selectedEntry.path },
+                  { label: '类型', value: typeLabel(selectedEntry.path) },
+                  { label: '大小', value: formatBytes(selectedEntry.size) },
+                  { label: '修订', value: `r${viewRev}` },
+                  { label: 'SHA-256', value: `${selectedEntry.sha256.slice(0, 16)}…` },
+                  {
+                    label: '状态',
+                    value: selectedStatus ? ACTION_META[selectedStatus].label : '未修改',
+                  },
+                ]}
+              />
+              <div className="ide-tw-btns">
+                <Button variant="outline" size="sm" className="w-full" asChild>
                   <a
-                    className="ide-btn block"
                     href={objectUrl(orgSlug, repoSlug, selectedEntry.sha256)}
                     download={selectedEntry.path.split('/').pop()}
                   >
                     <Download size={12} /> 下载
                   </a>
-                  <button className="ide-btn block" onClick={() => void copyPath()}>
-                    <Copy size={12} /> 复制路径
-                  </button>
-                </div>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => void copyPath()}
+                >
+                  <Copy size={12} /> 复制路径
+                </Button>
               </div>
-            )}
+            </div>
+          )}
 
-            {view === 'review' && (detail?.submission ?? selectedSubmission) && (
-              <div className="ide-props">
-                <dl className="ide-kv">
-                  <dt>状态</dt>
-                  <dd>{STATUS_META[(detail?.submission ?? selectedSubmission)!.status].label}</dd>
-                  <dt>提交人</dt>
-                  <dd>
-                    {authorNames.get((detail?.submission ?? selectedSubmission)!.authorId) ??
-                      (detail?.submission ?? selectedSubmission)!.authorId.slice(0, 8)}
-                  </dd>
-                  <dt>基线</dt>
-                  <dd>r{(detail?.submission ?? selectedSubmission)!.baseRevision}</dd>
-                  <dt>变更</dt>
-                  <dd>{detail?.changes.length ?? '…'} 个文件</dd>
-                  <dt>创建时间</dt>
-                  <dd>{formatTime((detail?.submission ?? selectedSubmission)!.createdAt)}</dd>
-                  <dt>评审</dt>
-                  <dd>{detail?.reviews.length ?? 0}</dd>
-                </dl>
-                <div className="ide-steps">
-                  <div className="ide-step done">提交</div>
-                  <div className={cn('ide-step', reviewSteps.review)}>评审</div>
-                  <div className={cn('ide-step', reviewSteps.merge)}>合并</div>
-                </div>
-                <div className="ide-hint" style={{ marginTop: 10 }}>
-                  状态机：待审批 → 已通过 → 已合并（评审通过后由评审员或管理员合并到主线）。
-                </div>
+          {view === 'review' && panelSubmission && (
+            <div className="ide-props">
+              <PropertyList
+                items={[
+                  {
+                    label: '状态',
+                    value: (
+                      <Badge
+                        variant="outline"
+                        className={STATUS_META[panelSubmission.status].className}
+                      >
+                        {STATUS_META[panelSubmission.status].label}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    label: '提交人',
+                    value:
+                      authorNames.get(panelSubmission.authorId) ??
+                      panelSubmission.authorId.slice(0, 8),
+                  },
+                  { label: '基线', value: `r${panelSubmission.baseRevision}` },
+                  { label: '变更', value: `${detail?.changes.length ?? '…'} 个文件` },
+                  { label: '创建时间', value: formatTime(panelSubmission.createdAt) },
+                  { label: '评审', value: detail?.reviews.length ?? 0 },
+                ]}
+              />
+              <div className="ide-steps">
+                <div className="ide-step done">提交</div>
+                <div className={cn('ide-step', reviewSteps.review)}>评审</div>
+                <div className={cn('ide-step', reviewSteps.merge)}>合并</div>
               </div>
-            )}
+              <div className="ide-hint" style={{ marginTop: 10 }}>
+                状态机：待审批 → 已通过 → 已合并（评审通过后由评审员或管理员合并到主线）。
+              </div>
+            </div>
+          )}
 
-            {view === 'git' && commit && (
-              <div className="ide-props">
-                <dl className="ide-kv">
-                  <dt>修订</dt>
-                  <dd>r{commit.number}</dd>
-                  <dt>标题</dt>
-                  <dd>{commit.message}</dd>
-                  <dt>提交人</dt>
-                  <dd>{authorNames.get(commit.authorId) ?? commit.authorId.slice(0, 8)}</dd>
-                  <dt>时间</dt>
-                  <dd>{formatTime(commit.createdAt)}</dd>
-                  <dt>变更</dt>
-                  <dd>{diffEntries.length} 个文件</dd>
-                  <dt>ID</dt>
-                  <dd>{commit.id.slice(0, 16)}…</dd>
-                </dl>
-                <div className="ide-tw-btns">
-                  <button
-                    className="ide-btn block"
-                    onClick={() =>
-                      updateParams({
-                        view: null,
-                        rev: commit.number === latest ? null : commit.number,
-                        file: null,
-                      })
-                    }
-                  >
-                    <FolderGit2 size={12} /> 查看此版本文件
-                  </button>
-                </div>
+          {view === 'git' && commit && (
+            <div className="ide-props">
+              <PropertyList
+                items={[
+                  { label: '修订', value: `r${commit.number}` },
+                  { label: '标题', value: commit.message },
+                  {
+                    label: '提交人',
+                    value: authorNames.get(commit.authorId) ?? commit.authorId.slice(0, 8),
+                  },
+                  { label: '时间', value: formatTime(commit.createdAt) },
+                  { label: '变更', value: `${diffEntries.length} 个文件` },
+                  { label: 'ID', value: `${commit.id.slice(0, 16)}…` },
+                ]}
+              />
+              <div className="ide-tw-btns">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() =>
+                    updateParams({
+                      view: null,
+                      rev: commit.number === latest ? null : commit.number,
+                      file: null,
+                    })
+                  }
+                >
+                  <FolderGit2 size={12} /> 查看此版本文件
+                </Button>
               </div>
-            )}
-          </div>
-        </aside>
+            </div>
+          )}
+        </ToolWindow>
       )}
 
-      {/* 右侧图标栏 */}
-      <div className="ide-stripe right">
-        <button
-          className={cn('ide-sbtn', rightOpen && 'on')}
-          title="属性面板"
-          onClick={() => setRightOpen((open) => !open)}
-        >
-          <Info size={14} />
-        </button>
-      </div>
+      <SideStripe
+        side="right"
+        items={[
+          {
+            key: 'props',
+            icon: <Info size={14} />,
+            label: rightOpen ? '隐藏属性面板' : '显示属性面板',
+            active: rightOpen,
+            onSelect: () => setRightOpen((open) => !open),
+          },
+        ]}
+      />
 
       {canWrite && (
         <NewSubmissionDialog

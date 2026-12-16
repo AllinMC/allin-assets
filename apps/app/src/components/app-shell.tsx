@@ -9,19 +9,17 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
-  Minus,
   Monitor,
   Moon,
   Search,
-  Square,
   Sun,
-  X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, useMatch, useNavigate } from 'react-router-dom'
 import { api, ApiError, type User } from '@allin-assets/api-client'
-import { useTheme, type Theme } from '@allin-assets/ui'
 import {
+  Badge,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -30,6 +28,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  StatusBar,
+  StatusBarItem,
+  useTheme,
+  WindowTitleBar,
+  type Theme,
 } from '@allin-assets/ui'
 import { SearchEverywhere } from '@/components/ide/search-everywhere'
 
@@ -46,9 +49,9 @@ function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="ide-tb-icon" aria-label="切换主题（浅色 / 深色 / 跟随系统）">
+        <Button variant="ghost" size="icon-sm" aria-label="切换主题（浅色 / 深色 / 跟随系统）">
           <Icon size={14} />
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-36">
         <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
@@ -164,9 +167,9 @@ export function AppShell() {
           }}
         >
           <span className="ide-hint">加载失败：{String(meQuery.error)}</span>
-          <button className="ide-btn" onClick={() => void meQuery.refetch()}>
+          <Button variant="outline" size="sm" onClick={() => void meQuery.refetch()}>
             重试
-          </button>
+          </Button>
         </div>
       </div>
     )
@@ -185,80 +188,85 @@ export function AppShell() {
 
   return (
     <div className="ide-app">
-      <header className="ide-titlebar">
-        <div className="ide-tb-left">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="ide-tb-icon" aria-label="主菜单">
-                <Menu size={14} />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-52">
-              <DropdownMenuItem onSelect={() => navigate('/')}>
-                <LayoutGrid size={13} />
-                组织总览
-              </DropdownMenuItem>
-              {orgSlug && (
-                <DropdownMenuItem onSelect={() => navigate(`/o/${orgSlug}`)}>
+      <WindowTitleBar
+        left={
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="主菜单">
+                  <Menu size={14} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-52">
+                <DropdownMenuItem onSelect={() => navigate('/')}>
+                  <LayoutGrid size={13} />
+                  组织总览
+                </DropdownMenuItem>
+                {orgSlug && (
+                  <DropdownMenuItem onSelect={() => navigate(`/o/${orgSlug}`)}>
+                    <FolderKanban size={13} />
+                    {orgName}
+                  </DropdownMenuItem>
+                )}
+                {repoBase && (
+                  <DropdownMenuItem onSelect={() => navigate(repoBase)}>
+                    <FolderGit2 size={13} />
+                    {repoName}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void handleLogout()}>
+                  <LogOut size={13} />
+                  退出登录
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <Link to="/" className="ide-brand">
+              <span className="ide-logo">A</span>
+              <span className="ide-hide-narrow">AllinAssets</span>
+            </Link>
+            <span className="ide-tb-div" />
+
+            {repoBase ? (
+              <>
+                <Link to={`/o/${orgSlug}`} className="ide-widget ide-hide-narrow">
                   <FolderKanban size={13} />
-                  {orgName}
-                </DropdownMenuItem>
-              )}
-              {repoBase && (
-                <DropdownMenuItem onSelect={() => navigate(repoBase)}>
+                  <span className="ide-widget-text">{orgName}</span>
+                </Link>
+                <span className="ide-muted ide-hide-narrow">/</span>
+                <Link to={repoBase} className="ide-widget">
                   <FolderGit2 size={13} />
-                  {repoName}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void handleLogout()}>
-                <LogOut size={13} />
-                退出登录
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Link to="/" className="ide-brand">
-            <span className="ide-logo">A</span> AllinAssets
-          </Link>
-          <span className="ide-tb-div" />
-
-          {repoBase ? (
-            <>
+                  <b className="ide-widget-text">{repoName}</b>
+                </Link>
+                <span className="ide-tb-div" />
+                <span className="ide-widget" title="主线（线性修订历史）">
+                  <GitBranch size={13} />
+                  <span className="ide-mono ide-hide-narrow">main</span>
+                  {latestRevision !== undefined && (
+                    <Badge variant="outline" className="ide-rev-chip">
+                      r{latestRevision}
+                    </Badge>
+                  )}
+                </span>
+              </>
+            ) : orgSlug ? (
               <Link to={`/o/${orgSlug}`} className="ide-widget">
                 <FolderKanban size={13} />
-                {orgName}
+                <b className="ide-widget-text">{orgName}</b>
+                <ChevronDown size={10} />
               </Link>
-              <span className="ide-muted">/</span>
-              <Link to={repoBase} className="ide-widget">
-                <FolderGit2 size={13} />
-                <b>{repoName}</b>
-              </Link>
-              <span className="ide-tb-div" />
-              <span className="ide-widget" title="主线（线性修订历史）">
-                <GitBranch size={13} />
-                <span className="ide-mono">main</span>
-                {latestRevision !== undefined && (
-                  <span className="ide-rev-chip">r{latestRevision}</span>
-                )}
+            ) : (
+              <span className="ide-widget">
+                <LayoutGrid size={13} />
+                组织总览
               </span>
-            </>
-          ) : orgSlug ? (
-            <Link to={`/o/${orgSlug}`} className="ide-widget">
-              <FolderKanban size={13} />
-              <b>{orgName}</b>
-              <ChevronDown size={10} />
-            </Link>
-          ) : (
-            <span className="ide-widget">
-              <LayoutGrid size={13} />
-              组织总览
-            </span>
-          )}
-        </div>
-
-        <div className="ide-tb-center">
-          <button
+            )}
+          </>
+        }
+        center={
+          <Button
+            variant="outline"
             className="ide-tb-search"
             onClick={() => setSearchOpen(true)}
             aria-label="Search Everywhere"
@@ -266,75 +274,84 @@ export function AppShell() {
             <Search size={13} />
             <span>搜索文件、修订、审批…</span>
             <span className="kbd">⌘K</span>
-          </button>
-        </div>
-
-        <div className="ide-tb-right">
-          {repoBase && (
-            <Link to={`${repoBase}?view=review`} className="ide-widget" aria-label="提交与审批">
-              <Inbox size={13} /> 审批
-              {pendingCount > 0 && <span className="cnt">{pendingCount}</span>}
-            </Link>
-          )}
-          <ThemeToggle />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="ide-tb-icon" aria-label="账号">
-                <span className="ide-avatar">{initials(user.displayName)}</span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>我的账号</DropdownMenuLabel>
-              <DropdownMenuItem disabled>{user.email}</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void handleLogout()}>
-                <LogOut size={13} />
-                退出登录
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <div className="ide-wincontrols" aria-hidden="true">
-            <span className="ide-winbtn">
-              <Minus size={12} />
-            </span>
-            <span className="ide-winbtn">
-              <Square size={12} />
-            </span>
-            <span className="ide-winbtn close">
-              <X size={12} />
-            </span>
-          </div>
-        </div>
-      </header>
+          </Button>
+        }
+        right={
+          <>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="ide-tb-search-trigger"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search Everywhere"
+            >
+              <Search size={14} />
+            </Button>
+            {repoBase && (
+              <Link to={`${repoBase}?view=review`} className="ide-widget" aria-label="提交与审批">
+                <Inbox size={13} />
+                <span className="ide-hide-narrow">审批</span>
+                {pendingCount > 0 && (
+                  <Badge variant="outline" className="cnt">
+                    {pendingCount}
+                  </Badge>
+                )}
+              </Link>
+            )}
+            <ThemeToggle />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="账号">
+                  <span className="ide-avatar">{initials(user.displayName)}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>我的账号</DropdownMenuLabel>
+                <DropdownMenuItem disabled>{user.email}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void handleLogout()}>
+                  <LogOut size={13} />
+                  退出登录
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        }
+      />
 
       <div className="ide-body">
         <Outlet />
       </div>
 
-      <footer className="ide-statusbar">
-        {repoBase ? (
+      <StatusBar
+        left={
+          repoBase ? (
+            <>
+              <StatusBarItem>
+                <GitBranch size={12} /> main
+              </StatusBarItem>
+              <StatusBarItem>
+                <Check size={12} /> 已同步
+              </StatusBarItem>
+              <StatusBarItem>
+                <Inbox size={12} />
+                {pendingCount > 0 ? `${pendingCount} 个待审批` : '没有待审批'}
+              </StatusBarItem>
+            </>
+          ) : (
+            <StatusBarItem>
+              <LayoutGrid size={12} /> 组织总览
+            </StatusBarItem>
+          )
+        }
+        right={
           <>
-            <span className="ide-sitem">
-              <GitBranch size={12} /> main
-            </span>
-            <span className="ide-sitem">
-              <Check size={12} /> 已同步
-            </span>
-            <span className="ide-sitem">
-              <Inbox size={12} />
-              {pendingCount > 0 ? `${pendingCount} 个待审批` : '没有待审批'}
-            </span>
+            <StatusBarItem className="ide-mono ide-optional">UTF-8</StatusBarItem>
+            <StatusBarItem className="ide-mono ide-optional">LF</StatusBarItem>
+            <StatusBarItem className="ide-optional">AllinAssets 0.7</StatusBarItem>
           </>
-        ) : (
-          <span className="ide-sitem">
-            <LayoutGrid size={12} /> 组织总览
-          </span>
-        )}
-        <span className="ide-grow" />
-        <span className="ide-sitem ide-mono">UTF-8</span>
-        <span className="ide-sitem ide-mono">LF</span>
-        <span className="ide-sitem">AllinAssets 0.7</span>
-      </footer>
+        }
+      />
 
       <SearchEverywhere open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>

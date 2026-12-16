@@ -10,15 +10,22 @@ import { api, ApiError } from '@allin-assets/api-client'
 import { formatBytes } from '@/lib/format'
 import { can, ROLE_LABEL } from '@/lib/permissions'
 import {
+  Badge,
+  BlurFade,
   Button,
+  Card,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EditorTabs,
   Input,
   Label,
+  NumberTicker,
+  SideStripe,
+  ToolWindow,
 } from '@allin-assets/ui'
 
 const repoSchema = z.object({
@@ -103,41 +110,43 @@ export function OrgPage() {
 
   return (
     <>
-      <div className="ide-stripe left">
-        <button className="ide-sbtn on" title="组织">
-          <FolderGit2 size={14} />
-        </button>
-      </div>
+      <SideStripe
+        side="left"
+        items={[{ key: 'org', icon: <FolderGit2 size={14} />, label: '组织', active: true }]}
+      />
 
-      <aside className="ide-tw left">
-        <div className="ide-tw-head">
-          <span>仓库</span>
-          <span className="ide-rev-chip auto">{repos.length}</span>
-        </div>
-        <div className="ide-tw-body">
-          {repos.length === 0 ? (
-            <div className="ide-tw-empty">还没有仓库</div>
-          ) : (
-            repos.map((repo) => (
-              <Link key={repo.slug} to={`/o/${orgSlug}/r/${repo.slug}`} className="ide-tree-row">
-                <span className="icn">
-                  <Boxes size={13} />
-                </span>
-                <span className="fname">{repo.name}</span>
-                <span className="ide-rev-chip">r{repo.latestRevision}</span>
-              </Link>
-            ))
-          )}
-        </div>
-      </aside>
+      <ToolWindow
+        side="left"
+        title="仓库"
+        actions={
+          <Badge variant="outline" className="ide-rev-chip">
+            {repos.length}
+          </Badge>
+        }
+      >
+        {repos.length === 0 ? (
+          <div className="ide-tw-empty">还没有仓库</div>
+        ) : (
+          repos.map((repo) => (
+            <Link key={repo.slug} to={`/o/${orgSlug}/r/${repo.slug}`} className="ide-tree-row">
+              <span className="icn">
+                <Boxes size={13} />
+              </span>
+              <span className="fname">{repo.name}</span>
+              <Badge variant="outline" className="ide-rev-chip">
+                r{repo.latestRevision}
+              </Badge>
+            </Link>
+          ))
+        )}
+      </ToolWindow>
 
       <main className="ide-center">
-        <div className="ide-tabs">
-          <div className="ide-tab on">
-            <FolderGit2 size={13} />
-            <span className="tname">{org.name}</span>
-          </div>
-        </div>
+        <EditorTabs
+          value="org"
+          onValueChange={() => undefined}
+          items={[{ value: 'org', icon: <FolderGit2 size={13} />, label: org.name }]}
+        />
         <div className="ide-navbar">
           <div className="ide-crumbs">
             <Link to="/">组织总览</Link>
@@ -146,18 +155,25 @@ export function OrgPage() {
           </div>
           <div className="ide-grow" />
           {canCreate && (
-            <button className="ide-btn primary sm" onClick={() => setOpen(true)}>
+            <Button size="xs" onClick={() => setOpen(true)}>
               <Plus size={12} /> 创建仓库
-            </button>
+            </Button>
           )}
         </div>
         <div className="ide-editor">
           <div className="ide-page">
-            <h1 className="ide-page-title">{org.name}</h1>
-            <div className="ide-page-sub" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span className="ide-mono">/{org.slug}</span>
-              <span className="ide-chip draft">{ROLE_LABEL[role]}</span>
-            </div>
+            <BlurFade>
+              <h1 className="ide-page-title">{org.name}</h1>
+              <div
+                className="ide-page-sub"
+                style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+              >
+                <span className="ide-mono">/{org.slug}</span>
+                <Badge variant="outline" className="ide-chip draft">
+                  {ROLE_LABEL[role]}
+                </Badge>
+              </div>
+            </BlurFade>
 
             <div
               style={{
@@ -167,66 +183,82 @@ export function OrgPage() {
                 marginTop: 16,
               }}
             >
-              <div className="ide-card">
-                <div className="ide-muted" style={{ fontSize: 10.5 }}>
-                  仓库
-                </div>
-                <div style={{ fontSize: 20, fontWeight: 600, marginTop: 2 }}>{repos.length}</div>
-              </div>
-              <div className="ide-card">
-                <div className="ide-muted" style={{ fontSize: 10.5 }}>
-                  累计修订
-                </div>
-                <div style={{ fontSize: 20, fontWeight: 600, marginTop: 2 }}>{totalRevisions}</div>
-              </div>
-              <div className="ide-card">
-                <div className="ide-muted" style={{ fontSize: 10.5 }}>
-                  容量上限
-                </div>
-                <div style={{ fontSize: 20, fontWeight: 600, marginTop: 2 }}>
-                  {org.quotaStorage === null ? '不限' : formatBytes(org.quotaStorage)}
-                </div>
-                <div className="ide-hint" style={{ fontSize: 10 }}>
-                  {org.quotaObjectSize === null
-                    ? '单对象大小不限'
-                    : `单对象上限 ${formatBytes(org.quotaObjectSize)}`}
-                </div>
-              </div>
+              <BlurFade delay={0.03}>
+                <Card className="ide-stat-card">
+                  <div className="ide-muted" style={{ fontSize: 10.5 }}>
+                    仓库
+                  </div>
+                  <div className="ide-stat-value">
+                    <NumberTicker value={repos.length} />
+                  </div>
+                </Card>
+              </BlurFade>
+              <BlurFade delay={0.06}>
+                <Card className="ide-stat-card">
+                  <div className="ide-muted" style={{ fontSize: 10.5 }}>
+                    累计修订
+                  </div>
+                  <div className="ide-stat-value">
+                    <NumberTicker value={totalRevisions} />
+                  </div>
+                </Card>
+              </BlurFade>
+              <BlurFade delay={0.09}>
+                <Card className="ide-stat-card">
+                  <div className="ide-muted" style={{ fontSize: 10.5 }}>
+                    容量上限
+                  </div>
+                  <div className="ide-stat-value">
+                    {org.quotaStorage === null ? '不限' : formatBytes(org.quotaStorage)}
+                  </div>
+                  <div className="ide-hint" style={{ fontSize: 10 }}>
+                    {org.quotaObjectSize === null
+                      ? '单对象大小不限'
+                      : `单对象上限 ${formatBytes(org.quotaObjectSize)}`}
+                  </div>
+                </Card>
+              </BlurFade>
             </div>
 
             <div style={{ marginTop: 16 }}>
               {repos.length === 0 ? (
-                <div className="ide-empty">
-                  <Boxes size={22} />
-                  <div>还没有仓库</div>
-                  <div style={{ maxWidth: 360 }}>
-                    创建第一个仓库，上传贴图、模型、音频等资产并提交审批。
+                <BlurFade delay={0.1}>
+                  <div className="ide-empty">
+                    <Boxes size={22} />
+                    <div>还没有仓库</div>
+                    <div style={{ maxWidth: 360 }}>
+                      创建第一个仓库，上传贴图、模型、音频等资产并提交审批。
+                    </div>
+                    {canCreate && (
+                      <Button onClick={() => setOpen(true)}>
+                        <Plus size={12} /> 创建仓库
+                      </Button>
+                    )}
                   </div>
-                  {canCreate && (
-                    <button className="ide-btn primary" onClick={() => setOpen(true)}>
-                      <Plus size={12} /> 创建仓库
-                    </button>
-                  )}
-                </div>
+                </BlurFade>
               ) : (
-                <div className="ide-list">
-                  {repos.map((repo) => (
-                    <Link
-                      key={repo.slug}
-                      to={`/o/${orgSlug}/r/${repo.slug}`}
-                      className="ide-list-row"
-                    >
-                      <Boxes size={14} className="ide-muted" />
-                      <div>
-                        <div className="ide-list-title">{repo.name}</div>
-                        <div className="ide-list-sub">/{repo.slug}</div>
-                      </div>
-                      <div className="ide-list-meta">最新修订</div>
-                      <span className="ide-rev-chip">r{repo.latestRevision}</span>
-                      <ArrowRight size={13} className="ide-muted" />
-                    </Link>
-                  ))}
-                </div>
+                <BlurFade delay={0.1}>
+                  <div className="ide-list">
+                    {repos.map((repo) => (
+                      <Link
+                        key={repo.slug}
+                        to={`/o/${orgSlug}/r/${repo.slug}`}
+                        className="ide-list-row"
+                      >
+                        <Boxes size={14} className="ide-muted" />
+                        <div>
+                          <div className="ide-list-title">{repo.name}</div>
+                          <div className="ide-list-sub">/{repo.slug}</div>
+                        </div>
+                        <div className="ide-list-meta">最新修订</div>
+                        <Badge variant="outline" className="ide-rev-chip">
+                          r{repo.latestRevision}
+                        </Badge>
+                        <ArrowRight size={13} className="ide-muted" />
+                      </Link>
+                    ))}
+                  </div>
+                </BlurFade>
               )}
             </div>
           </div>

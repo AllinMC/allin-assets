@@ -8,11 +8,10 @@ import {
   FileText,
   Folder,
   Music,
-  Search,
 } from 'lucide-react'
 import type { ChangeAction, TreeEntry } from '@allin-assets/api-client'
+import { Button, SearchField, cn } from '@allin-assets/ui'
 import { ACTION_META, isTextPath, previewKind } from '@/lib/format'
-import { cn } from '@allin-assets/ui'
 
 interface FolderNode {
   name: string
@@ -88,7 +87,10 @@ export function RepoFileTree({
     const isCol = !!collapsed[node.path]
     return (
       <div key={`dir:${node.path}`}>
-        <button
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
           className="ide-tree-row"
           style={{ paddingLeft: 8 + depth * 12 }}
           onClick={() => toggle(node.path)}
@@ -103,7 +105,7 @@ export function RepoFileTree({
           <span className="ide-muted ide-mono" style={{ fontSize: 9.5 }}>
             {node.folders.length + node.files.length}
           </span>
-        </button>
+        </Button>
         {!isCol && (
           <>
             {node.folders.map((child) => renderFolder(child, depth + 1))}
@@ -116,9 +118,13 @@ export function RepoFileTree({
 
   const renderFile = (entry: TreeEntry, depth: number) => {
     const status = statusByPath.get(entry.path)
+    const letter = status ? ACTION_META[status].letter : null
     return (
-      <button
+      <Button
         key={entry.path}
+        type="button"
+        variant="ghost"
+        size="xs"
         className={cn('ide-tree-row', selectedPath === entry.path && 'sel')}
         style={{ paddingLeft: 8 + depth * 12 }}
         onClick={() => onSelect(entry.path)}
@@ -129,36 +135,22 @@ export function RepoFileTree({
         </span>
         <span className="fname">{entry.path.split('/').pop()}</span>
         {status && (
-          <span className={`ide-st-${ACTION_META[status].letter}`}>
-            {ACTION_META[status].letter}
+          <span className={`ide-st-${status === 'add' ? 'A' : status === 'modify' ? 'M' : 'D'}`}>
+            {letter}
           </span>
         )}
-      </button>
+      </Button>
     )
   }
 
   return (
     <div>
       <div style={{ padding: '2px 4px 6px' }}>
-        <div style={{ position: 'relative' }}>
-          <Search
-            size={11}
-            style={{
-              position: 'absolute',
-              left: 7,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--ide-muted)',
-              pointerEvents: 'none',
-            }}
-          />
-          <input
-            className="ide-field ide-field-search"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder="过滤路径…"
-          />
-        </div>
+        <SearchField
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder="过滤路径…"
+        />
       </div>
       {entries.length === 0 ? (
         <div className="ide-tw-empty">这个修订里还没有文件</div>

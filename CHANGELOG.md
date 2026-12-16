@@ -23,7 +23,11 @@
 
 ### 变更
 
+- 用户端 Web 的 IDE 外壳通用组件（标题栏 / 图标条 / 工具窗口 / 编辑器标签 / 状态栏 / 属性列表 / 搜索框）抽到 `packages/ui/src/components/ide`，IDE 主题 token 与样式移入 `packages/ui/src/styles.css`；工作台与页面的按钮、徽标、输入、弹层改为复用 shadcn 组件，组织页 / 登录页恢复 Magic UI 动效（BlurFade / NumberTicker / BorderBeam）。
+
 ### 修复
+
+- 用户端 Web：修复窄窗口下标题栏文字换行、控件挤压与面板溢出的问题（新增 1280 / 1120 / 960 / 760 响应式断点：收缩侧栏宽度、隐藏次要标题栏项与右栏、切换为搜索图标入口、图片预览自适应缩放）；修复登录页已登录分支提前 return 导致的 hooks 数量不一致错误。
 
 ### 移除
 

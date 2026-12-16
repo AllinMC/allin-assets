@@ -1,7 +1,7 @@
 import { GitBranch } from 'lucide-react'
 import type { Revision } from '@allin-assets/api-client'
+import { Badge, Button, cn } from '@allin-assets/ui'
 import { formatTime } from '@/lib/format'
-import { cn } from '@allin-assets/ui'
 
 /**
  * 版本控制工具窗口：线性修订图谱 + 提交日志。
@@ -28,15 +28,19 @@ export function RepoGitLog({
         <span className="ide-muted" style={{ fontSize: 10.5 }}>
           主线程
         </span>
-        <span className="ide-rev-chip auto">r{latestRevision}</span>
+        <Badge variant="outline" className="ide-rev-chip auto">
+          r{latestRevision}
+        </Badge>
       </div>
       {revisions.length === 0 ? (
         <div className="ide-tw-empty">还没有修订</div>
       ) : (
         <div className="ide-git-log">
           {revisions.map((revision) => (
-            <button
+            <Button
               key={revision.id}
+              type="button"
+              variant="ghost"
               className={cn('ide-gl-item', selectedCommit === revision.number && 'on')}
               onClick={() => onSelect(revision.number)}
             >
@@ -47,12 +51,12 @@ export function RepoGitLog({
                 <span className="ide-gl-title">
                   r{revision.number} · {revision.message || '（无提交说明）'}
                 </span>
-                <div className="ide-gl-meta">
+                <span className="ide-gl-meta">
                   {authorNames.get(revision.authorId) ?? revision.authorId.slice(0, 8)} ·{' '}
                   {formatTime(revision.createdAt)}
-                </div>
+                </span>
               </span>
-            </button>
+            </Button>
           ))}
         </div>
       )}

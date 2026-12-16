@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ThemeProvider } from '@allin-assets/ui'
+import { ThemeProvider, TooltipProvider } from '@allin-assets/ui'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
@@ -20,10 +20,12 @@ createRoot(rootElement).render(
   <StrictMode>
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <App />
-          <Toaster position="top-right" richColors />
-        </BrowserRouter>
+        <TooltipProvider delayDuration={300}>
+          <BrowserRouter>
+            <App />
+            <Toaster position="top-right" richColors />
+          </BrowserRouter>
+        </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>,
