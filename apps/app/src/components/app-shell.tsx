@@ -46,6 +46,7 @@ import {
   WindowTitleBar,
   type Theme,
 } from '@allin-assets/ui'
+import { HomeDrawer } from '@/components/home-drawer'
 import { SearchEverywhere } from '@/components/ide/search-everywhere'
 import { RepoExplorerSidebar } from '@/components/repo/repo-explorer-sidebar'
 import { RepoOverviewSidebar } from '@/components/repo/repo-overview-sidebar'
@@ -653,10 +654,22 @@ export function AppShell() {
               </div>
             ) : (
               <Link
-                to={settingsActive ? (activeOrg ? `/${activeOrg.slug}` : '/') : '/settings'}
+                to={
+                  settingsActive
+                    ? activeOrg
+                      ? `/${activeOrg.slug}`
+                      : '/'
+                    : orgSlug || activeOrgSlug
+                      ? `/${orgSlug ?? activeOrgSlug}?tab=settings`
+                      : '/settings'
+                }
                 className="ds-side-head-btn"
-                aria-label={settingsActive ? '返回组织首页' : '设置'}
-                title={settingsActive ? '返回组织首页' : '设置'}
+                aria-label={
+                  settingsActive ? '返回组织首页' : orgSlug || activeOrgSlug ? '组织设置' : '设置'
+                }
+                title={
+                  settingsActive ? '返回组织首页' : orgSlug || activeOrgSlug ? '组织设置' : '设置'
+                }
               >
                 {settingsActive ? <Home size={15} /> : <Settings size={15} />}
               </Link>
@@ -664,7 +677,7 @@ export function AppShell() {
           </div>
 
           {settingsActive ? (
-            <SettingsSidebar orgName={activeOrg?.name ?? null} />
+            <SettingsSidebar />
           ) : workspaceMatch ? (
             <RepoExplorerSidebar org={orgSlug ?? ''} repo={repoSlug ?? ''} />
           ) : overviewMatch ? (
@@ -674,20 +687,13 @@ export function AppShell() {
               repoName={repoName ?? ''}
             />
           ) : (
-            <div className="ds-side-scroll">
-              <Link
-                to={orgSlug ? `/${orgSlug}` : activeOrgSlug ? `/${activeOrgSlug}` : '/'}
-                className={cn(
-                  'ds-rail-btn',
-                  (location.pathname === '/' || !!orgPathMatch) && 'active',
-                )}
-                aria-label="概览"
-                title="组织首页"
-              >
-                <Home size={14} />
-                <span>首页</span>
-              </Link>
-            </div>
+            <HomeDrawer
+              memberships={memberships}
+              orgSlug={orgSlug}
+              activeOrgSlug={activeOrgSlug}
+              onOpenSearch={() => setSearchOpen(true)}
+              onOpenTokens={() => setTokensOpen(true)}
+            />
           )}
 
           <div className="ds-side-foot" ref={orgMenuRef}>

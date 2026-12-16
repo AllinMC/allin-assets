@@ -1,10 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Boxes, ChevronRight, Search, Settings, Users } from 'lucide-react'
+import {
+  ArrowRight,
+  Boxes,
+  ChevronRight,
+  Gauge,
+  KeyRound,
+  Search,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Users,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '@allin-assets/api-client'
 import { Badge, BlurFade, Button } from '@allin-assets/ui'
 import { MembersDialog } from '@/components/members-dialog'
+import { TokenDialog } from '@/components/token-dialog'
 import { formatBytes } from '@/lib/format'
 import { can, ROLE_LABEL } from '@/lib/permissions'
 
@@ -20,17 +32,24 @@ function letterOf(name: string): string {
   return name.trim().slice(0, 1).toUpperCase() || '?'
 }
 
-type OrgTab = 'overview' | 'repositories' | 'people'
+type OrgTab = 'overview' | 'repositories' | 'people' | 'settings'
 
-/** 组织首页：GitHub 组织页风格（默认入口），展示组织资料、标签页、仓库与成员 */
+/** 组织首页：GitHub 组织页风格（默认入口），含组织资料、标签页、仓库 / 成员与页内组织设置 */
 export function OrgHomePage() {
   const { org = '' } = useParams()
   const [searchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const tab: OrgTab =
-    rawTab === 'repositories' ? 'repositories' : rawTab === 'people' ? 'people' : 'overview'
+    rawTab === 'repositories'
+      ? 'repositories'
+      : rawTab === 'people'
+        ? 'people'
+        : rawTab === 'settings'
+          ? 'settings'
+          : 'overview'
   const [repoQuery, setRepoQuery] = useState('')
   const [membersOpen, setMembersOpen] = useState(false)
+  const [tokensOpen, setTokensOpen] = useState(false)
 
   const orgQuery = useQuery({
     queryKey: ['org', org],
@@ -83,8 +102,8 @@ export function OrgHomePage() {
                 : (orgQuery.error as Error | null)?.message}
             </p>
             <p className="ide-hint" style={{ marginTop: 8 }}>
-              <Link to="/settings" style={{ color: 'var(--ide-link)' }}>
-                ← 前往设置
+              <Link to="/" style={{ color: 'var(--ide-link)' }}>
+                ← 返回首页
               </Link>
             </p>
           </div>
@@ -165,7 +184,7 @@ export function OrgHomePage() {
               </div>
               <div className="gh-org-actions">
                 <Button asChild size="sm" variant="outline">
-                  <Link to="/settings">
+                  <Link to={`/${org}?tab=settings`}>
                     <Settings size={13} /> 组织设置
                   </Link>
                 </Button>
@@ -196,52 +215,218 @@ export function OrgHomePage() {
               >
                 成员 <span>{membersQuery.isLoading ? '…' : members.length}</span>
               </Link>
-              <Link to="/settings" className="gh-org-tab">
+              <Link
+                to={`/${org}?tab=settings`}
+                className={`gh-org-tab${tab === 'settings' ? ' on' : ''}`}
+                aria-current={tab === 'settings' ? 'page' : undefined}
+              >
                 设置
               </Link>
             </nav>
           </BlurFade>
 
-          <div className="gh-org-layout">
-            <div className="gh-org-main">
-              {tab === 'overview' && (
-                <>
-                  {repos.length > 0 && (
-                    <BlurFade delay={0.06}>
+          {tab === 'settings' ? (
+            <div className="gh-org-settings">
+              <BlurFade className="gh-settings-card">
+                <div className="gh-settings-head">
+                  <span className="gh-settings-icon">
+                    <SlidersHorizontal size={15} />
+                  </span>
+                  <div>
+                    <h2>一般情况</h2>
+                    <p>当前组织的基础信息与我的角色。</p>
+                  </div>
+                </div>
+                <div className="ov-data-kv">
+                  <div>
+                    <span>组织名称</span>
+                    <b>{orgInfo.name}</b>
+                  </div>
+                  <div>
+                    <span>Slug</span>
+                    <b>/{orgInfo.slug}</b>
+                  </div>
+                  <div>
+                    <span>我的角色</span>
+                    <b>{role ? ROLE_LABEL[role] : '—'}</b>
+                  </div>
+                  <div>
+                    <span>成员数量</span>
+                    <b>{membersQuery.isLoading ? '…' : `${members.length} 人`}</b>
+                  </div>
+                </div>
+              </BlurFade>
+
+              <BlurFade className="gh-settings-card" delay={0.04}>
+                <div className="gh-settings-head">
+                  <span className="gh-settings-icon">
+                    <Gauge size={15} />
+                  </span>
+                  <div>
+                    <h2>配额与用量</h2>
+                    <p>组织的单对象与存储容量限制。</p>
+                  </div>
+                </div>
+                <div className="ov-data-kv">
+                  <div>
+                    <span>单对象上限</span>
+                    <b>{quotaText(orgInfo.quotaObjectSize)}</b>
+                  </div>
+                  <div>
+                    <span>存储容量上限</span>
+                    <b>{quotaText(orgInfo.quotaStorage)}</b>
+                  </div>
+                </div>
+                <div className="gh-settings-note">
+                  超出配额的上传会在服务端被拒绝（403 QUOTA_EXCEEDED）。
+                </div>
+              </BlurFade>
+
+              <BlurFade className="gh-settings-card gh-settings-card--wide" delay={0.08}>
+                <div className="gh-settings-head">
+                  <span className="gh-settings-icon">
+                    <Users size={15} />
+                  </span>
+                  <div>
+                    <h2>成员与权限</h2>
+                    <p>查看组织成员、角色与成员管理入口。</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gh-settings-action"
+                    onClick={() => setMembersOpen(true)}
+                  >
+                    <Users size={13} /> 成员管理
+                  </Button>
+                </div>
+                <div className="gh-member-list">
+                  {membersQuery.isLoading ? (
+                    <div className="gh-empty">正在加载成员…</div>
+                  ) : members.length === 0 ? (
+                    <div className="gh-empty">还没有成员</div>
+                  ) : (
+                    members.map((member) => (
+                      <div className="set-member-row" key={member.userId}>
+                        <span className="set-member-avatar">
+                          {member.displayName.slice(0, 1).toUpperCase()}
+                        </span>
+                        <span className="set-member-main">
+                          <b>{member.displayName}</b>
+                          <span>{member.email}</span>
+                        </span>
+                        <Badge variant="outline">{ROLE_LABEL[member.role]}</Badge>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </BlurFade>
+
+              <BlurFade className="gh-settings-card" delay={0.12}>
+                <div className="gh-settings-head">
+                  <span className="gh-settings-icon">
+                    <ShieldCheck size={15} />
+                  </span>
+                  <div>
+                    <h2>使用与限制</h2>
+                    <p>查看当前角色在组织内的权限边界。</p>
+                  </div>
+                </div>
+                <div className="ov-data-kv">
+                  <div>
+                    <span>当前角色</span>
+                    <b>{role ? ROLE_LABEL[role] : '—'}</b>
+                  </div>
+                  <div>
+                    <span>仓库写入</span>
+                    <b>{role ? (can(role, 'repo.write') ? '允许' : '不允许') : '—'}</b>
+                  </div>
+                  <div>
+                    <span>审批与合并</span>
+                    <b>{role ? (can(role, 'submission.review') ? '允许' : '不允许') : '—'}</b>
+                  </div>
+                  <div>
+                    <span>成员管理</span>
+                    <b>{role ? (can(role, 'member.manage') ? '允许' : '不允许') : '—'}</b>
+                  </div>
+                  <div>
+                    <span>强制解锁</span>
+                    <b>{role ? (can(role, 'lock.force') ? '允许' : '不允许') : '—'}</b>
+                  </div>
+                </div>
+              </BlurFade>
+
+              <BlurFade className="gh-settings-card" delay={0.16}>
+                <div className="gh-settings-head">
+                  <span className="gh-settings-icon">
+                    <KeyRound size={15} />
+                  </span>
+                  <div>
+                    <h2>访问令牌</h2>
+                    <p>管理 CLI 与外部脚本使用的个人访问令牌，明文仅创建时显示一次。</p>
+                  </div>
+                </div>
+                <div className="gh-settings-actions">
+                  <Button size="sm" variant="outline" onClick={() => setTokensOpen(true)}>
+                    <KeyRound size={13} /> 打开访问令牌
+                  </Button>
+                </div>
+              </BlurFade>
+            </div>
+          ) : (
+            <div className="gh-org-layout">
+              <div className="gh-org-main">
+                {tab === 'overview' && (
+                  <>
+                    {repos.length > 0 && (
+                      <BlurFade delay={0.06}>
+                        <section className="gh-section">
+                          <div className="gh-section-head">
+                            <h2>热门仓库</h2>
+                          </div>
+                          <div className="gh-repo-cards">
+                            {repos.slice(0, 2).map((repo) => (
+                              <Link
+                                key={repo.id}
+                                to={`/${org}/${repo.slug}`}
+                                className="gh-repo-card"
+                              >
+                                <div className="gh-repo-card-head">
+                                  <span className="ov-repo-ic">
+                                    <Boxes size={14} />
+                                  </span>
+                                  <Badge variant="outline" className="ide-rev-chip">
+                                    r{repo.latestRevision}
+                                  </Badge>
+                                </div>
+                                <div className="gh-repo-card-name">{repo.name}</div>
+                                <div className="gh-repo-card-slug">
+                                  /{org}/{repo.slug}
+                                </div>
+                                <div className="gh-repo-card-foot">
+                                  <span>最新修订 r{repo.latestRevision}</span>
+                                  <ArrowRight size={13} />
+                                </div>
+                              </Link>
+                            ))}
+                          </div>
+                        </section>
+                      </BlurFade>
+                    )}
+                    <BlurFade delay={0.09}>
                       <section className="gh-section">
                         <div className="gh-section-head">
-                          <h2>热门仓库</h2>
+                          <h2>仓库</h2>
+                          <span>{repos.length} 个仓库</span>
                         </div>
-                        <div className="gh-repo-cards">
-                          {repos.slice(0, 2).map((repo) => (
-                            <Link
-                              key={repo.id}
-                              to={`/${org}/${repo.slug}`}
-                              className="gh-repo-card"
-                            >
-                              <div className="gh-repo-card-head">
-                                <span className="ov-repo-ic">
-                                  <Boxes size={14} />
-                                </span>
-                                <Badge variant="outline" className="ide-rev-chip">
-                                  r{repo.latestRevision}
-                                </Badge>
-                              </div>
-                              <div className="gh-repo-card-name">{repo.name}</div>
-                              <div className="gh-repo-card-slug">
-                                /{org}/{repo.slug}
-                              </div>
-                              <div className="gh-repo-card-foot">
-                                <span>最新修订 r{repo.latestRevision}</span>
-                                <ArrowRight size={13} />
-                              </div>
-                            </Link>
-                          ))}
-                        </div>
+                        {renderRepoList()}
                       </section>
                     </BlurFade>
-                  )}
-                  <BlurFade delay={0.09}>
+                  </>
+                )}
+
+                {tab === 'repositories' && (
+                  <BlurFade delay={0.06}>
                     <section className="gh-section">
                       <div className="gh-section-head">
                         <h2>仓库</h2>
@@ -250,118 +435,106 @@ export function OrgHomePage() {
                       {renderRepoList()}
                     </section>
                   </BlurFade>
-                </>
-              )}
+                )}
 
-              {tab === 'repositories' && (
-                <BlurFade delay={0.06}>
-                  <section className="gh-section">
-                    <div className="gh-section-head">
-                      <h2>仓库</h2>
-                      <span>{repos.length} 个仓库</span>
+                {tab === 'people' && (
+                  <BlurFade delay={0.06}>
+                    <section className="gh-section">
+                      <div className="gh-section-head">
+                        <h2>成员</h2>
+                        <Button size="sm" variant="outline" onClick={() => setMembersOpen(true)}>
+                          <Users size={13} /> 成员管理
+                        </Button>
+                      </div>
+                      <div className="gh-member-list">
+                        {membersQuery.isLoading ? (
+                          <div className="gh-empty">正在加载成员…</div>
+                        ) : members.length === 0 ? (
+                          <div className="gh-empty">还没有成员</div>
+                        ) : (
+                          members.map((member) => (
+                            <div className="set-member-row" key={member.userId}>
+                              <span className="set-member-avatar">
+                                {member.displayName.slice(0, 1).toUpperCase()}
+                              </span>
+                              <span className="set-member-main">
+                                <b>{member.displayName}</b>
+                                <span>{member.email}</span>
+                              </span>
+                              <Badge variant="outline">{ROLE_LABEL[member.role]}</Badge>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </section>
+                  </BlurFade>
+                )}
+              </div>
+
+              <aside className="gh-org-aside" aria-label="组织信息">
+                <BlurFade delay={0.08}>
+                  <section className="gh-aside-card">
+                    <h2>组织信息</h2>
+                    <div className="ov-data-kv">
+                      <div>
+                        <span>组织</span>
+                        <b>{orgInfo.name}</b>
+                      </div>
+                      <div>
+                        <span>我的角色</span>
+                        <b>{role ? ROLE_LABEL[role] : '—'}</b>
+                      </div>
+                      <div>
+                        <span>成员</span>
+                        <b>{membersQuery.isLoading ? '…' : `${members.length} 人`}</b>
+                      </div>
+                      <div>
+                        <span>单对象上限</span>
+                        <b>{quotaText(orgInfo.quotaObjectSize)}</b>
+                      </div>
+                      <div>
+                        <span>存储容量上限</span>
+                        <b>{quotaText(orgInfo.quotaStorage)}</b>
+                      </div>
                     </div>
-                    {renderRepoList()}
                   </section>
                 </BlurFade>
-              )}
-
-              {tab === 'people' && (
-                <BlurFade delay={0.06}>
-                  <section className="gh-section">
-                    <div className="gh-section-head">
-                      <h2>成员</h2>
-                      <Button size="sm" variant="outline" onClick={() => setMembersOpen(true)}>
-                        <Users size={13} /> 成员管理
-                      </Button>
+                <BlurFade delay={0.11}>
+                  <section className="gh-aside-card">
+                    <h2>成员</h2>
+                    <div className="gh-avatar-stack">
+                      {members.slice(0, 8).map((member) => (
+                        <span
+                          className="gh-avatar-item"
+                          key={member.userId}
+                          title={member.displayName}
+                        >
+                          {member.displayName.slice(0, 1).toUpperCase()}
+                        </span>
+                      ))}
+                      {members.length === 0 && <span className="gh-aside-empty">还没有成员</span>}
                     </div>
-                    <div className="gh-member-list">
-                      {membersQuery.isLoading ? (
-                        <div className="gh-empty">正在加载成员…</div>
-                      ) : members.length === 0 ? (
-                        <div className="gh-empty">还没有成员</div>
-                      ) : (
-                        members.map((member) => (
-                          <div className="set-member-row" key={member.userId}>
-                            <span className="set-member-avatar">
-                              {member.displayName.slice(0, 1).toUpperCase()}
-                            </span>
-                            <span className="set-member-main">
-                              <b>{member.displayName}</b>
-                              <span>{member.email}</span>
-                            </span>
-                            <Badge variant="outline">{ROLE_LABEL[member.role]}</Badge>
-                          </div>
-                        ))
-                      )}
-                    </div>
+                    <Button size="sm" variant="outline" onClick={() => setMembersOpen(true)}>
+                      <Users size={13} /> 管理成员
+                    </Button>
                   </section>
                 </BlurFade>
-              )}
-            </div>
-
-            <aside className="gh-org-aside" aria-label="组织信息">
-              <BlurFade delay={0.08}>
-                <section className="gh-aside-card">
-                  <h2>组织信息</h2>
-                  <div className="ov-data-kv">
-                    <div>
-                      <span>组织</span>
-                      <b>{orgInfo.name}</b>
-                    </div>
-                    <div>
-                      <span>我的角色</span>
-                      <b>{role ? ROLE_LABEL[role] : '—'}</b>
-                    </div>
-                    <div>
-                      <span>成员</span>
-                      <b>{membersQuery.isLoading ? '…' : `${members.length} 人`}</b>
-                    </div>
-                    <div>
-                      <span>单对象上限</span>
-                      <b>{quotaText(orgInfo.quotaObjectSize)}</b>
-                    </div>
-                    <div>
-                      <span>存储容量上限</span>
-                      <b>{quotaText(orgInfo.quotaStorage)}</b>
-                    </div>
-                  </div>
-                </section>
-              </BlurFade>
-              <BlurFade delay={0.11}>
-                <section className="gh-aside-card">
-                  <h2>成员</h2>
-                  <div className="gh-avatar-stack">
-                    {members.slice(0, 8).map((member) => (
-                      <span
-                        className="gh-avatar-item"
-                        key={member.userId}
-                        title={member.displayName}
-                      >
-                        {member.displayName.slice(0, 1).toUpperCase()}
-                      </span>
-                    ))}
-                    {members.length === 0 && <span className="gh-aside-empty">还没有成员</span>}
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => setMembersOpen(true)}>
-                    <Users size={13} /> 管理成员
-                  </Button>
-                </section>
-              </BlurFade>
-              <BlurFade delay={0.14}>
-                <section className="gh-aside-card">
-                  <h2>快速入口</h2>
-                  <Link className="gh-aside-link" to="/settings">
-                    组织设置 <ChevronRight size={13} />
-                  </Link>
-                  {repos[0] && (
-                    <Link className="gh-aside-link" to={`/${org}/${repos[0].slug}`}>
-                      最近仓库 <ChevronRight size={13} />
+                <BlurFade delay={0.14}>
+                  <section className="gh-aside-card">
+                    <h2>快速入口</h2>
+                    <Link className="gh-aside-link" to={`/${org}?tab=settings`}>
+                      组织设置 <ChevronRight size={13} />
                     </Link>
-                  )}
-                </section>
-              </BlurFade>
-            </aside>
-          </div>
+                    {repos[0] && (
+                      <Link className="gh-aside-link" to={`/${org}/${repos[0].slug}`}>
+                        最近仓库 <ChevronRight size={13} />
+                      </Link>
+                    )}
+                  </section>
+                </BlurFade>
+              </aside>
+            </div>
+          )}
         </div>
       </div>
 
@@ -371,6 +544,7 @@ export function OrgHomePage() {
         org={org}
         canManage={canManage}
       />
+      <TokenDialog open={tokensOpen} onOpenChange={setTokensOpen} />
     </main>
   )
 }

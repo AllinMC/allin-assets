@@ -1,19 +1,15 @@
 import {
   BarChart3,
   Bell,
-  Gauge,
   GitBranch,
   GitCommitHorizontal,
-  KeyRound,
   Keyboard,
   LayoutGrid,
   Link2,
   Lock,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
   Terminal,
-  Users,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -60,44 +56,6 @@ export const SETTINGS_PERSONAL: SettingsSectionItem[] = [
     icon: BarChart3,
     description: '查看你的组织与账号概况。',
     keywords: '分析 统计 数据 analytics usage',
-  },
-]
-
-export const SETTINGS_ORG: SettingsSectionItem[] = [
-  {
-    id: 'org-general',
-    label: '一般情况',
-    icon: SlidersHorizontal,
-    description: '当前组织的基础信息与我的角色。',
-    keywords: '组织 一般情况 基本 信息 general',
-  },
-  {
-    id: 'org-members',
-    label: '成员与权限',
-    icon: Users,
-    description: '查看组织成员、角色与成员管理入口。',
-    keywords: '成员 权限 角色 members role',
-  },
-  {
-    id: 'org-quota',
-    label: '配额与用量',
-    icon: Gauge,
-    description: '查看组织的单对象与存储容量限制。',
-    keywords: '配额 用量 容量 存储 quota storage',
-  },
-  {
-    id: 'org-tokens',
-    label: '访问令牌',
-    icon: KeyRound,
-    description: '管理 CLI 个人访问令牌。',
-    keywords: '访问令牌 token cli 凭证',
-  },
-  {
-    id: 'org-limits',
-    label: '使用与限制',
-    icon: ShieldCheck,
-    description: '查看当前角色在组织内的权限边界。',
-    keywords: '限制 权限 角色 使用 limits security',
   },
 ]
 
@@ -148,7 +106,6 @@ export const SETTINGS_PRODUCT: SettingsSectionItem[] = [
 
 export const ALL_SETTINGS_SECTIONS: SettingsSectionItem[] = [
   ...SETTINGS_PERSONAL,
-  ...SETTINGS_ORG,
   ...SETTINGS_PRODUCT,
 ]
 

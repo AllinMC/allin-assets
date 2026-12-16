@@ -5698,6 +5698,300 @@ body.ds-resizing * {
   }
 }
 
+/* 首页 / 组织首页抽屉（全局导航 + 探索快捷项 + 常用仓库） */
+.gh-drawer {
+  gap: 0;
+  padding: 6px 8px 12px;
+}
+.gh-drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gh-drawer-item {
+  width: 100%;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ide-text-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+.gh-drawer-item > svg {
+  flex: 0 0 auto;
+  color: var(--ide-muted);
+  transition: color 140ms ease;
+}
+.gh-drawer-item > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-drawer-item:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.gh-drawer-item:hover > svg {
+  color: var(--ide-text-soft);
+}
+.gh-drawer-item.active {
+  background: var(--ide-sel-inactive);
+  color: var(--ide-text);
+  font-weight: 600;
+}
+.gh-drawer-item.active > svg {
+  color: var(--ide-text);
+}
+.gh-drawer-kbd {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid var(--ide-border);
+  border-radius: 4px;
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 9px;
+  line-height: 1.4;
+}
+.gh-drawer-divider {
+  height: 1px;
+  margin: 8px 4px;
+  background: var(--ide-border);
+}
+.gh-drawer-repos {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gh-drawer-repos-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px 4px;
+  color: var(--ide-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.gh-drawer-repos-search {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ide-muted);
+  cursor: pointer;
+}
+.gh-drawer-repos-search:hover,
+.gh-drawer-repos-search.active {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.gh-drawer-repo-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0 2px 4px;
+  padding: 0 8px;
+  border: 1px solid var(--ide-field-border);
+  border-radius: 7px;
+  background: var(--ide-field);
+  color: var(--ide-muted);
+}
+.gh-drawer-repo-filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ide-text);
+  font: inherit;
+  font-size: 11.5px;
+}
+.gh-drawer-repo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gh-drawer-repo-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--ide-text-soft);
+  font-size: 11.5px;
+  text-decoration: none;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+.gh-drawer-repo-item:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.gh-drawer-repo-avatar {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--ide-sel-inactive);
+  color: var(--ide-text-soft);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+.gh-drawer-repo-path {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.gh-drawer-repo-org {
+  flex: 0 0 auto;
+  color: var(--ide-muted);
+}
+.gh-drawer-repo-path b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-text);
+  font-weight: 600;
+}
+.gh-drawer-repo-item:hover .gh-drawer-repo-path b {
+  color: var(--ide-link);
+}
+.gh-drawer-empty {
+  padding: 8px;
+  color: var(--ide-muted);
+  font-size: 11px;
+}
+.gh-drawer-showmore {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  height: 26px;
+  margin-top: 2px;
+  padding: 0 8px;
+  color: var(--ide-link);
+  font-size: 11px;
+  text-decoration: none;
+}
+.gh-drawer-showmore:hover {
+  text-decoration: underline;
+}
+
+/* 组织首页的页内「设置」标签（原组织设置从全局设置页迁入） */
+.gh-org-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.gh-settings-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--ide-border);
+  border-radius: 10px;
+  background: var(--ide-panel);
+}
+.gh-settings-card--wide {
+  grid-column: 1 / -1;
+}
+.gh-settings-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.gh-settings-icon {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--ide-sel-inactive);
+  color: var(--ide-text-soft);
+}
+.gh-settings-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.gh-settings-head h2 {
+  margin: 0;
+  color: var(--ide-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.gh-settings-head p {
+  margin: 3px 0 0;
+  color: var(--ide-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.gh-settings-action {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.gh-settings-card .ov-data-kv {
+  gap: 0;
+}
+.gh-settings-note {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ide-hover);
+  color: var(--ide-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.gh-settings-card .gh-member-list {
+  border-radius: 8px;
+}
+.gh-settings-card .gh-empty {
+  padding: 12px;
+}
+.gh-settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .gh-org-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gh-settings-card--wide {
+    grid-column: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-tab,
   .rp-tab,
@@ -5706,6 +6000,9 @@ body.ds-resizing * {
   .gh-org-tab,
   .gh-repo-card,
   .gh-repo-row,
+  .gh-drawer-item,
+  .gh-drawer-item > svg,
+  .gh-drawer-repo-item,
   .repo-crumb-switch,
   .ov-data-bar > span {
     transition: none !important;

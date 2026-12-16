@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, KeyRound, Users } from 'lucide-react'
+import { ChevronRight, KeyRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { api } from '@allin-assets/api-client'
 import {
   AnimatedGradientText,
@@ -13,13 +13,10 @@ import {
   useTheme,
   type Theme,
 } from '@allin-assets/ui'
-import { MembersDialog } from '@/components/members-dialog'
 import { TokenDialog } from '@/components/token-dialog'
-import { formatBytes } from '@/lib/format'
-import { can, ROLE_LABEL } from '@/lib/permissions'
 import {
   findSettingsSection,
-  SETTINGS_ORG,
+  SETTINGS_PERSONAL,
   SETTINGS_PRODUCT,
   type SettingsSectionItem,
 } from '@/lib/settings-sections'
@@ -38,11 +35,13 @@ const MAGIC_CARD_PROPS = {
   gradientOpacity: 0.85,
 } as const
 
-function quotaText(value: number | null | undefined): string {
-  if (value === undefined) return '—'
-  if (value === null) return '不限'
-  return formatBytes(value)
-}
+const LEGACY_ORG_SETTINGS = new Set([
+  'org-general',
+  'org-members',
+  'org-quota',
+  'org-tokens',
+  'org-limits',
+])
 
 function SettingsRow({ item }: { item: SettingsSectionItem }) {
   const Icon = item.icon
@@ -70,25 +69,22 @@ function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="set-kbd">{children}</kbd>
 }
 
-/** 设置页：组织 / 个人偏好与产品配置 */
+/** 设置页：个人偏好与产品配置（组织设置已迁移到组织首页内） */
 export function SettingsPage() {
   const { section: sectionParam } = useParams()
   const { theme, setTheme } = useTheme()
   const [tokensOpen, setTokensOpen] = useState(false)
-  const [membersOpen, setMembersOpen] = useState(false)
 
   const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me })
-  const orgsQuery = useQuery({ queryKey: ['orgs'], queryFn: api.orgs })
-  const currentSlug = meQuery.data?.orgs[0]?.slug ?? null
-  const currentOrg = orgsQuery.data?.items.find((item) => item.slug === currentSlug) ?? null
   const section = sectionParam ? findSettingsSection(sectionParam) : undefined
-  const membersQuery = useQuery({
-    queryKey: ['members', currentOrg?.slug],
-    queryFn: () => api.members(currentOrg?.slug ?? ''),
-    enabled: sectionParam === 'org-members' && !!currentOrg?.slug,
-  })
+  const legacyOrgSlug = meQuery.data?.orgs[0]?.slug
 
   const themeLabel = theme === 'light' ? '浅色' : theme === 'dark' ? '深色' : '跟随系统'
+
+  // 旧的组织设置地址兼容：转到组织首页的页内「设置」标签
+  if (sectionParam && LEGACY_ORG_SETTINGS.has(sectionParam) && legacyOrgSlug) {
+    return <Navigate to={`/${legacyOrgSlug}?tab=settings`} replace />
+  }
 
   const renderSectionContent = (item: SettingsSectionItem): ReactNode => {
     if (item.id === 'preferences') {
@@ -147,7 +143,7 @@ export function SettingsPage() {
       )
     }
 
-    if (item.id === 'connections' || item.id === 'org-tokens') {
+    if (item.id === 'connections') {
       return (
         <>
           <div className="set-detail-note">
@@ -165,80 +161,9 @@ export function SettingsPage() {
     if (item.id === 'analytics') {
       return (
         <>
+          <InfoRow label="账号">{meQuery.data?.user.displayName ?? '—'}</InfoRow>
+          <InfoRow label="邮箱">{meQuery.data?.user.email ?? '—'}</InfoRow>
           <InfoRow label="已加入组织">{meQuery.data?.orgs.length ?? '…'} 个</InfoRow>
-          <InfoRow label="当前组织">{currentOrg?.name ?? '—'}</InfoRow>
-          <InfoRow label="我的角色">{currentOrg ? ROLE_LABEL[currentOrg.role] : '—'}</InfoRow>
-        </>
-      )
-    }
-
-    if (item.id === 'org-general') {
-      return (
-        <>
-          <InfoRow label="组织名称">{currentOrg?.name ?? '—'}</InfoRow>
-          <InfoRow label="Slug">/{currentOrg?.slug ?? '—'}</InfoRow>
-          <InfoRow label="我的角色">{currentOrg ? ROLE_LABEL[currentOrg.role] : '—'}</InfoRow>
-        </>
-      )
-    }
-
-    if (item.id === 'org-members') {
-      const members = membersQuery.data?.items ?? []
-      return (
-        <>
-          <InfoRow label="成员数量">
-            {membersQuery.isLoading ? '…' : `${members.length} 人`}
-          </InfoRow>
-          {members.slice(0, 6).map((member) => (
-            <div className="set-member-row" key={member.userId}>
-              <span className="set-member-avatar">
-                {member.displayName.slice(0, 1).toUpperCase()}
-              </span>
-              <span className="set-member-main">
-                <b>{member.displayName}</b>
-                <span>{member.email}</span>
-              </span>
-              <Badge variant="outline">{ROLE_LABEL[member.role]}</Badge>
-            </div>
-          ))}
-          <div className="set-actions-row">
-            <Button size="sm" variant="outline" onClick={() => setMembersOpen(true)}>
-              <Users size={13} /> 打开成员管理
-            </Button>
-          </div>
-        </>
-      )
-    }
-
-    if (item.id === 'org-quota') {
-      return (
-        <>
-          <InfoRow label="单对象上限">{quotaText(currentOrg?.quotaObjectSize)}</InfoRow>
-          <InfoRow label="存储容量上限">{quotaText(currentOrg?.quotaStorage)}</InfoRow>
-          <div className="set-detail-note">
-            超出配额的上传会在服务端被拒绝（403 QUOTA_EXCEEDED）。
-          </div>
-        </>
-      )
-    }
-
-    if (item.id === 'org-limits') {
-      const role = currentOrg?.role
-      return (
-        <>
-          <InfoRow label="当前角色">{role ? ROLE_LABEL[role] : '—'}</InfoRow>
-          <InfoRow label="仓库写入">
-            {role ? (can(role, 'repo.write') ? '允许' : '不允许') : '—'}
-          </InfoRow>
-          <InfoRow label="审批与合并">
-            {role ? (can(role, 'submission.review') ? '允许' : '不允许') : '—'}
-          </InfoRow>
-          <InfoRow label="成员管理">
-            {role ? (can(role, 'member.manage') ? '允许' : '不允许') : '—'}
-          </InfoRow>
-          <InfoRow label="强制解锁">
-            {role ? (can(role, 'lock.force') ? '允许' : '不允许') : '—'}
-          </InfoRow>
         </>
       )
     }
@@ -336,15 +261,19 @@ export function SettingsPage() {
                       colorTo="#8b5cf6"
                       speed={0.7}
                     >
-                      {currentOrg?.name ?? '设置'}
+                      {meQuery.data?.user.displayName ?? '设置'}
                     </AnimatedGradientText>
                   </h1>
-                  <p>{currentOrg ? '组织偏好和设置' : '个人偏好和设置'}</p>
+                  <p>个人偏好和设置</p>
                 </div>
               </BlurFade>
               <BlurFade delay={0.04}>
+                <div className="set-section-head">
+                  <h2>个人</h2>
+                  <p>管理外观、快捷键、通知与连接</p>
+                </div>
                 <MagicCard className="set-card set-card-magic" {...MAGIC_CARD_PROPS}>
-                  {SETTINGS_ORG.map((item) => (
+                  {SETTINGS_PERSONAL.map((item) => (
                     <SettingsRow key={item.id} item={item} />
                   ))}
                 </MagicCard>
@@ -398,14 +327,6 @@ export function SettingsPage() {
       </div>
 
       <TokenDialog open={tokensOpen} onOpenChange={setTokensOpen} />
-      {currentOrg && (
-        <MembersDialog
-          open={membersOpen}
-          onOpenChange={setMembersOpen}
-          org={currentOrg.slug}
-          canManage={can(currentOrg.role, 'member.manage')}
-        />
-      )}
     </main>
   )
 }
