@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Folder } from 'lucide-react'
+import { ArrowDown, ArrowUp, Folder, Lock } from 'lucide-react'
 import type { ChangeAction, TreeEntry } from '@allin-assets/api-client'
 import { Badge, cn } from '@allin-assets/ui'
 import { ACTION_META, fileTypeLabel, formatBytes, formatTime } from '@/lib/format'
@@ -29,6 +29,7 @@ export function RepoFileGrid({
   files,
   selectedPath,
   statusByPath,
+  lockedPaths,
   relativeTo,
   onOpenFolder,
   onSelectFile,
@@ -40,6 +41,7 @@ export function RepoFileGrid({
   files: TreeEntry[]
   selectedPath: string | null
   statusByPath: Map<string, ChangeAction>
+  lockedPaths?: Set<string>
   relativeTo?: string
   onOpenFolder: (path: string) => void
   onSelectFile: (path: string) => void
@@ -85,6 +87,9 @@ export function RepoFileGrid({
             <div className="ide-file-footer">
               <span className="ide-mono">{formatBytes(entry.size)}</span>
               <span className="ide-grow" />
+              {lockedPaths?.has(entry.path) && (
+                <Lock size={11} className="ws-lock-ic" aria-label="已锁定" />
+              )}
               {status && (
                 <Badge variant="outline" className={ACTION_META[status].className}>
                   {ACTION_META[status].letter}
@@ -104,6 +109,7 @@ export function RepoFileTable({
   files,
   selectedPath,
   statusByPath,
+  lockedPaths,
   sortKey,
   sortDir,
   onSort,
@@ -117,6 +123,7 @@ export function RepoFileTable({
   files: TreeEntry[]
   selectedPath: string | null
   statusByPath: Map<string, ChangeAction>
+  lockedPaths?: Set<string>
   sortKey: RepoSortKey
   sortDir: RepoSortDir
   onSort: (key: RepoSortKey) => void
@@ -186,6 +193,9 @@ export function RepoFileTable({
               <span className="win-cell win-col-name">
                 <FileTypeIcon path={entry.path} size={16} />
                 <span className="win-name-text">{displayName(entry.path, relativeTo)}</span>
+                {lockedPaths?.has(entry.path) && (
+                  <Lock size={11} className="ws-lock-ic" aria-label="已锁定" />
+                )}
                 {status && (
                   <Badge variant="outline" className={ACTION_META[status].className}>
                     {ACTION_META[status].letter}
@@ -202,6 +212,71 @@ export function RepoFileTable({
           <div className="ide-diff-empty">这个文件夹是空的</div>
         )}
       </div>
+    </div>
+  )
+}
+
+/** 资源管理器图标视图（紧凑图标网格） */
+export function RepoFileIcons({
+  org,
+  repo,
+  files,
+  selectedPath,
+  statusByPath,
+  lockedPaths,
+  relativeTo,
+  onSelectFile,
+  onOpenFile,
+}: {
+  org: string
+  repo: string
+  files: TreeEntry[]
+  selectedPath: string | null
+  statusByPath: Map<string, ChangeAction>
+  lockedPaths?: Set<string>
+  relativeTo?: string
+  onSelectFile: (path: string) => void
+  onOpenFile?: (path: string) => void
+}) {
+  if (files.length === 0) {
+    return <div className="ide-diff-empty">这个路径 / 分类下暂无素材</div>
+  }
+  return (
+    <div className="ws-icon-grid">
+      {files.map((entry) => {
+        const status = statusByPath.get(entry.path)
+        const active = selectedPath === entry.path
+        const name = displayName(entry.path, relativeTo)
+        return (
+          <button
+            key={entry.path}
+            type="button"
+            className={cn('ws-icon-card', active && 'on')}
+            onClick={() => onSelectFile(entry.path)}
+            onDoubleClick={() => onOpenFile?.(entry.path)}
+            title={entry.path}
+          >
+            <div className="ws-icon-thumb">
+              <FileThumb org={org} repo={repo} entry={entry} />
+              {status && (
+                <Badge
+                  variant="outline"
+                  className={cn(ACTION_META[status].className, 'ws-icon-badge')}
+                >
+                  {ACTION_META[status].letter}
+                </Badge>
+              )}
+              {lockedPaths?.has(entry.path) && (
+                <Lock size={11} className="ws-lock-ic ws-icon-lock" aria-label="已锁定" />
+              )}
+            </div>
+            <div className="ws-icon-name" title={name}>
+              {name}
+            </div>
+            <div className="ws-icon-meta">{formatBytes(entry.size)}</div>
+          </button>
+        )
+      })}
     </div>
   )
 }

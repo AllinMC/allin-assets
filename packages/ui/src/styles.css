@@ -2455,3 +2455,645 @@ button.ide-chg-item:hover {
     display: none;
   }
 }
+
+/* ── 桌面 / Web 统一工作台：资源管理器 × 版本管理 ─────────────── */
+.ws-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-editor);
+}
+.ws-address {
+  flex: 1 1 240px;
+  min-width: 160px;
+  height: 28px;
+}
+.ws-address .win-crumbs {
+  align-items: center;
+}
+.ws-crumb-current {
+  color: var(--ide-text);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-history-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-warning-bg);
+  color: var(--ide-warning);
+  font-size: 11px;
+}
+.ws-history-bar button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ide-link);
+  font: inherit;
+  cursor: pointer;
+}
+.ws-history-bar button:hover {
+  text-decoration: underline;
+}
+.ws-subbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-editor);
+}
+.ws-count {
+  font-size: 11px;
+  color: var(--ide-muted);
+  white-space: nowrap;
+}
+.ws-search {
+  flex: 0 1 180px;
+  min-width: 120px;
+}
+.ws-search .ide-field {
+  height: 26px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+.ws-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--ide-border);
+  border-radius: 5px;
+  background: var(--ide-panel);
+}
+.ws-view-toggle button {
+  width: 24px;
+  height: 24px;
+}
+
+/* 图标视图 */
+.ws-icon-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--ide-editor);
+}
+.ws-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+  padding: 14px;
+  align-content: start;
+}
+.ws-icon-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ide-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.ws-icon-card:hover {
+  background: var(--ide-hover);
+}
+.ws-icon-card.on {
+  background: var(--ide-sel);
+  border-color: var(--ide-accent);
+}
+.ws-icon-thumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ws-icon-thumb .ide-file-thumb {
+  width: 64px;
+  height: 64px;
+  aspect-ratio: auto;
+  border: 1px solid var(--ide-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ws-icon-thumb .ide-file-thumb svg {
+  width: 26px;
+  height: 26px;
+}
+.ws-icon-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+.ws-icon-lock {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--ide-panel);
+}
+.ws-icon-name {
+  max-width: 100%;
+  font-size: 11.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-icon-meta {
+  font-family: var(--ide-mono);
+  font-size: 10px;
+  color: var(--ide-muted);
+}
+.ws-lock-ic {
+  color: var(--ide-warning);
+  flex: 0 0 auto;
+}
+
+/* 左侧导航：目录 / 分类 */
+.ws-nav-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 4px;
+  padding: 4px 2px 0;
+  border-bottom: 1px solid var(--ide-border);
+}
+.ws-nav-tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  background: transparent;
+  color: var(--ide-muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.ws-nav-tab:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.ws-nav-tab.on {
+  background: var(--ide-sel);
+  color: var(--ide-text);
+  font-weight: 600;
+}
+.ws-tree-row {
+  height: 25px;
+}
+.ws-fold-ic {
+  color: #c58a32;
+}
+.ws-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ws-cat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 8px;
+  margin-left: 1px;
+}
+.ws-nav-hint {
+  margin: 8px 4px 0;
+  padding: 6px 7px;
+  border: 1px dashed var(--ide-border);
+  border-radius: 4px;
+  color: var(--ide-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* 右侧详情：预览 / 版本 / 审批 */
+.ws-insp {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ws-insp-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-panel);
+}
+.ws-insp-tab {
+  flex: 1;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ide-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.ws-insp-tab:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.ws-insp-tab.on {
+  background: var(--ide-sel);
+  color: var(--ide-text);
+  font-weight: 600;
+}
+.ws-insp-name {
+  font-size: 12px;
+  font-weight: 600;
+  word-break: break-all;
+}
+.ws-insp-path {
+  margin-bottom: 6px;
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 10px;
+  word-break: break-all;
+}
+.ws-sect-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 4px;
+  color: var(--ide-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.ws-sect-count {
+  font-family: var(--ide-mono);
+  font-size: 9.5px;
+}
+.ws-lock-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: var(--ide-warning-bg);
+  color: var(--ide-warning);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.ws-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ws-timeline-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ide-text-soft);
+  font: inherit;
+  font-size: 10.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-timeline-item:hover {
+  background: var(--ide-hover);
+}
+.ws-timeline-item.on {
+  background: var(--ide-sel);
+  color: var(--ide-text);
+}
+.ws-timeline-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ide-border-strong);
+  flex: 0 0 6px;
+}
+.ws-timeline-item.on .ws-timeline-dot,
+.ws-history-row.on .ws-timeline-dot {
+  background: var(--ide-accent);
+}
+.ws-tl-rev {
+  flex: 0 0 auto;
+  font-family: var(--ide-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+.ws-tl-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-tl-meta {
+  flex: 0 0 auto;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-muted);
+  font-size: 9.5px;
+}
+.ws-insp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ws-insp-review {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px;
+  border: 1px solid var(--ide-border);
+  border-radius: 4px;
+  background: var(--ide-editor);
+  color: var(--ide-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-insp-review:hover {
+  background: var(--ide-hover);
+}
+.ws-insp-review-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ws-insp-review-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
+}
+.ws-insp-review-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-muted);
+  font-size: 9.5px;
+}
+
+/* 底部抽屉：变更 / 历史 / 审批 */
+.ws-drawer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ide-border);
+  background: var(--ide-panel);
+}
+.ws-drawer-head {
+  flex: 0 0 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+}
+.ws-drawer-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ide-muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.ws-drawer-tab:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.ws-drawer-tab.on {
+  background: var(--ide-sel);
+  color: var(--ide-text);
+  font-weight: 600;
+}
+.ws-drawer-count {
+  font-family: var(--ide-mono);
+  font-size: 9.5px;
+  color: var(--ide-muted);
+}
+.ws-drawer-meta {
+  color: var(--ide-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.ws-drawer-chev {
+  display: inline-flex;
+  transition: transform 0.15s ease;
+}
+.ws-drawer-body {
+  height: 132px;
+  overflow: auto;
+  padding: 4px 6px;
+  border-top: 1px solid var(--ide-border);
+  background: var(--ide-editor);
+}
+.ws-drawer-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--ide-muted);
+  font-size: 11px;
+}
+.ws-change-list,
+.ws-history-list,
+.ws-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ws-change-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ide-text-soft);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-change-row:hover {
+  background: var(--ide-hover);
+}
+.ws-change-row:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.ws-change-name {
+  flex: 0 1 auto;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-text);
+  font-weight: 500;
+}
+.ws-change-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 10px;
+}
+.ws-change-size {
+  flex: 0 0 auto;
+  color: var(--ide-muted);
+  font-size: 10px;
+}
+.ws-history-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+}
+.ws-history-row.on {
+  background: var(--ide-sel);
+}
+.ws-history-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ide-text-soft);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-history-main:hover {
+  background: var(--ide-hover);
+}
+.ws-history-row.on .ws-history-main {
+  background: transparent;
+  color: var(--ide-text);
+}
+.ws-history-main .ws-tl-msg {
+  color: var(--ide-text);
+}
+.ws-history-main .ws-tl-meta {
+  max-width: 220px;
+}
+.ws-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--ide-success-bg);
+  color: var(--ide-success);
+  font-size: 9px;
+  font-weight: 600;
+}
+.ws-review-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ide-text-soft);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-review-row:hover {
+  background: var(--ide-hover);
+}
+.ws-review-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-text);
+  font-weight: 500;
+}
+.ws-review-meta {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-muted);
+  font-size: 10px;
+}
+.ws-review-open {
+  flex: 0 0 auto;
+  color: var(--ide-link);
+  font-size: 10px;
+}
+@media (max-width: 1120px) {
+  .ws-drawer-meta {
+    display: none;
+  }
+  .ws-change-name {
+    max-width: 150px;
+  }
+  .ws-history-main .ws-tl-meta {
+    max-width: 120px;
+  }
+}
+@media (max-width: 960px) {
+  .ws-change-path {
+    display: none;
+  }
+  .ws-review-meta {
+    display: none;
+  }
+}
