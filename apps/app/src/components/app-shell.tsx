@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  BarChart3,
   Boxes,
   Check,
   ChevronDown,
@@ -144,12 +143,6 @@ export function AppShell() {
   const settingsActive =
     location.pathname === '/settings' || location.pathname.startsWith('/settings/')
   const locationSearch = new URLSearchParams(location.search)
-  const homeView =
-    location.pathname === '/'
-      ? locationSearch.get('view') === 'repos' || locationSearch.get('view') === 'data'
-        ? locationSearch.get('view')
-        : 'overview'
-      : null
   const legacyPath = location.pathname.startsWith('/o/')
   const ignorePathMatch = legacyPath || settingsActive
   const rawOverviewMatch = useMatch('/:org/:repo')
@@ -523,9 +516,9 @@ export function AppShell() {
         <div className="ds-rail-main">
           <Link
             to="/"
-            className={cn('ds-rail-btn', location.pathname === '/' && 'active')}
+            className={cn('ds-rail-btn', (location.pathname === '/' || !!orgPathMatch) && 'active')}
             aria-label="概览"
-            title="概览"
+            title="组织首页"
           >
             <Home size={17} />
           </Link>
@@ -601,7 +594,9 @@ export function AppShell() {
                   ? '资源管理器'
                   : overviewMatch
                     ? '仓库概览'
-                    : '首页'}
+                    : orgPathMatch
+                      ? (orgQuery.data?.org.name ?? orgSlug ?? '组织首页')
+                      : '首页'}
             </span>
             {overviewMatch ? (
               <div className="ds-side-actions">
@@ -658,10 +653,10 @@ export function AppShell() {
               </div>
             ) : (
               <Link
-                to={settingsActive ? '/' : '/settings'}
+                to={settingsActive ? (activeOrg ? `/${activeOrg.slug}` : '/') : '/settings'}
                 className="ds-side-head-btn"
-                aria-label={settingsActive ? '返回首页' : '设置'}
-                title={settingsActive ? '返回首页' : '设置'}
+                aria-label={settingsActive ? '返回组织首页' : '设置'}
+                title={settingsActive ? '返回组织首页' : '设置'}
               >
                 {settingsActive ? <Home size={15} /> : <Settings size={15} />}
               </Link>
@@ -680,23 +675,17 @@ export function AppShell() {
             />
           ) : (
             <div className="ds-side-scroll">
-              <Link to="/" className={cn('ds-side-link', homeView === 'overview' && 'active')}>
-                <LayoutGrid size={14} />
-                <span>概览</span>
-              </Link>
               <Link
-                to="/?view=repos"
-                className={cn('ds-side-link', homeView === 'repos' && 'active')}
+                to={orgSlug ? `/${orgSlug}` : activeOrgSlug ? `/${activeOrgSlug}` : '/'}
+                className={cn(
+                  'ds-rail-btn',
+                  (location.pathname === '/' || !!orgPathMatch) && 'active',
+                )}
+                aria-label="概览"
+                title="组织首页"
               >
-                <Boxes size={14} />
-                <span>仓库</span>
-              </Link>
-              <Link
-                to="/?view=data"
-                className={cn('ds-side-link', homeView === 'data' && 'active')}
-              >
-                <BarChart3 size={14} />
-                <span>数据</span>
+                <Home size={14} />
+                <span>首页</span>
               </Link>
             </div>
           )}
@@ -720,8 +709,12 @@ export function AppShell() {
 
                 {activeOrg ? (
                   <div className="ds-pop-actions">
-                    <Link to="/" className="ds-pop-action" onClick={() => setOrgMenuOpen(false)}>
-                      <Home size={13} /> 概览
+                    <Link
+                      to={`/${activeOrg.slug}`}
+                      className="ds-pop-action"
+                      onClick={() => setOrgMenuOpen(false)}
+                    >
+                      <Home size={13} /> 组织首页
                     </Link>
                     <button
                       type="button"
@@ -737,7 +730,7 @@ export function AppShell() {
                 ) : (
                   <div className="ds-pop-actions">
                     <Link to="/" className="ds-pop-action" onClick={() => setOrgMenuOpen(false)}>
-                      <Home size={13} /> 首页概览
+                      <Home size={13} /> 首页
                     </Link>
                   </div>
                 )}
@@ -792,7 +785,7 @@ export function AppShell() {
                         </div>
                         <div className="ds-pop-divider" />
                         <Link
-                          to="/"
+                          to={activeOrg ? `/${activeOrg.slug}` : '/'}
                           className="ds-pop-org-item"
                           onClick={() => {
                             setOrgMenuOpen(false)
@@ -802,7 +795,7 @@ export function AppShell() {
                           <span className="ds-pop-org-item-icon">
                             <Home size={13} />
                           </span>
-                          <span className="ds-pop-org-item-name">概览</span>
+                          <span className="ds-pop-org-item-name">组织首页</span>
                         </Link>
                       </div>
                     )}

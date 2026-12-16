@@ -1,0 +1,82 @@
+import { useQuery } from '@tanstack/react-query'
+import { Boxes, Check, ChevronDown, FolderKanban } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api } from '@allin-assets/api-client'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@allin-assets/ui'
+
+/** 仓库页面面包屑：组织 / 当前仓库（可下拉直接切换当前组织下的仓库） */
+export function RepoBreadcrumb({
+  org,
+  repo,
+  repoName,
+}: {
+  org: string
+  repo: string
+  repoName?: string
+}) {
+  const navigate = useNavigate()
+  const orgQuery = useQuery({
+    queryKey: ['org', org],
+    queryFn: () => api.org(org),
+    enabled: !!org,
+  })
+  const reposQuery = useQuery({
+    queryKey: ['repos', org],
+    queryFn: () => api.repos(org),
+    enabled: !!org,
+  })
+  const repos = reposQuery.data?.items ?? []
+  const orgName = orgQuery.data?.org.name ?? org
+  const currentName = repoName ?? repos.find((item) => item.slug === repo)?.name ?? repo
+
+  return (
+    <nav className="repo-crumbs" aria-label="仓库面包屑">
+      <Link to={`/${org}`} className="repo-crumb-org">
+        <FolderKanban size={13} />
+        <span>{orgName}</span>
+      </Link>
+      <span className="repo-crumb-sep">/</span>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="repo-crumb-switch"
+            aria-label="切换仓库"
+            title="切换仓库"
+          >
+            <Boxes size={13} />
+            <span>{currentName}</span>
+            <ChevronDown size={13} />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-60">
+          <DropdownMenuLabel>切换仓库</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {repos.length === 0 ? (
+            <DropdownMenuItem disabled>没有可切换的仓库</DropdownMenuItem>
+          ) : (
+            repos.map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                className="repo-crumb-item"
+                onSelect={() => navigate(`/${org}/${item.slug}`)}
+              >
+                <Boxes size={13} />
+                <span className="repo-crumb-item-name">{item.name}</span>
+                <span className="repo-crumb-slug">/{item.slug}</span>
+                {item.slug === repo && <Check size={13} />}
+              </DropdownMenuItem>
+            ))
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </nav>
+  )
+}

@@ -37,6 +37,7 @@ import {
 import { formatBytes, formatTime, isTextPath, previewKind } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, type AssetCat } from '@/lib/repo-explorer'
+import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
 const WORKSPACE_QUERY_KEYS = ['view', 'dir', 'file', 'rev', 'commit', 'submission', 'cat']
@@ -191,8 +192,8 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
           <div className="ide-page">
             <p className="text-sm text-destructive">{message}</p>
             <p className="ide-hint" style={{ marginTop: 8 }}>
-              <Link to="/" style={{ color: 'var(--ide-link)' }}>
-                ← 返回概览
+              <Link to={`/${org}`} style={{ color: 'var(--ide-link)' }}>
+                ← 返回组织首页
               </Link>
             </p>
           </div>
@@ -228,13 +229,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
               cr={1}
             />
             <BlurFade>
-              <nav className="ov-crumbs" aria-label="面包屑">
-                <Link to="/">概览</Link>
-                <span className="csep">›</span>
-                <span>{orgData.org.name}</span>
-                <span className="csep">›</span>
-                <b>{repoData.name}</b>
-              </nav>
+              <RepoBreadcrumb org={org} repo={repo} repoName={repoData.name} />
               <div className="ov-head">
                 <div>
                   <div className="ov-eyebrow">
