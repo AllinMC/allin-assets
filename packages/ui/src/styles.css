@@ -6394,6 +6394,424 @@ body.ds-resizing * {
   font-size: 10px;
 }
 
+/* 抽屉 v3：分段原位切换 + 可筛选对象列表 + 待办收件箱 */
+.gh-drawer-seg,
+.rp-seg {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ide-hover);
+}
+.gh-drawer-seg-btn,
+.rp-seg-btn {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ide-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.gh-drawer-seg-btn > span,
+.rp-seg-btn > span {
+  display: inline-block;
+  min-width: 16px;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: var(--ide-sel-inactive);
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 9px;
+  line-height: 1.3;
+  text-align: center;
+}
+.gh-drawer-seg-btn:hover,
+.rp-seg-btn:hover {
+  color: var(--ide-text);
+}
+.gh-drawer-seg-btn.active,
+.rp-seg-btn.active {
+  background: var(--ide-panel);
+  border-color: var(--ide-border);
+  color: var(--ide-text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+.gh-drawer-seg-btn.active > span,
+.rp-seg-btn.active > span {
+  background: color-mix(in srgb, var(--ide-accent) 14%, transparent);
+  color: var(--ide-link);
+}
+.gh-drawer-pane,
+.rp-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gh-drawer-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--ide-field-border);
+  border-radius: 8px;
+  background: var(--ide-field);
+  color: var(--ide-muted);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.gh-drawer-filter:focus-within {
+  border-color: var(--ide-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ide-accent) 16%, transparent);
+}
+.gh-drawer-filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ide-text);
+  font: inherit;
+  font-size: 11.5px;
+}
+.gh-drawer-list-head {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+  color: var(--ide-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.gh-drawer-link-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ide-link);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gh-drawer-link-btn:hover {
+  text-decoration: underline;
+}
+.gh-drawer-repo-list,
+.gh-drawer-pending-list,
+.rp-card-list {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gh-drawer-repo-list {
+  max-height: none;
+  overflow: visible;
+}
+.gh-drawer-repo-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--ide-border);
+  border-radius: 9px;
+  background: var(--ide-panel);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.gh-drawer-repo-card:hover {
+  border-color: var(--ide-border-strong);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 5%);
+}
+.gh-drawer-repo-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px 0 0 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.gh-drawer-repo-icon {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--ide-sel-inactive);
+  color: var(--ide-text-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+.gh-drawer-repo-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gh-drawer-repo-text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.gh-drawer-repo-main:hover .gh-drawer-repo-text b {
+  color: var(--ide-link);
+}
+.gh-drawer-repo-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-muted);
+  font-size: 9px;
+}
+.gh-drawer-repo-work {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin-right: 4px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--ide-accent) 35%, var(--ide-border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ide-accent) 7%, transparent);
+  color: var(--ide-link);
+  font-size: 9.5px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+.gh-drawer-repo-work:hover {
+  border-color: var(--ide-accent);
+  background: color-mix(in srgb, var(--ide-accent) 14%, transparent);
+}
+.gh-drawer-pending-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: 9px;
+  background: var(--ide-panel);
+  color: var(--ide-text);
+  text-decoration: none;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.gh-drawer-pending-card:hover {
+  border-color: var(--ide-border-strong);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 5%);
+}
+.gh-drawer-pending-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gh-drawer-pending-text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.gh-drawer-pending-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-muted);
+  font-size: 9.5px;
+}
+.gh-drawer-row-action {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--ide-accent) 35%, var(--ide-border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ide-accent) 7%, transparent);
+  color: var(--ide-link);
+  font-size: 9.5px;
+  white-space: nowrap;
+  transition: background 140ms ease;
+}
+.gh-drawer-pending-card:hover .gh-drawer-row-action {
+  background: color-mix(in srgb, var(--ide-accent) 14%, transparent);
+}
+.gh-drawer-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 26px 12px;
+  text-align: center;
+  color: var(--ide-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.gh-drawer-empty-state > svg {
+  margin-bottom: 2px;
+  color: var(--ide-muted);
+  opacity: 0.65;
+}
+.gh-drawer-empty-state b {
+  color: var(--ide-text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.gh-drawer-empty-action {
+  height: 26px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: 6px;
+  background: var(--ide-panel);
+  color: var(--ide-link);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+.gh-drawer-empty-action:hover {
+  border-color: var(--ide-border-strong);
+  background: var(--ide-hover);
+}
+.gh-drawer-loading {
+  padding: 16px 8px;
+  text-align: center;
+  color: var(--ide-muted);
+  font-size: 10.5px;
+}
+.rp-side {
+  gap: 8px;
+}
+.rp-context {
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--ide-hover);
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 9.5px;
+}
+.rp-context > svg {
+  flex: 0 0 auto;
+  opacity: 0.8;
+}
+.rp-context > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-manage-btn {
+  flex: 0 0 auto;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: 7px;
+  background: var(--ide-panel);
+  color: var(--ide-link);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+.rp-manage-btn:hover {
+  border-color: var(--ide-border-strong);
+  background: var(--ide-hover);
+}
+.rp-lock-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ide-border);
+  border-radius: 9px;
+  background: var(--ide-panel);
+}
+.rp-lock-icon {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--ide-sel-inactive);
+  color: var(--ide-text-soft);
+}
+.rp-lock-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rp-lock-text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ide-text);
+  font-family: var(--ide-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+.rp-lock-text span {
+  color: var(--ide-muted);
+  font-size: 9.5px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-tab,
   .rp-tab,
@@ -6406,7 +6824,17 @@ body.ds-resizing * {
   .gh-drawer-item > svg,
   .gh-drawer-repo-item,
   .gh-drawer-pending,
+  .gh-drawer-pending-card,
+  .gh-drawer-row-action,
   .gh-drawer-repo-quick,
+  .gh-drawer-seg-btn,
+  .rp-seg-btn,
+  .gh-drawer-filter,
+  .gh-drawer-link-btn,
+  .gh-drawer-repo-card,
+  .gh-drawer-repo-work,
+  .gh-drawer-empty-action,
+  .rp-manage-btn,
   .rp-side-action,
   .rp-side-pending,
   .repo-crumb-switch,

@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   FolderKanban,
+  FolderOpen,
   GitBranch,
   Home,
   KeyRound,
@@ -16,7 +17,6 @@ import {
   Moon,
   PanelLeft,
   PanelLeftClose,
-  Plus,
   Search,
   Settings,
   Sun,
@@ -46,6 +46,7 @@ import {
   WindowTitleBar,
   type Theme,
 } from '@allin-assets/ui'
+import { CreateRepoDialog } from '@/components/create-repo-dialog'
 import { HomeDrawer } from '@/components/home-drawer'
 import { SearchEverywhere } from '@/components/ide/search-everywhere'
 import { RepoExplorerSidebar } from '@/components/repo/repo-explorer-sidebar'
@@ -116,6 +117,7 @@ export function AppShell() {
   const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false })
   const [searchOpen, setSearchOpen] = useState(false)
   const [tokensOpen, setTokensOpen] = useState(false)
+  const [createRepoOpen, setCreateRepoOpen] = useState(false)
   const [orgMenuOpen, setOrgMenuOpen] = useState(false)
   const [orgSubOpen, setOrgSubOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
@@ -437,8 +439,6 @@ export function AppShell() {
       ? `/${activeOrgSlug}/${activeRepos[0].slug}`
       : '/'
   const repoCompact = locationSearch.get('layout') === 'compact'
-  const repoTabParam = locationSearch.get('tab')
-  const repoGridActive = !repoCompact && repoTabParam !== 'overview' && repoTabParam !== 'revisions'
   const buildRepoHref = (patch: Record<string, string | null>) => {
     if (!orgSlug || !repoSlug) return '/'
     const next = new URLSearchParams(location.search)
@@ -450,6 +450,8 @@ export function AppShell() {
     return `/${orgSlug}/${repoSlug}${query ? `?${query}` : ''}`
   }
   const memberCount = popoverMembersQuery.data?.items.length
+  const hasOrgContext = !!(orgSlug || activeOrgSlug)
+  const orgSettingsHref = hasOrgContext ? `/${orgSlug ?? activeOrgSlug}?tab=settings` : '/settings'
 
   const clampSidebarWidth = (width: number) =>
     Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width))
@@ -601,29 +603,30 @@ export function AppShell() {
             </span>
             {overviewMatch ? (
               <div className="ds-side-actions">
+                <button
+                  type="button"
+                  className="ds-side-head-btn"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label="搜索素材"
+                  title="搜索素材（⌘K）"
+                >
+                  <Search size={15} />
+                </button>
                 <Link
                   to={`/${orgSlug ?? ''}/${repoSlug ?? ''}/assets`}
                   className="ds-side-head-btn"
-                  aria-label="进入仓库资源"
-                  title="进入仓库资源"
+                  aria-label="进入工作台"
+                  title="进入工作台"
                 >
-                  <Plus size={15} />
-                </Link>
-                <Link
-                  to={buildRepoHref({ tab: null, layout: null })}
-                  className={cn('ds-side-head-btn', repoGridActive && 'active')}
-                  aria-label="素材网格"
-                  title="素材网格"
-                >
-                  <LayoutGrid size={15} />
+                  <FolderOpen size={15} />
                 </Link>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
                       className="ds-side-head-btn"
-                      aria-label="更多仓库操作"
-                      title="更多"
+                      aria-label="切换仓库视图与布局"
+                      title="视图与布局"
                     >
                       <MoreHorizontal size={16} />
                     </button>
@@ -652,27 +655,55 @@ export function AppShell() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-            ) : (
+            ) : workspaceMatch ? (
+              <div className="ds-side-actions">
+                <button
+                  type="button"
+                  className="ds-side-head-btn"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label="搜索素材"
+                  title="搜索素材（⌘K）"
+                >
+                  <Search size={15} />
+                </button>
+                <Link
+                  to={orgSettingsHref}
+                  className="ds-side-head-btn"
+                  aria-label="组织设置"
+                  title="组织设置"
+                >
+                  <Settings size={15} />
+                </Link>
+              </div>
+            ) : settingsActive ? (
               <Link
-                to={
-                  settingsActive
-                    ? activeOrg
-                      ? `/${activeOrg.slug}`
-                      : '/'
-                    : orgSlug || activeOrgSlug
-                      ? `/${orgSlug ?? activeOrgSlug}?tab=settings`
-                      : '/settings'
-                }
+                to={activeOrg ? `/${activeOrg.slug}` : '/'}
                 className="ds-side-head-btn"
-                aria-label={
-                  settingsActive ? '返回组织首页' : orgSlug || activeOrgSlug ? '组织设置' : '设置'
-                }
-                title={
-                  settingsActive ? '返回组织首页' : orgSlug || activeOrgSlug ? '组织设置' : '设置'
-                }
+                aria-label="返回组织首页"
+                title="返回组织首页"
               >
-                {settingsActive ? <Home size={15} /> : <Settings size={15} />}
+                <Home size={15} />
               </Link>
+            ) : (
+              <div className="ds-side-actions">
+                <button
+                  type="button"
+                  className="ds-side-head-btn"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label="搜索"
+                  title="搜索（⌘K）"
+                >
+                  <Search size={15} />
+                </button>
+                <Link
+                  to={orgSettingsHref}
+                  className="ds-side-head-btn"
+                  aria-label={hasOrgContext ? '组织设置' : '设置'}
+                  title={hasOrgContext ? '组织设置' : '设置'}
+                >
+                  <Settings size={15} />
+                </Link>
+              </div>
             )}
           </div>
 
@@ -685,14 +716,14 @@ export function AppShell() {
               org={orgSlug ?? ''}
               repo={repoSlug ?? ''}
               repoName={repoName ?? ''}
-              onOpenSearch={() => setSearchOpen(true)}
             />
           ) : (
             <HomeDrawer
+              key={orgSlug ?? activeOrgSlug ?? 'root'}
               orgSlug={orgSlug}
               activeOrgSlug={activeOrgSlug}
-              onOpenSearch={() => setSearchOpen(true)}
-              onOpenTokens={() => setTokensOpen(true)}
+              canCreateRepo={can(activeOrg?.role, 'repo.create')}
+              onCreateRepo={() => setCreateRepoOpen(true)}
             />
           )}
 
@@ -873,6 +904,14 @@ export function AppShell() {
 
       <SearchEverywhere open={searchOpen} onClose={() => setSearchOpen(false)} />
       <TokenDialog open={tokensOpen} onOpenChange={setTokensOpen} />
+      {activeOrgSlug && (
+        <CreateRepoDialog
+          open={createRepoOpen}
+          onOpenChange={setCreateRepoOpen}
+          org={orgSlug ?? activeOrgSlug}
+          orgName={orgQuery.data?.org.name ?? activeOrg?.name}
+        />
+      )}
       {activeOrg && (
         <MembersDialog
           open={membersOpen}
