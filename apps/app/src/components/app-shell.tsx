@@ -1,17 +1,23 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  BarChart3,
   Boxes,
   Check,
   ChevronDown,
   ChevronRight,
   FolderKanban,
+  GitBranch,
   Home,
   KeyRound,
+  LayoutGrid,
+  List,
   LogOut,
   Monitor,
+  MoreHorizontal,
   Moon,
   PanelLeft,
   PanelLeftClose,
+  Plus,
   Search,
   Settings,
   Sun,
@@ -137,6 +143,13 @@ export function AppShell() {
 
   const settingsActive =
     location.pathname === '/settings' || location.pathname.startsWith('/settings/')
+  const locationSearch = new URLSearchParams(location.search)
+  const homeView =
+    location.pathname === '/'
+      ? locationSearch.get('view') === 'repos' || locationSearch.get('view') === 'data'
+        ? locationSearch.get('view')
+        : 'overview'
+      : null
   const legacyPath = location.pathname.startsWith('/o/')
   const ignorePathMatch = legacyPath || settingsActive
   const rawOverviewMatch = useMatch('/:org/:repo')
@@ -429,11 +442,19 @@ export function AppShell() {
     : activeOrgSlug && activeRepos[0]
       ? `/${activeOrgSlug}/${activeRepos[0].slug}`
       : '/'
-  const totalRepoRevisions = activeRepos.reduce((sum, item) => sum + item.latestRevision, 0)
-  const latestRepoRevision = activeRepos.reduce(
-    (latest, item) => Math.max(latest, item.latestRevision),
-    0,
-  )
+  const repoCompact = locationSearch.get('layout') === 'compact'
+  const repoTabParam = locationSearch.get('tab')
+  const repoGridActive = !repoCompact && repoTabParam !== 'overview' && repoTabParam !== 'revisions'
+  const buildRepoHref = (patch: Record<string, string | null>) => {
+    if (!orgSlug || !repoSlug) return '/'
+    const next = new URLSearchParams(location.search)
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null || value === '') next.delete(key)
+      else next.set(key, value)
+    }
+    const query = next.toString()
+    return `/${orgSlug}/${repoSlug}${query ? `?${query}` : ''}`
+  }
   const memberCount = popoverMembersQuery.data?.items.length
 
   const clampSidebarWidth = (width: number) =>
@@ -582,14 +603,69 @@ export function AppShell() {
                     ? '仓库概览'
                     : '首页'}
             </span>
-            <Link
-              to={settingsActive ? '/' : '/settings'}
-              className="ds-side-head-btn"
-              aria-label={settingsActive ? '返回首页' : '设置'}
-              title={settingsActive ? '返回首页' : '设置'}
-            >
-              {settingsActive ? <Home size={15} /> : <Settings size={15} />}
-            </Link>
+            {overviewMatch ? (
+              <div className="ds-side-actions">
+                <Link
+                  to={`/${orgSlug ?? ''}/${repoSlug ?? ''}/assets`}
+                  className="ds-side-head-btn"
+                  aria-label="进入仓库资源"
+                  title="进入仓库资源"
+                >
+                  <Plus size={15} />
+                </Link>
+                <Link
+                  to={buildRepoHref({ tab: null, layout: null })}
+                  className={cn('ds-side-head-btn', repoGridActive && 'active')}
+                  aria-label="素材网格"
+                  title="素材网格"
+                >
+                  <LayoutGrid size={15} />
+                </Link>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="ds-side-head-btn"
+                      aria-label="更多仓库操作"
+                      title="更多"
+                    >
+                      <MoreHorizontal size={16} />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-44">
+                    <DropdownMenuItem onSelect={() => navigate(buildRepoHref({ tab: null }))}>
+                      <LayoutGrid size={13} /> 素材库
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => navigate(buildRepoHref({ tab: 'overview' }))}>
+                      <Boxes size={13} /> 概览
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => navigate(buildRepoHref({ tab: 'revisions' }))}
+                    >
+                      <GitBranch size={13} /> 修订记录
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        navigate(buildRepoHref({ layout: repoCompact ? null : 'compact' }))
+                      }
+                    >
+                      <List size={13} /> 紧凑视图
+                      {repoCompact && <Check size={13} style={{ marginLeft: 'auto' }} />}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ) : (
+              <Link
+                to={settingsActive ? '/' : '/settings'}
+                className="ds-side-head-btn"
+                aria-label={settingsActive ? '返回首页' : '设置'}
+                title={settingsActive ? '返回首页' : '设置'}
+              >
+                {settingsActive ? <Home size={15} /> : <Settings size={15} />}
+              </Link>
+            )}
           </div>
 
           {settingsActive ? (
@@ -604,71 +680,24 @@ export function AppShell() {
             />
           ) : (
             <div className="ds-side-scroll">
-              <div className="ds-side-section">首页概览</div>
-              <Link to="/" className={cn('ds-side-link', location.pathname === '/' && 'active')}>
-                <Home size={14} />
+              <Link to="/" className={cn('ds-side-link', homeView === 'overview' && 'active')}>
+                <LayoutGrid size={14} />
                 <span>概览</span>
               </Link>
-
-              <div className="ds-side-section">仓库</div>
-              {!activeOrg ? (
-                <div className="ds-side-empty">
-                  还没有加入组织
-                  <Link to="/" className="ds-side-empty-link">
-                    去概览查看
-                  </Link>
-                </div>
-              ) : reposQuery.isLoading ? (
-                <div className="ds-side-empty">正在加载仓库…</div>
-              ) : activeRepos.length === 0 ? (
-                <div className="ds-side-empty">还没有仓库</div>
-              ) : (
-                <div className="ds-repo-list ds-repo-list-root">
-                  {activeRepos.map((item) => (
-                    <Link
-                      key={item.slug}
-                      to={`/${activeOrg.slug}/${item.slug}`}
-                      className={cn(
-                        'ds-repo-row',
-                        !!overviewMatch &&
-                          orgSlug === activeOrg.slug &&
-                          repoSlug === item.slug &&
-                          'active',
-                      )}
-                    >
-                      <Boxes size={13} />
-                      <span className="ds-repo-name">{item.name}</span>
-                      <span className="ds-rev">r{item.latestRevision}</span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-
-              <div className="ds-side-section">数据</div>
-              <div className="ds-side-data" aria-label="概览数据">
-                <div className="ds-side-data-row">
-                  <span>仓库</span>
-                  <b>{reposQuery.isLoading ? '…' : activeRepos.length}</b>
-                </div>
-                <div className="ds-side-data-row">
-                  <span>最新修订</span>
-                  <b>
-                    {reposQuery.isLoading
-                      ? '…'
-                      : latestRepoRevision > 0
-                        ? `r${latestRepoRevision}`
-                        : '—'}
-                  </b>
-                </div>
-                <div className="ds-side-data-row">
-                  <span>累计修订</span>
-                  <b>{reposQuery.isLoading ? '…' : totalRepoRevisions}</b>
-                </div>
-                <div className="ds-side-data-row">
-                  <span>我的组织</span>
-                  <b>{memberships.length}</b>
-                </div>
-              </div>
+              <Link
+                to="/?view=repos"
+                className={cn('ds-side-link', homeView === 'repos' && 'active')}
+              >
+                <Boxes size={14} />
+                <span>仓库</span>
+              </Link>
+              <Link
+                to="/?view=data"
+                className={cn('ds-side-link', homeView === 'data' && 'active')}
+              >
+                <BarChart3 size={14} />
+                <span>数据</span>
+              </Link>
             </div>
           )}
 

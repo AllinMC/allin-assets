@@ -1,10 +1,31 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Boxes, FolderKanban, GitBranch, Inbox, Lock } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { api, ApiError, type TreeEntry } from '@allin-assets/api-client'
+import {
+  ArrowRight,
+  Box,
+  Boxes,
+  File,
+  FileImage,
+  FileText,
+  FolderKanban,
+  GitBranch,
+  Inbox,
+  Lock,
+  Music,
+  Search,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom'
+import { api, ApiError, objectUrl, type TreeEntry } from '@allin-assets/api-client'
 import {
   AnimatedGradientText,
+  Badge,
   BlurFade,
   BorderBeam,
   Button,
@@ -13,14 +34,39 @@ import {
   NumberTicker,
   ShimmerButton,
 } from '@allin-assets/ui'
-import { formatBytes, formatTime } from '@/lib/format'
+import { formatBytes, formatTime, isTextPath, previewKind } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, type AssetCat } from '@/lib/repo-explorer'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
 const WORKSPACE_QUERY_KEYS = ['view', 'dir', 'file', 'rev', 'commit', 'submission', 'cat']
+type RepoTab = 'assets' | 'overview' | 'revisions'
 
-/** 仓库概览：`/:org/:repo`。侧栏点击仓库先到这里，再由「进入仓库资源」跳到工作台 */
+const REPO_TABS: { id: RepoTab; label: string }[] = [
+  { id: 'assets', label: '素材库' },
+  { id: 'overview', label: '概览' },
+  { id: 'revisions', label: '修订记录' },
+]
+
+function baseName(path: string): string {
+  return path.split('/').pop() ?? path
+}
+
+function dirOf(path: string): string {
+  const index = path.lastIndexOf('/')
+  return index < 0 ? '' : path.slice(0, index)
+}
+
+function AssetGlyph({ path, size = 44 }: { path: string; size?: number }) {
+  const kind = previewKind(path)
+  if (kind === 'model') return <Box size={size} />
+  if (kind === 'audio') return <Music size={size} />
+  if (kind === 'image') return <FileImage size={size} />
+  if (isTextPath(path)) return <FileText size={size} />
+  return <File size={size} />
+}
+
+/** 仓库页面：`/:org/:repo`。素材库为默认标签，概览 / 修订记录为同级标签 */
 export function RepoOverviewPage() {
   const { org = '', repo = '' } = useParams()
   const location = useLocation()
@@ -33,8 +79,14 @@ export function RepoOverviewPage() {
 }
 
 function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
-  const location = useLocation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const rawTab = searchParams.get('tab')
+  const tab: RepoTab = rawTab === 'overview' || rawTab === 'revisions' ? rawTab : 'assets'
+  const compact = searchParams.get('layout') === 'compact'
+  const [assetQuery, setAssetQuery] = useState('')
+  const [category, setCategory] = useState<'all' | AssetCat>('all')
+
   const repoQuery = useQuery({
     queryKey: ['repo', org, repo],
     queryFn: () => api.repo(org, repo),
@@ -75,6 +127,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
   const revisions = commitsQuery.data?.items ?? []
   const submissions = submissionsQuery.data?.items ?? []
   const locks = locksQuery.data?.items ?? []
+  const lockedPaths = useMemo(() => new Set(locks.map((lock) => lock.path)), [locks])
   const memberNames = useMemo(
     () =>
       new Map(
@@ -93,21 +146,30 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
     for (const entry of entries) counts[categoryOf(entry.path)] += 1
     return counts
   }, [entries])
+  const filteredEntries = useMemo(() => {
+    const query = assetQuery.trim().toLowerCase()
+    return entries.filter((entry) => {
+      if (category !== 'all' && categoryOf(entry.path) !== category) return false
+      if (query && !entry.path.toLowerCase().includes(query)) return false
+      return true
+    })
+  }, [entries, assetQuery, category])
+  const visibleEntries = filteredEntries.slice(0, 24)
 
-  // 仓库概览侧栏的 hash 导航（#composition / #revisions）
-  useEffect(() => {
-    const targetId = location.hash.slice(1)
-    if (!targetId) return
-    const target = document.getElementById(targetId)
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [location.hash, treeQuery.isSuccess, commitsQuery.isSuccess])
+  const tabHref = (next: RepoTab) => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (next === 'assets') nextParams.delete('tab')
+    else nextParams.set('tab', next)
+    const query = nextParams.toString()
+    return `/${org}/${repo}${query ? `?${query}` : ''}`
+  }
 
   if (repoQuery.isLoading || orgQuery.isLoading) {
     return (
       <main className="ide-center">
         <div className="ide-editor">
           <div className="ide-page">
-            <span className="ide-hint">正在加载仓库概览…</span>
+            <span className="ide-hint">正在加载仓库…</span>
           </div>
         </div>
       </main>
@@ -151,6 +213,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
   ).size
   const latestCommit = revisions.find((revision) => revision.number === latest) ?? revisions[0]
   const workspaceHref = `/${org}/${repo}/assets`
+  const fileHref = (path: string) => `${workspaceHref}?view=files&file=${encodeURIComponent(path)}`
 
   return (
     <main className="ide-center">
@@ -175,7 +238,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
               <div className="ov-head">
                 <div>
                   <div className="ov-eyebrow">
-                    <FolderKanban size={13} /> 仓库概览
+                    <FolderKanban size={13} /> 仓库
                   </div>
                   <h1 className="ov-title">
                     <AnimatedGradientText
@@ -195,6 +258,8 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                     <span>{ROLE_LABEL[orgData.role]}</span>
                     <span>·</span>
                     <span>{latest > 0 ? `main @ r${latest}` : '尚无修订'}</span>
+                    <span>·</span>
+                    <span>{entries.length} 个素材</span>
                   </div>
                 </div>
                 <ShimmerButton
@@ -213,173 +278,395 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
             </BlurFade>
           </div>
 
-          <BlurFade delay={0.04}>
-            <div className="ov-stats">
-              <MagicCard
-                className="ov-stat ov-stat-magic"
-                gradientSize={220}
-                gradientColor="rgba(56, 113, 225, 0.10)"
-                gradientFrom="#3871e1"
-                gradientTo="#8b5cf6"
-                gradientOpacity={0.85}
+          <nav className="rp-tabs" aria-label="仓库视图" role="tablist">
+            {REPO_TABS.map((item) => (
+              <Link
+                key={item.id}
+                to={tabHref(item.id)}
+                role="tab"
+                aria-selected={tab === item.id}
+                className={`rp-tab${tab === item.id ? ' on' : ''}`}
               >
-                <span className="ov-stat-label">
-                  <GitBranch size={12} /> 最新修订
-                </span>
-                <span className="ov-stat-value">
-                  {latest > 0 ? (
-                    <>
-                      r<NumberTicker value={latest} className="ov-stat-tick" />
-                    </>
-                  ) : (
-                    '—'
-                  )}
-                </span>
-                <span className="ov-stat-hint">
-                  {latestCommit ? latestCommit.message : '尚无提交'}
-                </span>
-              </MagicCard>
-              <MagicCard
-                className="ov-stat ov-stat-magic"
-                gradientSize={220}
-                gradientColor="rgba(56, 113, 225, 0.10)"
-                gradientFrom="#3871e1"
-                gradientTo="#8b5cf6"
-                gradientOpacity={0.85}
-              >
-                <span className="ov-stat-label">
-                  <Boxes size={12} /> 素材总数
-                </span>
-                <span className="ov-stat-value">
-                  <NumberTicker value={entries.length} className="ov-stat-tick" />
-                </span>
-                <span className="ov-stat-hint">
-                  {formatBytes(totalBytes)} · {pathPackages} 个路径包
-                </span>
-              </MagicCard>
-              <MagicCard
-                className="ov-stat ov-stat-magic"
-                gradientSize={220}
-                gradientColor="rgba(56, 113, 225, 0.10)"
-                gradientFrom="#3871e1"
-                gradientTo="#8b5cf6"
-                gradientOpacity={0.85}
-              >
-                <span className="ov-stat-label">
-                  <Inbox size={12} /> 待审批
-                </span>
-                <span className="ov-stat-value">
-                  <NumberTicker value={pendingCount} className="ov-stat-tick" />
-                </span>
-                <span className="ov-stat-hint">共 {submissions.length} 个审批单</span>
-              </MagicCard>
-              <MagicCard
-                className="ov-stat ov-stat-magic"
-                gradientSize={220}
-                gradientColor="rgba(56, 113, 225, 0.10)"
-                gradientFrom="#3871e1"
-                gradientTo="#8b5cf6"
-                gradientOpacity={0.85}
-              >
-                <span className="ov-stat-label">
-                  <Lock size={12} /> 文件锁
-                </span>
-                <span className="ov-stat-value">
-                  <NumberTicker value={locks.length} className="ov-stat-tick" />
-                </span>
-                <span className="ov-stat-hint">当前有效锁</span>
-              </MagicCard>
-            </div>
-          </BlurFade>
+                {item.label}
+              </Link>
+            ))}
+          </nav>
 
-          <div className="ov-grid">
-            <BlurFade delay={0.07}>
-              <section className="ov-panel" id="composition">
-                <div className="ov-panel-head">
-                  <h2>素材组成</h2>
-                  <span>{entries.length > 0 ? `${entries.length} 个素材` : '暂无素材'}</span>
+          {tab === 'assets' && (
+            <div className="rp-tabpanel" key="assets">
+              <BlurFade delay={0.03}>
+                <div className="rp-toolbar">
+                  <div>
+                    <h2>仓库内容</h2>
+                    <p>按分类筛选素材，查看路径与大小，并直接打开到资源管理器。</p>
+                  </div>
+                  <label className="rp-search">
+                    <Search size={14} />
+                    <input
+                      value={assetQuery}
+                      onChange={(event) => setAssetQuery(event.target.value)}
+                      placeholder="搜索素材…"
+                      aria-label="搜索素材"
+                    />
+                  </label>
                 </div>
-                {entries.length === 0 ? (
-                  <div className="ov-empty">尚无素材。进入仓库资源后可上传文件创建首个提交。</div>
-                ) : (
-                  <>
-                    <div className="ov-cat-list">
-                      {CATEGORY_KEYS.filter((key) => categoryCounts[key] > 0).map((key) => {
-                        const count = categoryCounts[key]
-                        const percent = Math.round((count / entries.length) * 100)
-                        return (
-                          <div className="ov-cat-row" key={key}>
-                            <span
-                              className="ov-cat-dot"
-                              style={{ background: CATEGORY_META[key].color }}
-                              aria-hidden="true"
-                            />
-                            <span className="ov-cat-name">{CATEGORY_META[key].label}</span>
-                            <span className="ov-cat-bar">
-                              <span
-                                className="ov-cat-fill"
-                                style={{
-                                  width: `${percent}%`,
-                                  background: CATEGORY_META[key].color,
+                <div className="rp-filter-row" aria-label="素材分类">
+                  <span className="rp-filter-label">分类</span>
+                  <button
+                    type="button"
+                    className={`rp-chip${category === 'all' ? ' on' : ''}`}
+                    onClick={() => setCategory('all')}
+                  >
+                    全部 <b>{entries.length}</b>
+                  </button>
+                  {CATEGORY_KEYS.filter((key) => categoryCounts[key] > 0).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`rp-chip${category === key ? ' on' : ''}`}
+                      onClick={() => setCategory(key)}
+                    >
+                      <span
+                        className="ov-cat-dot"
+                        style={{ background: CATEGORY_META[key].color }}
+                        aria-hidden="true"
+                      />
+                      {CATEGORY_META[key].label} <b>{categoryCounts[key]}</b>
+                    </button>
+                  ))}
+                </div>
+                <div className="rp-section-head">
+                  <div>
+                    <h2>{category === 'all' ? '全部素材' : CATEGORY_META[category].label}</h2>
+                    <p>
+                      {filteredEntries.length} 个素材{compact ? ' · 紧凑视图' : ''}
+                    </p>
+                  </div>
+                  <span className="rp-section-hint">
+                    {assetQuery.trim() ? `匹配“${assetQuery.trim()}”` : `最新修订 r${latest}`}
+                  </span>
+                </div>
+              </BlurFade>
+
+              {entries.length === 0 ? (
+                <BlurFade delay={0.06}>
+                  <div className="rp-empty">
+                    <p>这个仓库还没有素材。进入仓库资源上传第一个文件，创建首个修订。</p>
+                    <Button asChild size="sm">
+                      <Link to={workspaceHref}>进入仓库资源</Link>
+                    </Button>
+                  </div>
+                </BlurFade>
+              ) : filteredEntries.length === 0 ? (
+                <BlurFade delay={0.06}>
+                  <div className="rp-empty">没有匹配的素材，试试其他关键词或分类。</div>
+                </BlurFade>
+              ) : compact ? (
+                <BlurFade delay={0.06}>
+                  <div className="rp-compact-list">
+                    {visibleEntries.map((entry) => {
+                      const cat = categoryOf(entry.path)
+                      return (
+                        <div className="rp-compact-row" key={entry.path}>
+                          <span className="rp-compact-icon">
+                            <AssetGlyph path={entry.path} size={18} />
+                          </span>
+                          <span className="rp-compact-main">
+                            <b>{baseName(entry.path)}</b>
+                            <span>/{entry.path}</span>
+                          </span>
+                          <Badge variant="outline">{CATEGORY_META[cat].label}</Badge>
+                          {lockedPaths.has(entry.path) && <Lock size={12} />}
+                          <span className="rp-compact-size">{formatBytes(entry.size)}</span>
+                          <Link to={fileHref(entry.path)} className="rp-card-link">
+                            打开
+                          </Link>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </BlurFade>
+              ) : (
+                <div className="rp-card-grid">
+                  {visibleEntries.map((entry, index) => {
+                    const cat = categoryOf(entry.path)
+                    const locked = lockedPaths.has(entry.path)
+                    return (
+                      <BlurFade key={entry.path} delay={Math.min(index * 0.025, 0.2)}>
+                        <article className="rp-card">
+                          <div className="rp-card-media">
+                            <span className="rp-card-glyph">
+                              <AssetGlyph path={entry.path} size={48} />
+                            </span>
+                            {previewKind(entry.path) === 'image' && (
+                              <img
+                                src={objectUrl(org, repo, entry.sha256)}
+                                alt=""
+                                loading="lazy"
+                                onError={(event) => {
+                                  event.currentTarget.style.display = 'none'
                                 }}
                               />
-                            </span>
-                            <span className="ov-cat-count">{count}</span>
+                            )}
                           </div>
-                        )
-                      })}
-                    </div>
-                    <div className="ov-meta-line">
-                      <span>目录 / 路径包</span>
-                      <b>{pathPackages} 个</b>
-                    </div>
-                  </>
-                )}
-              </section>
-            </BlurFade>
-
-            <BlurFade delay={0.1}>
-              <section className="ov-panel" id="revisions">
-                <div className="ov-panel-head">
-                  <h2>最近修订</h2>
-                  <span>main 线性主线</span>
+                          <div className="rp-card-body">
+                            <div className="rp-card-title">{baseName(entry.path)}</div>
+                            <div className="rp-card-by">/{entry.path}</div>
+                            <p className="rp-card-desc">
+                              {dirOf(entry.path) ? `位于 /${dirOf(entry.path)}` : '位于根目录'}的
+                              {CATEGORY_META[cat].label}素材，大小 {formatBytes(entry.size)}。
+                            </p>
+                            <div className="rp-card-tags">
+                              <Badge variant="outline">{CATEGORY_META[cat].label}</Badge>
+                              {locked && (
+                                <Badge variant="outline">
+                                  <Lock size={10} /> 锁定
+                                </Badge>
+                              )}
+                              <span className="rp-card-rev">r{latest}</span>
+                            </div>
+                            <div className="rp-card-actions">
+                              <Button asChild size="sm" className="rp-card-btn">
+                                <Link to={fileHref(entry.path)}>打开</Link>
+                              </Button>
+                              <Link className="rp-card-link" to={workspaceHref}>
+                                进入仓库资源
+                              </Link>
+                            </div>
+                          </div>
+                        </article>
+                      </BlurFade>
+                    )
+                  })}
                 </div>
-                {revisions.length === 0 ? (
-                  <div className="ov-empty">还没有修订记录。</div>
-                ) : (
-                  <ol className="ov-revs">
-                    {revisions.slice(0, 4).map((revision) => (
-                      <li key={revision.id}>
-                        <span className="ov-rev-no">r{revision.number}</span>
-                        <div>
-                          <div className="ov-rev-msg">{revision.message}</div>
-                          <div className="ov-rev-meta">
-                            {memberNames.get(revision.authorId) ?? revision.authorId.slice(0, 8)} ·{' '}
-                            {formatTime(revision.createdAt)}
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
-            </BlurFade>
-          </div>
+              )}
 
-          <BlurFade delay={0.13}>
-            <section className="ov-panel ov-panel-work">
-              <BorderBeam size={120} duration={12} colorFrom="#3871e1" colorTo="#8b5cf6" />
-              <div>
-                <h2>仓库资源</h2>
-                <p>浏览目录与分类素材、查看版本历史与审批队列，并上传新资源。</p>
+              {filteredEntries.length > visibleEntries.length && (
+                <BlurFade delay={0.08}>
+                  <div className="rp-more-hint">
+                    仅显示前 {visibleEntries.length} 个素材，进入仓库资源查看全部{' '}
+                    {filteredEntries.length} 个。
+                  </div>
+                </BlurFade>
+              )}
+            </div>
+          )}
+
+          {tab === 'overview' && (
+            <div className="rp-tabpanel" key="overview">
+              <BlurFade delay={0.03}>
+                <div className="ov-stats">
+                  <MagicCard
+                    className="ov-stat ov-stat-magic"
+                    gradientSize={220}
+                    gradientColor="rgba(56, 113, 225, 0.10)"
+                    gradientFrom="#3871e1"
+                    gradientTo="#8b5cf6"
+                    gradientOpacity={0.85}
+                  >
+                    <span className="ov-stat-label">
+                      <GitBranch size={12} /> 最新修订
+                    </span>
+                    <span className="ov-stat-value">
+                      {latest > 0 ? (
+                        <>
+                          r<NumberTicker value={latest} className="ov-stat-tick" />
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </span>
+                    <span className="ov-stat-hint">
+                      {latestCommit ? latestCommit.message : '尚无提交'}
+                    </span>
+                  </MagicCard>
+                  <MagicCard
+                    className="ov-stat ov-stat-magic"
+                    gradientSize={220}
+                    gradientColor="rgba(56, 113, 225, 0.10)"
+                    gradientFrom="#3871e1"
+                    gradientTo="#8b5cf6"
+                    gradientOpacity={0.85}
+                  >
+                    <span className="ov-stat-label">
+                      <Boxes size={12} /> 素材总数
+                    </span>
+                    <span className="ov-stat-value">
+                      <NumberTicker value={entries.length} className="ov-stat-tick" />
+                    </span>
+                    <span className="ov-stat-hint">
+                      {formatBytes(totalBytes)} · {pathPackages} 个路径包
+                    </span>
+                  </MagicCard>
+                  <MagicCard
+                    className="ov-stat ov-stat-magic"
+                    gradientSize={220}
+                    gradientColor="rgba(56, 113, 225, 0.10)"
+                    gradientFrom="#3871e1"
+                    gradientTo="#8b5cf6"
+                    gradientOpacity={0.85}
+                  >
+                    <span className="ov-stat-label">
+                      <Inbox size={12} /> 待审批
+                    </span>
+                    <span className="ov-stat-value">
+                      <NumberTicker value={pendingCount} className="ov-stat-tick" />
+                    </span>
+                    <span className="ov-stat-hint">共 {submissions.length} 个审批单</span>
+                  </MagicCard>
+                  <MagicCard
+                    className="ov-stat ov-stat-magic"
+                    gradientSize={220}
+                    gradientColor="rgba(56, 113, 225, 0.10)"
+                    gradientFrom="#3871e1"
+                    gradientTo="#8b5cf6"
+                    gradientOpacity={0.85}
+                  >
+                    <span className="ov-stat-label">
+                      <Lock size={12} /> 文件锁
+                    </span>
+                    <span className="ov-stat-value">
+                      <NumberTicker value={locks.length} className="ov-stat-tick" />
+                    </span>
+                    <span className="ov-stat-hint">当前有效锁</span>
+                  </MagicCard>
+                </div>
+              </BlurFade>
+
+              <div className="ov-grid">
+                <BlurFade delay={0.07}>
+                  <section className="ov-panel" id="composition">
+                    <div className="ov-panel-head">
+                      <h2>素材组成</h2>
+                      <span>{entries.length > 0 ? `${entries.length} 个素材` : '暂无素材'}</span>
+                    </div>
+                    {entries.length === 0 ? (
+                      <div className="ov-empty">
+                        尚无素材。进入仓库资源后可上传文件创建首个提交。
+                      </div>
+                    ) : (
+                      <>
+                        <div className="ov-cat-list">
+                          {CATEGORY_KEYS.filter((key) => categoryCounts[key] > 0).map((key) => {
+                            const count = categoryCounts[key]
+                            const percent = Math.round((count / entries.length) * 100)
+                            return (
+                              <div className="ov-cat-row" key={key}>
+                                <span
+                                  className="ov-cat-dot"
+                                  style={{ background: CATEGORY_META[key].color }}
+                                  aria-hidden="true"
+                                />
+                                <span className="ov-cat-name">{CATEGORY_META[key].label}</span>
+                                <span className="ov-cat-bar">
+                                  <span
+                                    className="ov-cat-fill"
+                                    style={{
+                                      width: `${percent}%`,
+                                      background: CATEGORY_META[key].color,
+                                    }}
+                                  />
+                                </span>
+                                <span className="ov-cat-count">{count}</span>
+                              </div>
+                            )
+                          })}
+                        </div>
+                        <div className="ov-meta-line">
+                          <span>目录 / 路径包</span>
+                          <b>{pathPackages} 个</b>
+                        </div>
+                      </>
+                    )}
+                  </section>
+                </BlurFade>
+
+                <BlurFade delay={0.1}>
+                  <section className="ov-panel" id="revisions">
+                    <div className="ov-panel-head">
+                      <h2>最近修订</h2>
+                      <span>main 线性主线</span>
+                    </div>
+                    {revisions.length === 0 ? (
+                      <div className="ov-empty">还没有修订记录。</div>
+                    ) : (
+                      <ol className="ov-revs">
+                        {revisions.slice(0, 4).map((revision) => (
+                          <li key={revision.id}>
+                            <span className="ov-rev-no">r{revision.number}</span>
+                            <div>
+                              <div className="ov-rev-msg">{revision.message}</div>
+                              <div className="ov-rev-meta">
+                                {memberNames.get(revision.authorId) ??
+                                  revision.authorId.slice(0, 8)}{' '}
+                                · {formatTime(revision.createdAt)}
+                              </div>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </section>
+                </BlurFade>
               </div>
-              <Button asChild size="sm">
-                <Link to={workspaceHref}>
-                  进入仓库资源 <ArrowRight size={14} />
-                </Link>
-              </Button>
-            </section>
-          </BlurFade>
+
+              <BlurFade delay={0.12}>
+                <section className="ov-panel ov-panel-work">
+                  <BorderBeam size={120} duration={12} colorFrom="#3871e1" colorTo="#8b5cf6" />
+                  <div>
+                    <h2>仓库资源</h2>
+                    <p>浏览目录与分类素材、查看版本历史与审批队列，并上传新资源。</p>
+                  </div>
+                  <Button asChild size="sm">
+                    <Link to={workspaceHref}>
+                      进入仓库资源 <ArrowRight size={14} />
+                    </Link>
+                  </Button>
+                </section>
+              </BlurFade>
+            </div>
+          )}
+
+          {tab === 'revisions' && (
+            <div className="rp-tabpanel" key="revisions">
+              <BlurFade delay={0.03}>
+                <section className="ov-panel rp-revisions-panel">
+                  <div className="ov-panel-head">
+                    <h2>修订记录</h2>
+                    <span>main 线性主线 · 共 {revisions.length} 个修订</span>
+                  </div>
+                  {revisions.length === 0 ? (
+                    <div className="ov-empty">还没有修订记录。</div>
+                  ) : (
+                    <ol className="ov-revs rp-revs-full">
+                      {revisions.slice(0, 30).map((revision) => (
+                        <li key={revision.id}>
+                          <span className="ov-rev-no">r{revision.number}</span>
+                          <div>
+                            <div className="ov-rev-msg">{revision.message}</div>
+                            <div className="ov-rev-meta">
+                              {memberNames.get(revision.authorId) ?? revision.authorId.slice(0, 8)}{' '}
+                              · {formatTime(revision.createdAt)}
+                            </div>
+                          </div>
+                          {revision.number === latest && (
+                            <Badge variant="outline" className="rp-rev-latest">
+                              最新
+                            </Badge>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  <div className="rp-revisions-actions">
+                    <Button asChild size="sm" variant="outline">
+                      <Link to={`${workspaceHref}?view=git`}>在版本控制中查看</Link>
+                    </Button>
+                  </div>
+                </section>
+              </BlurFade>
+            </div>
+          )}
         </div>
       </div>
     </main>
