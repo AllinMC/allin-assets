@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Folder, Lock } from 'lucide-react'
+import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { ChangeAction, TreeEntry } from '@allin-assets/api-client'
 import { Badge, cn } from '@allin-assets/ui'
 import { ACTION_META, fileTypeLabel, formatBytes, formatTime } from '@/lib/format'
@@ -28,30 +29,35 @@ export function RepoFileGrid({
   folders,
   files,
   selectedPath,
+  selectedPaths,
   statusByPath,
   lockedPaths,
   relativeTo,
   onOpenFolder,
   onSelectFile,
   onOpenFile,
+  onContextMenu,
 }: {
   org: string
   repo: string
   folders: RepoFolderEntry[]
   files: TreeEntry[]
   selectedPath: string | null
+  selectedPaths?: string[]
   statusByPath: Map<string, ChangeAction>
   lockedPaths?: Set<string>
   relativeTo?: string
   onOpenFolder: (path: string) => void
-  onSelectFile: (path: string) => void
+  onSelectFile: (path: string, event: ReactMouseEvent<Element>) => void
   onOpenFile?: (path: string) => void
+  onContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
 }) {
+  const selectedSet = new Set(selectedPaths ?? (selectedPath ? [selectedPath] : []))
   if (folders.length === 0 && files.length === 0) {
     return <div className="ide-diff-empty">这个文件夹是空的</div>
   }
   return (
-    <div className="ide-file-grid">
+    <div className="ide-file-grid" role="listbox" aria-label="素材列表" aria-multiselectable="true">
       {folders.map((folder) => (
         <button
           key={`dir:${folder.path}`}
@@ -76,9 +82,12 @@ export function RepoFileGrid({
           <button
             key={entry.path}
             type="button"
-            className={cn('ide-file-card', selectedPath === entry.path && 'on')}
-            onClick={() => onSelectFile(entry.path)}
+            role="option"
+            aria-selected={selectedSet.has(entry.path)}
+            className={cn('ide-file-card', selectedSet.has(entry.path) && 'on')}
+            onClick={(event) => onSelectFile(entry.path, event)}
             onDoubleClick={() => onOpenFile?.(entry.path)}
+            onContextMenu={(event) => onContextMenu?.(entry.path, event)}
           >
             <FileThumb org={org} repo={repo} entry={entry} />
             <div className="ide-file-name" title={entry.path}>
@@ -108,6 +117,7 @@ export function RepoFileTable({
   folders,
   files,
   selectedPath,
+  selectedPaths,
   statusByPath,
   lockedPaths,
   sortKey,
@@ -118,10 +128,12 @@ export function RepoFileTable({
   onOpenFolder,
   onSelectFile,
   onOpenFile,
+  onContextMenu,
 }: {
   folders: RepoFolderEntry[]
   files: TreeEntry[]
   selectedPath: string | null
+  selectedPaths?: string[]
   statusByPath: Map<string, ChangeAction>
   lockedPaths?: Set<string>
   sortKey: RepoSortKey
@@ -130,9 +142,11 @@ export function RepoFileTable({
   relativeTo?: string
   revisionTime?: string | null
   onOpenFolder: (path: string) => void
-  onSelectFile: (path: string) => void
+  onSelectFile: (path: string, event: ReactMouseEvent<Element>) => void
   onOpenFile?: (path: string) => void
+  onContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
 }) {
+  const selectedSet = new Set(selectedPaths ?? (selectedPath ? [selectedPath] : []))
   const dateLabel = revisionTime ? formatTime(revisionTime) : '—'
   const sortIcon = (key: RepoSortKey) =>
     sortKey === key ? (
@@ -185,9 +199,12 @@ export function RepoFileTable({
             <button
               key={entry.path}
               type="button"
-              className={cn('win-row', selectedPath === entry.path && 'sel')}
-              onClick={() => onSelectFile(entry.path)}
+              role="option"
+              aria-selected={selectedSet.has(entry.path)}
+              className={cn('win-row', selectedSet.has(entry.path) && 'sel')}
+              onClick={(event) => onSelectFile(entry.path, event)}
               onDoubleClick={() => onOpenFile?.(entry.path)}
+              onContextMenu={(event) => onContextMenu?.(entry.path, event)}
               title={entry.path}
             >
               <span className="win-cell win-col-name">
@@ -222,38 +239,46 @@ export function RepoFileIcons({
   repo,
   files,
   selectedPath,
+  selectedPaths,
   statusByPath,
   lockedPaths,
   relativeTo,
   onSelectFile,
   onOpenFile,
+  onContextMenu,
 }: {
   org: string
   repo: string
   files: TreeEntry[]
   selectedPath: string | null
+  selectedPaths?: string[]
   statusByPath: Map<string, ChangeAction>
   lockedPaths?: Set<string>
   relativeTo?: string
-  onSelectFile: (path: string) => void
+  onSelectFile: (path: string, event: ReactMouseEvent<Element>) => void
   onOpenFile?: (path: string) => void
+  onContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
 }) {
+  const selectedSet = new Set(selectedPaths ?? (selectedPath ? [selectedPath] : []))
   if (files.length === 0) {
     return <div className="ide-diff-empty">这个路径 / 分类下暂无素材</div>
   }
   return (
-    <div className="ws-icon-grid">
+    <div className="ws-icon-grid" role="listbox" aria-label="素材图标" aria-multiselectable="true">
       {files.map((entry) => {
         const status = statusByPath.get(entry.path)
-        const active = selectedPath === entry.path
+        const active = selectedSet.has(entry.path)
         const name = displayName(entry.path, relativeTo)
         return (
           <button
             key={entry.path}
             type="button"
+            role="option"
+            aria-selected={active}
             className={cn('ws-icon-card', active && 'on')}
-            onClick={() => onSelectFile(entry.path)}
+            onClick={(event) => onSelectFile(entry.path, event)}
             onDoubleClick={() => onOpenFile?.(entry.path)}
+            onContextMenu={(event) => onContextMenu?.(entry.path, event)}
             title={entry.path}
           >
             <div className="ws-icon-thumb">

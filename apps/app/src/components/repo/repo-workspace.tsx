@@ -16,7 +16,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, objectUrl, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
 import {
@@ -43,13 +43,14 @@ import {
   SelectTrigger,
   SelectValue,
   StatusBar,
-  StatusBarItem,
   ToolWindow,
 } from '@allin-assets/ui'
 import { ACTION_META, fileTypeLabel, formatBytes, formatTime, STATUS_META } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { NewSubmissionDialog } from '@/components/new-submission-dialog'
+import { AssetContextMenu } from '@/components/repo/asset-context-menu'
 import { FilePreview } from '@/components/repo/file-preview'
+import { StatusPopover } from '@/components/ide/status-popover'
 import { LocksDialog } from '@/components/repo/locks-dialog'
 import { RepoCommitView } from '@/components/repo/repo-commit-view'
 import {
@@ -60,7 +61,14 @@ import {
   type RepoSortKey,
 } from '@/components/repo/repo-files-view'
 import { RepoReviewView } from '@/components/repo/repo-review-view'
-import { CATEGORY_META, categoryOf, parseCategory, type AssetCat } from '@/lib/repo-explorer'
+import {
+  CATEGORY_KEYS,
+  CATEGORY_META,
+  categoryOf,
+  parseCategory,
+  type AssetCat,
+} from '@/lib/repo-explorer'
+import { useAssetSelection } from '@/lib/use-asset-selection'
 
 type DrawerTab = 'changes' | 'history' | 'review'
 type InspTab = 'preview' | 'version' | 'review'
@@ -81,6 +89,7 @@ function basename(path: string): string {
 /** 仓库工作台（桌面端 / Web）：资源管理器（目录 / 分类 / 多视图 / 预览）+ 版本管理（修订 / 变更 / 历史 / 审批） */
 export function RepoWorkspace() {
   const { org: orgSlug = '', repo: repoSlug = '' } = useParams()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const queryClient = useQueryClient()
 
@@ -241,6 +250,36 @@ export function RepoWorkspace() {
     return files
   }, [visibleFiles, sortKey, sortDir])
 
+  const updateParams = (patch: Record<string, string | number | null | undefined>) => {
+    const next = new URLSearchParams(searchParams)
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null || value === undefined || value === '') next.delete(key)
+      else next.set(key, String(value))
+    }
+    setSearchParams(next)
+  }
+
+  const orderedPaths = useMemo(() => sortedFiles.map((entry) => entry.path), [sortedFiles])
+  const selection = useAssetSelection({
+    orderedPaths,
+    primaryPath: fileParam,
+    onPrimaryChange: (path) => {
+      updateParams({ file: path })
+      setInspTab('preview')
+    },
+  })
+  const visibleCategoryCounts = useMemo(() => {
+    const counts: Record<AssetCat, number> = {
+      model: 0,
+      image: 0,
+      audio: 0,
+      text: 0,
+      other: 0,
+    }
+    for (const entry of visibleFiles) counts[categoryOf(entry.path)] += 1
+    return counts
+  }, [visibleFiles])
+
   if (repoQuery.isLoading || orgQuery.isLoading) {
     return (
       <main className="ide-center">
@@ -283,10 +322,14 @@ export function RepoWorkspace() {
   const canWrite = can(role, 'repo.write')
   const canReview = can(role, 'submission.review')
   const canForceLock = can(role, 'lock.force')
-  const pendingCount = submissions.filter((item) => item.status === 'in_review').length
-  const selectedEntry = fileParam
-    ? (entries.find((entry) => entry.path === fileParam) ?? null)
+  const pendingSubmissions = submissions.filter((item) => item.status === 'in_review')
+  const pendingCount = pendingSubmissions.length
+  const selectedEntry = selection.activePath
+    ? (entries.find((entry) => entry.path === selection.activePath) ?? null)
     : null
+  const selectedEntries = selection.selectedPaths
+    .map((path) => entries.find((entry) => entry.path === path) ?? null)
+    .filter((entry): entry is TreeEntry => entry !== null)
   const viewerEntry = viewerPath
     ? (entries.find((entry) => entry.path === viewerPath) ?? null)
     : null
@@ -296,15 +339,7 @@ export function RepoWorkspace() {
     ? (locks.find((lock) => lock.path === selectedEntry.path) ?? null)
     : null
   const historical = viewRev !== latest
-
-  const updateParams = (patch: Record<string, string | number | null | undefined>) => {
-    const next = new URLSearchParams(searchParams)
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null || value === undefined || value === '') next.delete(key)
-      else next.set(key, String(value))
-    }
-    setSearchParams(next)
-  }
+  const viewRevision = revisions.find((item) => item.number === viewRev) ?? null
 
   const selectCategory = (cat: 'all' | AssetCat) => {
     updateParams({ cat, dir: null, file: null })
@@ -314,11 +349,6 @@ export function RepoWorkspace() {
   const selectDir = (path: string) => {
     updateParams({ cat: null, dir: path || null, file: null })
     setSearchQuery('')
-  }
-
-  const selectFile = (path: string) => {
-    updateParams({ file: path })
-    setInspTab('preview')
   }
 
   const jumpToFile = (path: string) => {
@@ -542,7 +572,7 @@ export function RepoWorkspace() {
             </Button>
             {canWrite && !historical && (
               <Button size="sm" onClick={() => setUploadOpen(true)}>
-                <Upload size={14} /> 上传
+                <Upload size={14} /> 上传并提交
               </Button>
             )}
           </div>
@@ -559,6 +589,9 @@ export function RepoWorkspace() {
           <div className="ws-subbar">
             <span className="ws-count">
               {visibleFiles.length} 个素材 · {scopeLabel} · r{viewRev}
+            </span>
+            <span className="ws-select-hint ide-optional">
+              Ctrl/⌘ 点选 · Shift 连选 · ⌘A 全选 · 右键操作
             </span>
             <span className="ide-grow" />
             <SearchField
@@ -630,9 +663,9 @@ export function RepoWorkspace() {
                 <div className="ide-hint" style={{ maxWidth: 360 }}>
                   上传文件创建第一张审批单；评审通过并合并后会生成 r1。
                 </div>
-                {canWrite && (
+                {canWrite && !historical && (
                   <Button onClick={() => setUploadOpen(true)}>
-                    <Upload size={14} /> 上传
+                    <Upload size={14} /> 上传并提交
                   </Button>
                 )}
               </div>
@@ -653,12 +686,14 @@ export function RepoWorkspace() {
                   folders={[]}
                   files={sortedFiles}
                   selectedPath={selectedEntry?.path ?? null}
+                  selectedPaths={selection.selectedPaths}
                   statusByPath={statusByPath}
                   lockedPaths={lockedPaths}
                   relativeTo={relativeTo}
                   onOpenFolder={() => {}}
-                  onSelectFile={selectFile}
+                  onSelectFile={selection.selectItem}
                   onOpenFile={(path) => setViewerPath(path)}
+                  onContextMenu={selection.openContextMenu}
                 />
               </div>
             ) : viewMode === 'icon' ? (
@@ -668,11 +703,13 @@ export function RepoWorkspace() {
                   repo={repoSlug}
                   files={sortedFiles}
                   selectedPath={selectedEntry?.path ?? null}
+                  selectedPaths={selection.selectedPaths}
                   statusByPath={statusByPath}
                   lockedPaths={lockedPaths}
                   relativeTo={relativeTo}
-                  onSelectFile={selectFile}
+                  onSelectFile={selection.selectItem}
                   onOpenFile={(path) => setViewerPath(path)}
+                  onContextMenu={selection.openContextMenu}
                 />
               </div>
             ) : (
@@ -681,6 +718,7 @@ export function RepoWorkspace() {
                   folders={[]}
                   files={sortedFiles}
                   selectedPath={selectedEntry?.path ?? null}
+                  selectedPaths={selection.selectedPaths}
                   statusByPath={statusByPath}
                   lockedPaths={lockedPaths}
                   sortKey={sortKey}
@@ -689,8 +727,9 @@ export function RepoWorkspace() {
                   relativeTo={relativeTo}
                   revisionTime={revisionTime}
                   onOpenFolder={() => {}}
-                  onSelectFile={selectFile}
+                  onSelectFile={selection.selectItem}
                   onOpenFile={(path) => setViewerPath(path)}
+                  onContextMenu={selection.openContextMenu}
                 />
               </div>
             )}
@@ -914,6 +953,23 @@ export function RepoWorkspace() {
         </div>
         {drawerOpen && (
           <div className="ws-drawer-body">
+            {drawerTab === 'review' && (
+              <div className="ws-review-tools">
+                <Button
+                  type="button"
+                  size="xs"
+                  onClick={() => setUploadOpen(true)}
+                  disabled={!canWrite || historical}
+                >
+                  <Upload size={12} /> 上传资源并提交审批
+                </Button>
+                {(!canWrite || historical) && (
+                  <span className="ws-review-tools-hint">
+                    {historical ? '历史版本只读，切回主线后可提交' : '当前角色没有仓库写入权限'}
+                  </span>
+                )}
+              </div>
+            )}
             {drawerTab === 'changes' &&
               (diffEntries.length === 0 ? (
                 <div className="ws-drawer-empty">当前修订没有文件变更</div>
@@ -1015,23 +1071,376 @@ export function RepoWorkspace() {
       <StatusBar
         left={
           <>
-            <StatusBarItem>
-              {visibleFiles.length} 个素材 · {scopeLabel}
-            </StatusBarItem>
-            {selectedEntry && (
-              <StatusBarItem className="ide-optional">已选择 {selectedEntry.path}</StatusBarItem>
+            <StatusPopover
+              ariaLabel="素材范围与统计"
+              trigger={
+                <>
+                  {visibleFiles.length} 个素材 · {scopeLabel}
+                </>
+              }
+              onClick={() => navigate(`/${orgSlug}/${repoSlug}?tab=overview`)}
+              popover={(close) => (
+                <div className="st-pop">
+                  <div className="st-pop-head">
+                    <b>素材范围</b>
+                    <span>{scopeLabel}</span>
+                  </div>
+                  <div className="st-stat-grid">
+                    <div>
+                      <b>{visibleFiles.length}</b>
+                      <span>当前可见</span>
+                    </div>
+                    <div>
+                      <b>{revisions.length}</b>
+                      <span>修订总数</span>
+                    </div>
+                    <div>
+                      <b>{locks.length}</b>
+                      <span>文件锁</span>
+                    </div>
+                  </div>
+                  {visibleFiles.length > 0 && (
+                    <div className="st-chips">
+                      {CATEGORY_KEYS.filter((key) => visibleCategoryCounts[key] > 0).map((key) => (
+                        <span key={key} className="st-chip">
+                          <i style={{ background: CATEGORY_META[key].color }} />
+                          {CATEGORY_META[key].label} {visibleCategoryCounts[key]}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="st-actions">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => {
+                        close()
+                        navigate(`/${orgSlug}/${repoSlug}?tab=overview`)
+                      }}
+                    >
+                      打开仓库概览
+                    </Button>
+                  </div>
+                </div>
+              )}
+            />
+            {selectedEntries.length > 0 && (
+              <StatusPopover
+                ariaLabel="已选择素材"
+                className="ide-optional"
+                trigger={<>已选择 {selectedEntries.length} 项</>}
+                onClick={() => {
+                  setDetailsOpen(true)
+                  setInspTab('preview')
+                }}
+                popover={(close) => (
+                  <div className="st-pop">
+                    <div className="st-pop-head">
+                      <b>已选择 {selectedEntries.length} 项</b>
+                      <span>{selectedEntry ? basename(selectedEntry.path) : '—'}</span>
+                    </div>
+                    <div className="st-list">
+                      {selectedEntries.slice(0, 5).map((entry) => (
+                        <div key={entry.path} className="st-row">
+                          <span className="st-row-main">
+                            <b>{basename(entry.path)}</b>
+                            <span>{entry.path}</span>
+                          </span>
+                          <span className="st-row-meta">{formatBytes(entry.size)}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {selectedEntries.length > 5 && (
+                      <div className="st-empty">还有 {selectedEntries.length - 5} 项</div>
+                    )}
+                    <div className="st-actions">
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          close()
+                          setDetailsOpen(true)
+                          setInspTab('preview')
+                        }}
+                      >
+                        查看详情
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          close()
+                          void copyText(selectedEntries.map((entry) => entry.path).join('\n'))
+                        }}
+                      >
+                        复制路径
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => {
+                          close()
+                          selection.clearSelection()
+                        }}
+                      >
+                        清除选择
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              />
+            )}
+            {historical && (
+              <StatusPopover
+                ariaLabel="历史版本状态"
+                className="ide-optional"
+                trigger={<>历史版本 r{viewRev} · 只读</>}
+                onClick={() => openCommitDetail(viewRev)}
+                popover={(close) => (
+                  <div className="st-pop">
+                    <div className="st-pop-head">
+                      <b>历史版本 r{viewRev}</b>
+                      <span>只读</span>
+                    </div>
+                    {viewRevision ? (
+                      <div className="st-revision">
+                        <b>{viewRevision.message || '（无提交说明）'}</b>
+                        <span>
+                          {authorNames.get(viewRevision.authorId) ?? '成员'} ·{' '}
+                          {formatTime(viewRevision.createdAt)}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="st-empty">当前修订信息不可用</div>
+                    )}
+                    <div className="st-actions">
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          close()
+                          openCommitDetail(viewRev)
+                        }}
+                      >
+                        查看提交详情
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          close()
+                          switchRevision(latest, true)
+                        }}
+                      >
+                        回到主线 r{latest}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              />
             )}
           </>
         }
         right={
           <>
-            {pendingCount > 0 && <StatusBarItem>待审批 {pendingCount}</StatusBarItem>}
-            {locks.length > 0 && <StatusBarItem>锁定 {locks.length}</StatusBarItem>}
-            <StatusBarItem>
-              <GitBranch size={12} /> main @ r{latest}
-            </StatusBarItem>
+            <StatusPopover
+              align="right"
+              ariaLabel="待审批"
+              trigger={<>待审批 {pendingCount}</>}
+              onClick={() => {
+                setDrawerTab('review')
+                setDrawerOpen(true)
+              }}
+              popover={(close) => (
+                <div className="st-pop">
+                  <div className="st-pop-head">
+                    <b>待审批提交</b>
+                    <span>{pendingCount} 项</span>
+                  </div>
+                  {pendingSubmissions.length === 0 ? (
+                    <div className="st-empty">当前没有待审批提交</div>
+                  ) : (
+                    <div className="st-list">
+                      {pendingSubmissions.slice(0, 4).map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="st-row st-row-btn"
+                          onClick={() => {
+                            close()
+                            openReview(item.id)
+                          }}
+                        >
+                          <span className="st-row-main">
+                            <b>{item.title}</b>
+                            <span>
+                              {authorNames.get(item.authorId) ?? '成员'} · 基线 r{item.baseRevision}
+                            </span>
+                          </span>
+                          <span className="st-row-action">查看 ›</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {pendingSubmissions.length > 4 && (
+                    <div className="st-empty">还有 {pendingSubmissions.length - 4} 项</div>
+                  )}
+                  <div className="st-actions">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => {
+                        close()
+                        setDrawerTab('review')
+                        setDrawerOpen(true)
+                      }}
+                    >
+                      打开审批面板
+                    </Button>
+                  </div>
+                </div>
+              )}
+            />
+            <StatusPopover
+              align="right"
+              ariaLabel="文件锁"
+              className="ide-optional"
+              trigger={<>文件锁 {locks.length}</>}
+              onClick={() => setLocksOpen(true)}
+              popover={(close) => (
+                <div className="st-pop">
+                  <div className="st-pop-head">
+                    <b>文件锁</b>
+                    <span>{locks.length} 个生效</span>
+                  </div>
+                  {locks.length === 0 ? (
+                    <div className="st-empty">当前没有生效的文件锁</div>
+                  ) : (
+                    <div className="st-list">
+                      {locks.slice(0, 4).map((lock) => (
+                        <div key={lock.id} className="st-row">
+                          <span className="st-row-main">
+                            <b>{lock.path}</b>
+                            <span>
+                              持锁 {authorNames.get(lock.holderId) ?? lock.holderId.slice(0, 8)} ·
+                              到期 {formatTime(lock.expiresAt)}
+                            </span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {locks.length > 4 && <div className="st-empty">还有 {locks.length - 4} 个</div>}
+                  <div className="st-actions">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => {
+                        close()
+                        setLocksOpen(true)
+                      }}
+                    >
+                      管理文件锁
+                    </Button>
+                  </div>
+                </div>
+              )}
+            />
+            <StatusPopover
+              align="right"
+              ariaLabel="当前修订"
+              trigger={
+                <>
+                  <GitBranch size={12} /> {viewRevision ? `main @ r${viewRev}` : '尚无修订'}
+                </>
+              }
+              onClick={
+                viewRevision
+                  ? () => {
+                      openCommitDetail(viewRev)
+                    }
+                  : undefined
+              }
+              popover={(close) => (
+                <div className="st-pop">
+                  <div className="st-pop-head">
+                    <b>{viewRevision ? `当前修订 r${viewRev}` : '尚无修订'}</b>
+                    <span>{historical ? '历史' : 'main'}</span>
+                  </div>
+                  {viewRevision ? (
+                    <div className="st-revision">
+                      <b>{viewRevision.message || '（无提交说明）'}</b>
+                      <span>
+                        {authorNames.get(viewRevision.authorId) ?? '成员'} ·{' '}
+                        {formatTime(viewRevision.createdAt)}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="st-empty">上传资源并提交审批，合并后会生成首个修订。</div>
+                  )}
+                  <div className="st-actions">
+                    {viewRevision && (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          close()
+                          openCommitDetail(viewRev)
+                        }}
+                      >
+                        查看提交详情
+                      </Button>
+                    )}
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => {
+                        close()
+                        setDrawerTab('history')
+                        setDrawerOpen(true)
+                      }}
+                    >
+                      打开历史面板
+                    </Button>
+                    {canWrite && !historical && (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          close()
+                          setUploadOpen(true)
+                        }}
+                      >
+                        上传并提交
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+            />
           </>
         }
+      />
+
+      <AssetContextMenu
+        open={!!selection.contextMenu}
+        x={selection.contextMenu?.x ?? 0}
+        y={selection.contextMenu?.y ?? 0}
+        org={orgSlug}
+        repo={repoSlug}
+        entries={selectedEntries}
+        primaryEntry={selectedEntry}
+        mode="workspace"
+        onOpen={() => {
+          if (selectedEntry) setViewerPath(selectedEntry.path)
+        }}
+        onDetails={() => {
+          setDetailsOpen(true)
+          setInspTab('preview')
+        }}
+        onLock={() => setLocksOpen(true)}
+        onClearSelection={selection.clearSelection}
+        onClose={selection.closeContextMenu}
       />
 
       <Dialog

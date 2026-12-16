@@ -4,22 +4,23 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   FolderKanban,
   FolderOpen,
-  GitBranch,
   Home,
   KeyRound,
-  LayoutGrid,
-  List,
+  Lock,
   LogOut,
   Monitor,
   MoreHorizontal,
   Moon,
   PanelLeft,
   PanelLeftClose,
+  RefreshCw,
   Search,
   Settings,
   Sun,
+  Upload,
   Users,
 } from 'lucide-react'
 import {
@@ -30,6 +31,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { api, ApiError } from '@allin-assets/api-client'
 import {
   Button,
@@ -49,8 +51,10 @@ import {
 import { CreateRepoDialog } from '@/components/create-repo-dialog'
 import { HomeDrawer } from '@/components/home-drawer'
 import { SearchEverywhere } from '@/components/ide/search-everywhere'
+import { LocksDialog } from '@/components/repo/locks-dialog'
 import { RepoExplorerSidebar } from '@/components/repo/repo-explorer-sidebar'
 import { RepoOverviewSidebar } from '@/components/repo/repo-overview-sidebar'
+import { RepoUploadDialog } from '@/components/repo/repo-upload-dialog'
 import { SettingsSidebar } from '@/components/settings/settings-sidebar'
 import { MembersDialog } from '@/components/members-dialog'
 import { TokenDialog } from '@/components/token-dialog'
@@ -118,6 +122,8 @@ export function AppShell() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [tokensOpen, setTokensOpen] = useState(false)
   const [createRepoOpen, setCreateRepoOpen] = useState(false)
+  const [repoUploadOpen, setRepoUploadOpen] = useState(false)
+  const [repoLocksOpen, setRepoLocksOpen] = useState(false)
   const [orgMenuOpen, setOrgMenuOpen] = useState(false)
   const [orgSubOpen, setOrgSubOpen] = useState(false)
   const [membersOpen, setMembersOpen] = useState(false)
@@ -145,7 +151,6 @@ export function AppShell() {
 
   const settingsActive =
     location.pathname === '/settings' || location.pathname.startsWith('/settings/')
-  const locationSearch = new URLSearchParams(location.search)
   const legacyPath = location.pathname.startsWith('/o/')
   const ignorePathMatch = legacyPath || settingsActive
   const rawOverviewMatch = useMatch('/:org/:repo')
@@ -185,6 +190,17 @@ export function AppShell() {
     queryFn: () => api.members(activeOrgSlug),
     enabled: authed && !!activeOrgSlug && orgMenuOpen,
   })
+  const repoMembersQuery = useQuery({
+    queryKey: ['members', orgSlug ?? ''],
+    queryFn: () => api.members(orgSlug ?? ''),
+    enabled: authed && !!orgSlug && !!repoSlug && repoLocksOpen,
+  })
+  const repoRole = orgQuery.data?.role ?? activeOrg?.role ?? null
+  const canUploadRepo = !!orgSlug && !!repoSlug && can(repoRole, 'repo.write')
+  const canForceRepoLock = can(repoRole, 'lock.force')
+  const repoMemberNames = new Map(
+    (repoMembersQuery.data?.items ?? []).map((member) => [member.userId, member.displayName]),
+  )
 
   useEffect(() => {
     try {
@@ -261,6 +277,11 @@ export function AppShell() {
     setOrgMenuOpen(false)
     setOrgSubOpen(false)
   }, [location.pathname, location.search])
+
+  useEffect(() => {
+    setRepoUploadOpen(false)
+    setRepoLocksOpen(false)
+  }, [location.pathname])
 
   const notAuthed =
     meQuery.isError && meQuery.error instanceof ApiError && meQuery.error.status === 401
@@ -438,20 +459,34 @@ export function AppShell() {
     : activeOrgSlug && activeRepos[0]
       ? `/${activeOrgSlug}/${activeRepos[0].slug}`
       : '/'
-  const repoCompact = locationSearch.get('layout') === 'compact'
-  const buildRepoHref = (patch: Record<string, string | null>) => {
-    if (!orgSlug || !repoSlug) return '/'
-    const next = new URLSearchParams(location.search)
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null || value === '') next.delete(key)
-      else next.set(key, value)
-    }
-    const query = next.toString()
-    return `/${orgSlug}/${repoSlug}${query ? `?${query}` : ''}`
-  }
   const memberCount = popoverMembersQuery.data?.items.length
   const hasOrgContext = !!(orgSlug || activeOrgSlug)
   const orgSettingsHref = hasOrgContext ? `/${orgSlug ?? activeOrgSlug}?tab=settings` : '/settings'
+
+  const handleRepoCopy = async () => {
+    if (!orgSlug || !repoSlug) return
+    try {
+      await navigator.clipboard.writeText(`${orgSlug}/${repoSlug}`)
+      toast.success('已复制仓库路径')
+    } catch {
+      toast.error('复制失败')
+    }
+  }
+
+  const handleRepoRefresh = () => {
+    if (!orgSlug || !repoSlug) return
+    for (const key of [
+      ['repo', orgSlug, repoSlug],
+      ['tree', orgSlug, repoSlug],
+      ['commits', orgSlug, repoSlug],
+      ['diff', orgSlug, repoSlug],
+      ['submissions', orgSlug, repoSlug],
+      ['locks', orgSlug, repoSlug],
+    ] as const) {
+      void queryClient.invalidateQueries({ queryKey: [...key] })
+    }
+    toast.success('已刷新仓库数据')
+  }
 
   const clampSidebarWidth = (width: number) =>
     Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width))
@@ -603,6 +638,17 @@ export function AppShell() {
             </span>
             {overviewMatch ? (
               <div className="ds-side-actions">
+                {canUploadRepo && (
+                  <button
+                    type="button"
+                    className="ds-side-head-btn"
+                    onClick={() => setRepoUploadOpen(true)}
+                    aria-label="上传资源并提交"
+                    title="上传资源并提交"
+                  >
+                    <Upload size={15} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="ds-side-head-btn"
@@ -625,32 +671,26 @@ export function AppShell() {
                     <button
                       type="button"
                       className="ds-side-head-btn"
-                      aria-label="切换仓库视图与布局"
-                      title="视图与布局"
+                      aria-label="更多仓库操作"
+                      title="更多操作"
                     >
                       <MoreHorizontal size={16} />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuItem onSelect={() => navigate(buildRepoHref({ tab: null }))}>
-                      <LayoutGrid size={13} /> 素材库
+                  <DropdownMenuContent align="end" className="w-52">
+                    {canUploadRepo && (
+                      <DropdownMenuItem onSelect={() => setRepoUploadOpen(true)}>
+                        <Upload size={13} /> 上传资源并提交…
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onSelect={() => setRepoLocksOpen(true)}>
+                      <Lock size={13} /> 管理文件锁…
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => navigate(buildRepoHref({ tab: 'overview' }))}>
-                      <Boxes size={13} /> 概览
+                    <DropdownMenuItem onSelect={() => void handleRepoCopy()}>
+                      <Copy size={13} /> 复制仓库路径
                     </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() => navigate(buildRepoHref({ tab: 'revisions' }))}
-                    >
-                      <GitBranch size={13} /> 修订记录
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        navigate(buildRepoHref({ layout: repoCompact ? null : 'compact' }))
-                      }
-                    >
-                      <List size={13} /> 紧凑视图
-                      {repoCompact && <Check size={13} style={{ marginLeft: 'auto' }} />}
+                    <DropdownMenuItem onSelect={handleRepoRefresh}>
+                      <RefreshCw size={13} /> 刷新仓库数据
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -901,6 +941,27 @@ export function AppShell() {
           <Outlet />
         </div>
       </div>
+
+      {overviewMatch && orgSlug && repoSlug && (
+        <>
+          <RepoUploadDialog
+            open={repoUploadOpen}
+            onOpenChange={setRepoUploadOpen}
+            org={orgSlug}
+            repo={repoSlug}
+          />
+          <LocksDialog
+            open={repoLocksOpen}
+            onOpenChange={setRepoLocksOpen}
+            org={orgSlug}
+            repo={repoSlug}
+            canWrite={canUploadRepo}
+            canForce={canForceRepoLock}
+            currentUserId={user.id}
+            memberNames={repoMemberNames}
+          />
+        </>
+      )}
 
       <SearchEverywhere open={searchOpen} onClose={() => setSearchOpen(false)} />
       <TokenDialog open={tokensOpen} onOpenChange={setTokensOpen} />

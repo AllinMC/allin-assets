@@ -9,9 +9,12 @@ import {
   FolderKanban,
   GitBranch,
   Inbox,
+  LayoutGrid,
+  List,
   Lock,
   Music,
   Search,
+  Upload,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
@@ -33,11 +36,16 @@ import {
   MagicCard,
   NumberTicker,
   ShimmerButton,
+  cn,
 } from '@allin-assets/ui'
 import { formatBytes, formatTime, isTextPath, previewKind } from '@/lib/format'
-import { ROLE_LABEL } from '@/lib/permissions'
+import { ROLE_LABEL, can } from '@/lib/permissions'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, type AssetCat } from '@/lib/repo-explorer'
+import { useAssetSelection } from '@/lib/use-asset-selection'
 import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
+import { AssetContextMenu } from '@/components/repo/asset-context-menu'
+import { LocksDialog } from '@/components/repo/locks-dialog'
+import { RepoUploadDialog } from '@/components/repo/repo-upload-dialog'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
 const WORKSPACE_QUERY_KEYS = ['view', 'dir', 'file', 'rev', 'commit', 'submission', 'cat']
@@ -87,6 +95,8 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
   const compact = searchParams.get('layout') === 'compact'
   const [assetQuery, setAssetQuery] = useState('')
   const [category, setCategory] = useState<'all' | AssetCat>('all')
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [locksOpen, setLocksOpen] = useState(false)
 
   const repoQuery = useQuery({
     queryKey: ['repo', org, repo],
@@ -124,6 +134,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
     queryFn: () => api.members(org),
     enabled: !!org,
   })
+  const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me })
   const entries = treeQuery.data?.entries ?? EMPTY_ENTRIES
   const revisions = commitsQuery.data?.items ?? []
   const submissions = submissionsQuery.data?.items ?? []
@@ -155,12 +166,23 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
       return true
     })
   }, [entries, assetQuery, category])
-  const visibleEntries = filteredEntries.slice(0, 24)
+  const visibleEntries = useMemo(() => filteredEntries.slice(0, 24), [filteredEntries])
+  const selection = useAssetSelection({
+    orderedPaths: visibleEntries.map((entry) => entry.path),
+    resetKey: `${tab}|${category}|${assetQuery.trim()}|${compact}`,
+  })
 
   const tabHref = (next: RepoTab) => {
     const nextParams = new URLSearchParams(searchParams)
     if (next === 'assets') nextParams.delete('tab')
     else nextParams.set('tab', next)
+    const query = nextParams.toString()
+    return `/${org}/${repo}${query ? `?${query}` : ''}`
+  }
+  const layoutHref = (nextCompact: boolean) => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (nextCompact) nextParams.set('layout', 'compact')
+    else nextParams.delete('layout')
     const query = nextParams.toString()
     return `/${org}/${repo}${query ? `?${query}` : ''}`
   }
@@ -204,6 +226,8 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
 
   const repoData = repoQuery.data.repo
   const orgData = orgQuery.data
+  const canWrite = can(orgData.role, 'repo.write')
+  const canForceLock = can(orgData.role, 'lock.force')
   const pendingCount = submissions.filter((item) => item.status === 'in_review').length
   const totalBytes = entries.reduce((sum, entry) => sum + entry.size, 0)
   const pathPackages = new Set(
@@ -215,6 +239,12 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
   const latestCommit = revisions.find((revision) => revision.number === latest) ?? revisions[0]
   const workspaceHref = `/${org}/${repo}/assets`
   const fileHref = (path: string) => `${workspaceHref}?view=files&file=${encodeURIComponent(path)}`
+  const selectedEntries = selection.selectedPaths
+    .map((path) => entries.find((entry) => entry.path === path) ?? null)
+    .filter((entry): entry is TreeEntry => entry !== null)
+  const contextPrimaryEntry = selection.activePath
+    ? (entries.find((entry) => entry.path === selection.activePath) ?? null)
+    : null
 
   return (
     <main className="ide-center">
@@ -293,17 +323,47 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                 <div className="rp-toolbar">
                   <div>
                     <h2>仓库内容</h2>
-                    <p>按分类筛选素材，查看路径与大小，并直接打开到资源管理器。</p>
+                    <p>按分类筛选素材，点击选择、Ctrl/⌘ 点选、Shift 连选，右键打开操作菜单。</p>
                   </div>
-                  <label className="rp-search">
-                    <Search size={14} />
-                    <input
-                      value={assetQuery}
-                      onChange={(event) => setAssetQuery(event.target.value)}
-                      placeholder="搜索素材…"
-                      aria-label="搜索素材"
-                    />
-                  </label>
+                  <div className="rp-toolbar-right">
+                    <label className="rp-search">
+                      <Search size={14} />
+                      <input
+                        value={assetQuery}
+                        onChange={(event) => setAssetQuery(event.target.value)}
+                        placeholder="搜索素材…"
+                        aria-label="搜索素材"
+                      />
+                    </label>
+                    <div className="rp-toolbar-actions">
+                      <div className="rp-view-switch" role="group" aria-label="素材视图">
+                        <Link
+                          to={layoutHref(false)}
+                          className={cn('rp-view-btn', !compact && 'on')}
+                          aria-current={!compact ? 'true' : undefined}
+                        >
+                          <LayoutGrid size={13} /> 卡片
+                        </Link>
+                        <Link
+                          to={layoutHref(true)}
+                          className={cn('rp-view-btn', compact && 'on')}
+                          aria-current={compact ? 'true' : undefined}
+                        >
+                          <List size={13} /> 紧凑
+                        </Link>
+                      </div>
+                      {canWrite && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="rp-toolbar-upload"
+                          onClick={() => setUploadOpen(true)}
+                        >
+                          <Upload size={13} /> 上传资源
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                 </div>
                 <div className="rp-filter-row" aria-label="素材分类">
                   <span className="rp-filter-label">分类</span>
@@ -330,6 +390,24 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                     </button>
                   ))}
                 </div>
+                {entries.length > 0 && (
+                  <div className="rp-select-hint">
+                    {selection.selectedPaths.length > 0 ? (
+                      <>
+                        已选择 <b>{selection.selectedPaths.length}</b> 项
+                        <button
+                          type="button"
+                          className="rp-select-clear"
+                          onClick={selection.clearSelection}
+                        >
+                          清除选择
+                        </button>
+                      </>
+                    ) : (
+                      '点击选择 · Ctrl/⌘ 点选 · Shift 连选 · ⌘A 全选 · 右键操作'
+                    )}
+                  </div>
+                )}
                 <div className="rp-section-head">
                   <div>
                     <h2>{category === 'all' ? '全部素材' : CATEGORY_META[category].label}</h2>
@@ -346,10 +424,17 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
               {entries.length === 0 ? (
                 <BlurFade delay={0.06}>
                   <div className="rp-empty">
-                    <p>这个仓库还没有素材。进入仓库资源上传第一个文件，创建首个修订。</p>
-                    <Button asChild size="sm">
-                      <Link to={workspaceHref}>进入仓库资源</Link>
-                    </Button>
+                    <p>这个仓库还没有素材。上传资源并提交审批，评审合并后生成首个修订。</p>
+                    <div className="rp-empty-actions">
+                      {canWrite && (
+                        <Button type="button" size="sm" onClick={() => setUploadOpen(true)}>
+                          <Upload size={13} /> 上传并提交
+                        </Button>
+                      )}
+                      <Button asChild size="sm" variant={canWrite ? 'outline' : 'default'}>
+                        <Link to={workspaceHref}>进入仓库资源</Link>
+                      </Button>
+                    </div>
                   </div>
                 </BlurFade>
               ) : filteredEntries.length === 0 ? (
@@ -358,11 +443,34 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                 </BlurFade>
               ) : compact ? (
                 <BlurFade delay={0.06}>
-                  <div className="rp-compact-list">
+                  <div
+                    className="rp-compact-list"
+                    role="listbox"
+                    aria-label="素材列表"
+                    aria-multiselectable="true"
+                  >
                     {visibleEntries.map((entry) => {
                       const cat = categoryOf(entry.path)
+                      const selected = selection.selectedPaths.includes(entry.path)
                       return (
-                        <div className="rp-compact-row" key={entry.path}>
+                        <div
+                          className={cn('rp-compact-row', selected && 'selected')}
+                          key={entry.path}
+                          role="option"
+                          aria-selected={selected}
+                          tabIndex={0}
+                          onClick={(event) => selection.selectItem(entry.path, event)}
+                          onContextMenu={(event) => selection.openContextMenu(entry.path, event)}
+                          onDoubleClick={() => navigate(fileHref(entry.path))}
+                          onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return
+                            if (event.key === 'Enter') navigate(fileHref(entry.path))
+                            else if (event.key === ' ') {
+                              event.preventDefault()
+                              selection.selectItem(entry.path)
+                            }
+                          }}
+                        >
                           <span className="rp-compact-icon">
                             <AssetGlyph path={entry.path} size={18} />
                           </span>
@@ -382,13 +490,35 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                   </div>
                 </BlurFade>
               ) : (
-                <div className="rp-card-grid">
+                <div
+                  className="rp-card-grid"
+                  role="listbox"
+                  aria-label="素材卡片"
+                  aria-multiselectable="true"
+                >
                   {visibleEntries.map((entry, index) => {
                     const cat = categoryOf(entry.path)
                     const locked = lockedPaths.has(entry.path)
+                    const selected = selection.selectedPaths.includes(entry.path)
                     return (
                       <BlurFade key={entry.path} delay={Math.min(index * 0.025, 0.2)}>
-                        <article className="rp-card">
+                        <article
+                          className={cn('rp-card', selected && 'selected')}
+                          role="option"
+                          aria-selected={selected}
+                          tabIndex={0}
+                          onClick={(event) => selection.selectItem(entry.path, event)}
+                          onContextMenu={(event) => selection.openContextMenu(entry.path, event)}
+                          onDoubleClick={() => navigate(fileHref(entry.path))}
+                          onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return
+                            if (event.key === 'Enter') navigate(fileHref(entry.path))
+                            else if (event.key === ' ') {
+                              event.preventDefault()
+                              selection.selectItem(entry.path)
+                            }
+                          }}
+                        >
                           <div className="rp-card-media">
                             <span className="rp-card-glyph">
                               <AssetGlyph path={entry.path} size={48} />
@@ -664,6 +794,41 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
           )}
         </div>
       </div>
+
+      <AssetContextMenu
+        open={!!selection.contextMenu}
+        x={selection.contextMenu?.x ?? 0}
+        y={selection.contextMenu?.y ?? 0}
+        org={org}
+        repo={repo}
+        entries={selectedEntries}
+        primaryEntry={contextPrimaryEntry}
+        mode="overview"
+        onOpen={() => {
+          if (contextPrimaryEntry) navigate(fileHref(contextPrimaryEntry.path))
+        }}
+        onLock={() => setLocksOpen(true)}
+        onClearSelection={selection.clearSelection}
+        onClose={selection.closeContextMenu}
+      />
+      <LocksDialog
+        open={locksOpen}
+        onOpenChange={setLocksOpen}
+        org={org}
+        repo={repo}
+        selectedPath={contextPrimaryEntry?.path ?? null}
+        canWrite={canWrite}
+        canForce={canForceLock}
+        currentUserId={meQuery.data?.user.id}
+        memberNames={memberNames}
+      />
+      <RepoUploadDialog
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        org={org}
+        repo={repo}
+        onCreated={selection.clearSelection}
+      />
     </main>
   )
 }
