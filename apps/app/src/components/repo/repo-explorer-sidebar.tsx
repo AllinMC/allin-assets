@@ -13,7 +13,14 @@ const EMPTY_DIFF: DiffEntry[] = []
 /** 仓库工作台左侧统一侧栏：目录树 / 分类（复用外壳的唯一侧栏/抽屉） */
 export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const dirParam = searchParams.get('dir') ?? ''
+  const fileParam = searchParams.get('file')
+  const dirParam =
+    searchParams.get('dir') ||
+    (fileParam
+      ? fileParam.includes('/')
+        ? fileParam.slice(0, fileParam.lastIndexOf('/'))
+        : ''
+      : '')
   const catParam = parseCategory(searchParams.get('cat'))
   const revParamRaw = searchParams.get('rev')
   const revParam = revParamRaw ? Number(revParamRaw) : undefined

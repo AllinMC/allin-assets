@@ -12,7 +12,14 @@ interface RepoBody {
 
 interface TreeBody {
   revision: number
-  entries: { path: string; kind: string; sha256: string; size: number }[]
+  entries: {
+    path: string
+    kind: string
+    sha256: string
+    size: number
+    createdAt?: string
+    modifiedAt?: string
+  }[]
 }
 
 async function setupOrg() {
@@ -199,5 +206,88 @@ describe('资产仓库', () => {
       headers: { cookie: owner },
     })
     expect(badRev.status).toBe(422)
+  })
+
+  it('路径树：按修订历史计算创建 / 修改时间', async () => {
+    const { app, db, owner } = await setupOrg()
+    await postJson(
+      app,
+      '/api/v1/orgs/studio/repos',
+      { slug: 'props', name: 'Props' },
+      { cookie: owner },
+    )
+
+    const org = db.select().from(orgs).where(eq(orgs.slug, 'studio')).get()!
+    const repo = getRepoBySlug(db, org.id, 'props')!
+    const r1 = {
+      id: newId(),
+      repoId: repo.id,
+      number: 1,
+      message: 'r1',
+      authorId: newId(),
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }
+    const r2 = {
+      id: newId(),
+      repoId: repo.id,
+      number: 2,
+      message: 'r2',
+      authorId: newId(),
+      createdAt: '2026-01-02T00:00:00.000Z',
+    }
+    const r3 = {
+      id: newId(),
+      repoId: repo.id,
+      number: 3,
+      message: 'r3',
+      authorId: newId(),
+      createdAt: '2026-01-03T00:00:00.000Z',
+    }
+    db.insert(revisions).values([r1, r2, r3]).run()
+    db.insert(treeEntries)
+      .values([
+        { revisionId: r1.id, path: 'readme.txt', kind: 'file', sha256: 'a'.repeat(64), size: 5 },
+        {
+          revisionId: r1.id,
+          path: 'textures/wood.png',
+          kind: 'file',
+          sha256: 'b'.repeat(64),
+          size: 10,
+        },
+        { revisionId: r2.id, path: 'readme.txt', kind: 'file', sha256: 'a'.repeat(64), size: 5 },
+        {
+          revisionId: r2.id,
+          path: 'textures/wood.png',
+          kind: 'file',
+          sha256: 'c'.repeat(64),
+          size: 11,
+        },
+        { revisionId: r2.id, path: 'notes/new.txt', kind: 'file', sha256: 'd'.repeat(64), size: 3 },
+        { revisionId: r3.id, path: 'readme.txt', kind: 'file', sha256: 'a'.repeat(64), size: 5 },
+        {
+          revisionId: r3.id,
+          path: 'textures/wood.png',
+          kind: 'file',
+          sha256: 'c'.repeat(64),
+          size: 11,
+        },
+        { revisionId: r3.id, path: 'notes/new.txt', kind: 'file', sha256: 'd'.repeat(64), size: 3 },
+      ])
+      .run()
+    db.update(repos).set({ nextRevision: 4 }).where(eq(repos.id, repo.id)).run()
+
+    const res = await app.request('/api/v1/orgs/studio/repos/props/tree', {
+      headers: { cookie: owner },
+    })
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as TreeBody
+    const byPath = new Map(body.entries.map((entry) => [entry.path, entry]))
+    expect(byPath.size).toBe(3)
+    expect(byPath.get('readme.txt')?.createdAt).toBe('2026-01-01T00:00:00.000Z')
+    expect(byPath.get('readme.txt')?.modifiedAt).toBe('2026-01-01T00:00:00.000Z')
+    expect(byPath.get('textures/wood.png')?.createdAt).toBe('2026-01-01T00:00:00.000Z')
+    expect(byPath.get('textures/wood.png')?.modifiedAt).toBe('2026-01-02T00:00:00.000Z')
+    expect(byPath.get('notes/new.txt')?.createdAt).toBe('2026-01-02T00:00:00.000Z')
+    expect(byPath.get('notes/new.txt')?.modifiedAt).toBe('2026-01-02T00:00:00.000Z')
   })
 })

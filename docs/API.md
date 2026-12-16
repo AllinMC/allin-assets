@@ -54,7 +54,7 @@
 - **GET** `/api/v1/orgs/{org}/repos`：仓库列表 → `{ items: [{ id, orgId, slug, name, latestRevision }] }`。
 - **POST** `/api/v1/orgs/{org}/repos`：`{ slug, name }` 创建仓库（需要 `repo.create`；slug 冲突 409）→ `{ repo }` 201。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}`：仓库信息 → `{ repo }`（含 `latestRevision`，0 = 尚无修订）。
-- **GET** `/api/v1/orgs/{org}/repos/{repo}/tree?rev=&path=`：某修订的路径树（`rev` 缺省最新；`path` 按目录 / 文件过滤；空仓库返回 `revision: 0`）→ `{ revision, entries: [{ path, kind, sha256, size }] }`。
+- **GET** `/api/v1/orgs/{org}/repos/{repo}/tree?rev=&path=`：某修订的路径树（`rev` 缺省最新；`path` 按目录 / 文件过滤；空仓库返回 `revision: 0`）→ `{ revision, entries: [{ path, kind, sha256, size, createdAt, modifiedAt }] }`；`createdAt` 为路径在当前历史中首次出现时间，`modifiedAt` 为内容（sha256）最后一次变化时间，均基于目标修订及之前的修订历史计算。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}/commits?limit=`：修订历史（按修订号倒序，默认 50、最大 200）→ `{ items: [{ id, repoId, number, message, authorId, createdAt }] }`。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}/commits/{rev}`：单个修订 → `{ revision }`。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}/diff?from=&to=`：两个修订间的差异（缺省 from = to - 1、to = 最新；修订 0 视为空树）→ `{ from, to, entries: [{ path, action: "add"|"modify"|"delete", before, after }] }`。

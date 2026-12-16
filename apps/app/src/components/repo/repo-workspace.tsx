@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   ArrowUpDown,
   ChevronDown,
   Copy,
@@ -15,7 +17,7 @@ import {
   RefreshCw,
   Upload,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, objectUrl, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
@@ -62,6 +64,7 @@ import {
 } from '@/components/repo/repo-files-view'
 import { RepoReviewView } from '@/components/repo/repo-review-view'
 import {
+  buildRepoListing,
   CATEGORY_KEYS,
   CATEGORY_META,
   categoryOf,
@@ -84,6 +87,10 @@ function dirname(path: string): string {
 
 function basename(path: string): string {
   return path.split('/').pop() ?? path
+}
+
+function formatOptionalTime(value?: string | null): string {
+  return value ? formatTime(value) : '—'
 }
 
 /** 仓库工作台（桌面端 / Web）：资源管理器（目录 / 分类 / 多视图 / 预览）+ 版本管理（修订 / 变更 / 历史 / 审批） */
@@ -126,9 +133,10 @@ export function RepoWorkspace() {
   })
 
   const viewParam = searchParams.get('view')
-  const dirParam = searchParams.get('dir') ?? ''
   const catParam = parseCategory(searchParams.get('cat'))
   const fileParam = searchParams.get('file')
+  // 深链可能只带 file：自动定位到文件所在目录，避免当前目录列表里看不到选中项
+  const dirParam = searchParams.get('dir') || (fileParam ? dirname(fileParam) : '')
   const revParamRaw = searchParams.get('rev')
   const revParam = revParamRaw ? Number(revParamRaw) : undefined
   const commitParamRaw = searchParams.get('commit')
@@ -198,6 +206,15 @@ export function RepoWorkspace() {
   const [commitSelectedPath, setCommitSelectedPath] = useState<string | null>(null)
   const [commitDialogOpen, setCommitDialogOpen] = useState(false)
 
+  const navKey = `${orgSlug}/${repoSlug}`
+  const [navState, setNavState] = useState<{ key: string; stack: string[]; pos: number }>({
+    key: navKey,
+    stack: [dirParam],
+    pos: 0,
+  })
+  const pendingNavRef = useRef<{ dir: string; pos: number } | null>(null)
+  const nav = navState.key === navKey ? navState : { key: navKey, stack: [dirParam], pos: 0 }
+
   const commitDetail = commitDetailRev
     ? (revisions.find((item) => item.number === commitDetailRev) ?? null)
     : null
@@ -220,6 +237,33 @@ export function RepoWorkspace() {
     else if (viewParam === 'files') setDrawerTab('changes')
   }, [viewParam])
 
+  // 目录切换时维护 Windows 资源管理器式的前进 / 后退历史
+  useEffect(() => {
+    if (catParam) return
+    const pending = pendingNavRef.current
+    if (pending) {
+      pendingNavRef.current = null
+      setNavState((state) => {
+        const current = state.key === navKey ? state : { key: navKey, stack: [dirParam], pos: 0 }
+        return {
+          key: navKey,
+          stack: current.stack,
+          pos: Math.min(pending.pos, current.stack.length - 1),
+        }
+      })
+      return
+    }
+    setNavState((state) => {
+      const current = state.key === navKey ? state : { key: navKey, stack: [dirParam], pos: 0 }
+      if (current.stack[current.pos] === dirParam) return state.key === navKey ? state : current
+      return {
+        key: navKey,
+        stack: [...current.stack.slice(0, current.pos + 1), dirParam],
+        pos: current.pos + 1,
+      }
+    })
+  }, [catParam, dirParam, navKey])
+
   const consumePendingFiles = useCallback(() => setPendingUploadFiles([]), [])
 
   const searchTerm = searchQuery.trim().toLowerCase()
@@ -235,20 +279,53 @@ export function RepoWorkspace() {
     return files
   }, [entries, catParam, dirParam, searchTerm])
 
-  const sortedFiles = useMemo(() => {
+  const revisionTime = revisions.find((item) => item.number === viewRev)?.createdAt ?? null
+
+  const listing = useMemo(() => {
+    if (catParam || searchTerm) return { folders: [], files: visibleFiles }
+    return buildRepoListing(entries, dirParam)
+  }, [catParam, dirParam, entries, searchTerm, visibleFiles])
+
+  const sortedListing = useMemo(() => {
     const order = sortDir === 'asc' ? 1 : -1
-    const files = [...visibleFiles]
+    const timeOf = (value?: string | null) => value ?? revisionTime ?? ''
+
+    const files = [...listing.files]
     files.sort((a, b) => {
       let diff = 0
-      if (sortKey === 'name') diff = basename(a.path).localeCompare(basename(b.path), 'zh-CN')
-      else if (sortKey === 'size') diff = a.size - b.size
-      else if (sortKey === 'type')
+      if (sortKey === 'name') {
+        diff = basename(a.path).localeCompare(basename(b.path), 'zh-CN')
+      } else if (sortKey === 'size') {
+        diff = a.size - b.size
+      } else if (sortKey === 'type') {
         diff = fileTypeLabel(a.path).localeCompare(fileTypeLabel(b.path), 'zh-CN')
+      } else if (sortKey === 'date') {
+        diff = timeOf(a.modifiedAt).localeCompare(timeOf(b.modifiedAt))
+      } else if (sortKey === 'created') {
+        diff = (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
+      }
       if (diff === 0) diff = a.path.localeCompare(b.path)
       return diff * order
     })
-    return files
-  }, [visibleFiles, sortKey, sortDir])
+
+    const folders = [...listing.folders]
+    folders.sort((a, b) => {
+      let diff = 0
+      if (sortKey === 'name') {
+        diff = a.name.localeCompare(b.name, 'zh-CN')
+      } else if (sortKey === 'size') {
+        diff = (a.size ?? 0) - (b.size ?? 0)
+      } else if (sortKey === 'date') {
+        diff = timeOf(a.modifiedAt).localeCompare(timeOf(b.modifiedAt))
+      } else if (sortKey === 'created') {
+        diff = (a.createdAt ?? '').localeCompare(b.createdAt ?? '')
+      }
+      if (diff === 0) diff = a.path.localeCompare(b.path)
+      return diff * order
+    })
+
+    return { folders, files }
+  }, [listing, revisionTime, sortDir, sortKey])
 
   const updateParams = (patch: Record<string, string | number | null | undefined>) => {
     const next = new URLSearchParams(searchParams)
@@ -259,7 +336,10 @@ export function RepoWorkspace() {
     setSearchParams(next)
   }
 
-  const orderedPaths = useMemo(() => sortedFiles.map((entry) => entry.path), [sortedFiles])
+  const orderedPaths = useMemo(
+    () => sortedListing.files.map((entry) => entry.path),
+    [sortedListing],
+  )
   const selection = useAssetSelection({
     orderedPaths,
     primaryPath: fileParam,
@@ -333,7 +413,6 @@ export function RepoWorkspace() {
   const viewerEntry = viewerPath
     ? (entries.find((entry) => entry.path === viewerPath) ?? null)
     : null
-  const revisionTime = revisions.find((item) => item.number === viewRev)?.createdAt ?? null
   const existingPaths = new Set((latestTreeQuery.data?.entries ?? []).map((entry) => entry.path))
   const selectedLock = selectedEntry
     ? (locks.find((lock) => lock.path === selectedEntry.path) ?? null)
@@ -349,6 +428,26 @@ export function RepoWorkspace() {
   const selectDir = (path: string) => {
     updateParams({ cat: null, dir: path || null, file: null })
     setSearchQuery('')
+  }
+
+  const goHistory = (position: number) => {
+    if (position < 0 || position >= nav.stack.length) return
+    const target = nav.stack[position] ?? ''
+    if (target === dirParam) {
+      setNavState({ key: navKey, stack: nav.stack, pos: position })
+      setSearchQuery('')
+      return
+    }
+    pendingNavRef.current = { dir: target, pos: position }
+    updateParams({ cat: null, dir: target || null, file: null })
+    setSearchQuery('')
+  }
+
+  const goBack = () => goHistory(nav.pos - 1)
+  const goForward = () => goHistory(nav.pos + 1)
+  const goUp = () => {
+    if (catParam || !dirParam) return
+    selectDir(dirname(dirParam))
   }
 
   const jumpToFile = (path: string) => {
@@ -473,6 +572,38 @@ export function RepoWorkspace() {
       <div className="ide-explorer">
         <div className="ide-explorer-main">
           <div className="ws-topbar">
+            <div className="win-nav-btns">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={goBack}
+                disabled={!!catParam || nav.pos <= 0}
+                aria-label="后退"
+              >
+                <ArrowLeft size={14} />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={goForward}
+                disabled={!!catParam || nav.pos >= nav.stack.length - 1}
+                aria-label="前进"
+              >
+                <ArrowRight size={14} />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={goUp}
+                disabled={!!catParam || !dirParam}
+                aria-label="上一级"
+              >
+                <ArrowUp size={14} />
+              </Button>
+            </div>
             <div className="win-address ws-address">
               {catParam ? (
                 <LayoutGrid size={13} className="win-address-ic" />
@@ -615,6 +746,7 @@ export function RepoWorkspace() {
                 >
                   <DropdownMenuRadioItem value="name">名称</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="date">修改日期</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="created">创建日期</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="type">类型</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="size">大小</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
@@ -633,7 +765,7 @@ export function RepoWorkspace() {
               {[
                 { value: 'thumb' as const, label: '缩略图视图', icon: ImageIcon },
                 { value: 'icon' as const, label: '图标视图', icon: LayoutGrid },
-                { value: 'list' as const, label: '列表视图', icon: List },
+                { value: 'list' as const, label: '详细信息视图', icon: List },
               ].map((item) => {
                 const IconComp = item.icon
                 const active = viewMode === item.value
@@ -669,7 +801,7 @@ export function RepoWorkspace() {
                   </Button>
                 )}
               </div>
-            ) : visibleFiles.length === 0 ? (
+            ) : sortedListing.files.length === 0 && sortedListing.folders.length === 0 ? (
               <div className="ide-diff-empty" style={{ gap: 8 }}>
                 <div>{searchTerm ? '没有匹配的素材' : '这个路径 / 分类下暂无素材'}</div>
                 <div className="ide-hint">
@@ -683,14 +815,14 @@ export function RepoWorkspace() {
                 <RepoFileGrid
                   org={orgSlug}
                   repo={repoSlug}
-                  folders={[]}
-                  files={sortedFiles}
+                  folders={sortedListing.folders}
+                  files={sortedListing.files}
                   selectedPath={selectedEntry?.path ?? null}
                   selectedPaths={selection.selectedPaths}
                   statusByPath={statusByPath}
                   lockedPaths={lockedPaths}
                   relativeTo={relativeTo}
-                  onOpenFolder={() => {}}
+                  onOpenFolder={selectDir}
                   onSelectFile={selection.selectItem}
                   onOpenFile={(path) => setViewerPath(path)}
                   onContextMenu={selection.openContextMenu}
@@ -701,12 +833,14 @@ export function RepoWorkspace() {
                 <RepoFileIcons
                   org={orgSlug}
                   repo={repoSlug}
-                  files={sortedFiles}
+                  folders={sortedListing.folders}
+                  files={sortedListing.files}
                   selectedPath={selectedEntry?.path ?? null}
                   selectedPaths={selection.selectedPaths}
                   statusByPath={statusByPath}
                   lockedPaths={lockedPaths}
                   relativeTo={relativeTo}
+                  onOpenFolder={selectDir}
                   onSelectFile={selection.selectItem}
                   onOpenFile={(path) => setViewerPath(path)}
                   onContextMenu={selection.openContextMenu}
@@ -715,8 +849,8 @@ export function RepoWorkspace() {
             ) : (
               <div className="win-table-wrap">
                 <RepoFileTable
-                  folders={[]}
-                  files={sortedFiles}
+                  folders={sortedListing.folders}
+                  files={sortedListing.files}
                   selectedPath={selectedEntry?.path ?? null}
                   selectedPaths={selection.selectedPaths}
                   statusByPath={statusByPath}
@@ -726,7 +860,7 @@ export function RepoWorkspace() {
                   onSort={handleSort}
                   relativeTo={relativeTo}
                   revisionTime={revisionTime}
-                  onOpenFolder={() => {}}
+                  onOpenFolder={selectDir}
                   onSelectFile={selection.selectItem}
                   onOpenFile={(path) => setViewerPath(path)}
                   onContextMenu={selection.openContextMenu}
@@ -772,7 +906,11 @@ export function RepoWorkspace() {
                         { label: '大小', value: formatBytes(selectedEntry.size) },
                         {
                           label: '修改日期',
-                          value: revisionTime ? formatTime(revisionTime) : '—',
+                          value: formatOptionalTime(selectedEntry.modifiedAt ?? revisionTime),
+                        },
+                        {
+                          label: '创建日期',
+                          value: formatOptionalTime(selectedEntry.createdAt),
                         },
                         { label: '修订', value: `r${viewRev}` },
                         { label: 'SHA-256', value: `${selectedEntry.sha256.slice(0, 16)}…` },

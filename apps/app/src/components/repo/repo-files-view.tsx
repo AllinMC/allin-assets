@@ -9,10 +9,17 @@ import { FileTypeIcon } from '@/components/repo/file-type-icon'
 export interface RepoFolderEntry {
   path: string
   name: string
+  createdAt?: string
+  modifiedAt?: string
+  size?: number
 }
 
-export type RepoSortKey = 'name' | 'date' | 'type' | 'size'
+export type RepoSortKey = 'name' | 'date' | 'created' | 'type' | 'size'
 export type RepoSortDir = 'asc' | 'desc'
+
+function formatDateValue(value?: string | null): string {
+  return value ? formatTime(value) : '—'
+}
 
 function displayName(path: string, relativeTo?: string): string {
   if (relativeTo !== undefined) {
@@ -147,7 +154,6 @@ export function RepoFileTable({
   onContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
 }) {
   const selectedSet = new Set(selectedPaths ?? (selectedPath ? [selectedPath] : []))
-  const dateLabel = revisionTime ? formatTime(revisionTime) : '—'
   const sortIcon = (key: RepoSortKey) =>
     sortKey === key ? (
       sortDir === 'asc' ? (
@@ -173,6 +179,7 @@ export function RepoFileTable({
       <div className="win-thead">
         {header('name', '名称', 'win-col-name')}
         {header('date', '修改日期', 'win-col-date')}
+        {header('created', '创建日期', 'win-col-created')}
         {header('type', '类型', 'win-col-type')}
         {header('size', '大小', 'win-col-size')}
       </div>
@@ -188,7 +195,10 @@ export function RepoFileTable({
               <FileTypeIcon folder size={16} />
               <span className="win-name-text">{displayName(folder.path, relativeTo)}</span>
             </span>
-            <span className="win-cell win-col-date">{dateLabel}</span>
+            <span className="win-cell win-col-date">
+              {formatDateValue(folder.modifiedAt ?? revisionTime)}
+            </span>
+            <span className="win-cell win-col-created">{formatDateValue(folder.createdAt)}</span>
             <span className="win-cell win-col-type">文件夹</span>
             <span className="win-cell win-col-size" />
           </button>
@@ -219,7 +229,10 @@ export function RepoFileTable({
                   </Badge>
                 )}
               </span>
-              <span className="win-cell win-col-date">{dateLabel}</span>
+              <span className="win-cell win-col-date">
+                {formatDateValue(entry.modifiedAt ?? revisionTime)}
+              </span>
+              <span className="win-cell win-col-created">{formatDateValue(entry.createdAt)}</span>
               <span className="win-cell win-col-type">{fileTypeLabel(entry.path)}</span>
               <span className="win-cell win-col-size">{formatBytes(entry.size)}</span>
             </button>
@@ -237,34 +250,55 @@ export function RepoFileTable({
 export function RepoFileIcons({
   org,
   repo,
+  folders,
   files,
   selectedPath,
   selectedPaths,
   statusByPath,
   lockedPaths,
   relativeTo,
+  onOpenFolder,
   onSelectFile,
   onOpenFile,
   onContextMenu,
 }: {
   org: string
   repo: string
+  folders: RepoFolderEntry[]
   files: TreeEntry[]
   selectedPath: string | null
   selectedPaths?: string[]
   statusByPath: Map<string, ChangeAction>
   lockedPaths?: Set<string>
   relativeTo?: string
+  onOpenFolder: (path: string) => void
   onSelectFile: (path: string, event: ReactMouseEvent<Element>) => void
   onOpenFile?: (path: string) => void
   onContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
 }) {
   const selectedSet = new Set(selectedPaths ?? (selectedPath ? [selectedPath] : []))
-  if (files.length === 0) {
+  if (folders.length === 0 && files.length === 0) {
     return <div className="ide-diff-empty">这个路径 / 分类下暂无素材</div>
   }
   return (
     <div className="ws-icon-grid" role="listbox" aria-label="素材图标" aria-multiselectable="true">
+      {folders.map((folder) => (
+        <button
+          key={`dir:${folder.path}`}
+          type="button"
+          className="ws-icon-card folder"
+          onClick={() => onOpenFolder(folder.path)}
+          title={folder.path}
+        >
+          <div className="ws-icon-thumb ws-icon-folder">
+            <Folder size={30} />
+          </div>
+          <div className="ws-icon-name" title={folder.path}>
+            {displayName(folder.path, relativeTo)}
+          </div>
+          <div className="ws-icon-meta">文件夹</div>
+        </button>
+      ))}
       {files.map((entry) => {
         const status = statusByPath.get(entry.path)
         const active = selectedSet.has(entry.path)

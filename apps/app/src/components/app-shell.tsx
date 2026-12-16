@@ -459,6 +459,11 @@ export function AppShell() {
     : activeOrgSlug && activeRepos[0]
       ? `/${activeOrgSlug}/${activeRepos[0].slug}`
       : '/'
+  const railExplorerHref = repoContextMatch
+    ? `/${orgSlug}/${repoSlug}/assets`
+    : activeOrgSlug && activeRepos[0]
+      ? `/${activeOrgSlug}/${activeRepos[0].slug}/assets`
+      : '/'
   const memberCount = popoverMembersQuery.data?.items.length
   const hasOrgContext = !!(orgSlug || activeOrgSlug)
   const orgSettingsHref = hasOrgContext ? `/${orgSlug ?? activeOrgSlug}?tab=settings` : '/settings'
@@ -562,11 +567,19 @@ export function AppShell() {
           </Link>
           <Link
             to={railRepoHref}
-            className={cn('ds-rail-btn', !!repoContextMatch && 'active')}
+            className={cn('ds-rail-btn', !!overviewMatch && 'active')}
             aria-label="仓库概览"
             title="仓库概览"
           >
             <Boxes size={17} />
+          </Link>
+          <Link
+            to={railExplorerHref}
+            className={cn('ds-rail-btn', !!workspaceMatch && 'active')}
+            aria-label="资源管理器"
+            title="资源管理器"
+          >
+            <FolderOpen size={17} />
           </Link>
           <button
             type="button"

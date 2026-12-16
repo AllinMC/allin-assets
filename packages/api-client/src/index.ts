@@ -90,6 +90,10 @@ export interface TreeEntry {
   kind: string
   sha256: string
   size: number
+  /** 文件首次出现的时间；合成 / 旧接口数据可能缺省 */
+  createdAt?: string
+  /** 文件内容最后一次变更的时间；合成 / 旧接口数据可能缺省 */
+  modifiedAt?: string
 }
 export interface TreeResponse {
   revision: number
