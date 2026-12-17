@@ -63,6 +63,7 @@ import { FilePreview } from '@/components/repo/file-preview'
 import { FileTypeIcon } from '@/components/repo/file-type-icon'
 import { StatusPopover } from '@/components/ide/status-popover'
 import { LocksDialog } from '@/components/repo/locks-dialog'
+import { EditableAddressBar } from '@/components/repo/editable-address-bar'
 import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
 import { RepoCommitView } from '@/components/repo/repo-commit-view'
 import {
@@ -464,6 +465,17 @@ export function RepoWorkspace() {
     setSearchQuery('')
   }
 
+  const jumpAddress = (target: { scope: 'assets' | 'staging'; dir: string }) => {
+    if (target.scope === 'staging') {
+      navigate(
+        `/${orgSlug}/${repoSlug}/staging${target.dir ? `?dir=${encodeURIComponent(target.dir)}` : ''}`,
+      )
+      return
+    }
+    updateParams({ cat: null, dir: target.dir || null, file: null })
+    setSearchQuery('')
+  }
+
   const openFolderContextMenu = (path: string, event: ReactMouseEvent<Element>) => {
     event.preventDefault()
     event.stopPropagation()
@@ -649,6 +661,15 @@ export function RepoWorkspace() {
 
       <div className="ide-explorer">
         <div className="ide-explorer-main">
+          <div className="ws-repo-bar">
+            <RepoBreadcrumb
+              org={orgSlug}
+              repo={repoSlug}
+              repoName={repo.name}
+              destination="workspace"
+            />
+            <span className="ide-grow" />
+          </div>
           <div className="ws-topbar">
             <div className="win-nav-btns">
               <Button
@@ -682,20 +703,15 @@ export function RepoWorkspace() {
                 <ArrowUp size={14} />
               </Button>
             </div>
-            <div
-              className="win-address ws-address"
-              aria-label="地址栏"
+            <EditableAddressBar
+              org={orgSlug}
+              repo={repoSlug}
+              scope="assets"
+              dir={catParam ? '' : dirParam}
+              onJump={jumpAddress}
+              onCopy={() => void copyText(addressPath)}
               title={`当前地址：${addressPath}`}
             >
-              <RepoBreadcrumb
-                org={orgSlug}
-                repo={repoSlug}
-                repoName={repo.name}
-                destination="workspace"
-              />
-              <span className="ws-address-sep" aria-hidden="true">
-                ›
-              </span>
               <div className="ide-crumbs win-crumbs">
                 {catParam ? (
                   <>
@@ -739,16 +755,7 @@ export function RepoWorkspace() {
                   </>
                 )}
               </div>
-              <button
-                type="button"
-                className="ws-address-copy"
-                onClick={() => void copyText(addressPath)}
-                aria-label="复制当前地址"
-                title="复制当前地址"
-              >
-                <Copy size={12} />
-              </button>
-            </div>
+            </EditableAddressBar>
             <span className="ide-grow" />
             {latest > 0 && (
               <DropdownMenu>
