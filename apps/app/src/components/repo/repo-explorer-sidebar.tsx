@@ -15,7 +15,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { api, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
+import { api, type ChangeAction, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
 import { cn } from '@allin-assets/ui'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, parseCategory } from '@/lib/repo-explorer'
 import { can } from '@/lib/permissions'
@@ -25,8 +25,11 @@ import { WorkspaceTree } from '@/components/repo/workspace-tree'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
 const EMPTY_DIFF: DiffEntry[] = []
+const EMPTY_TREE_ENTRIES: Array<{ path: string }> = []
+const EMPTY_STATUS_MAP = new Map<string, ChangeAction>()
+const EMPTY_PATH_SET = new Set<string>()
 
-type FavoriteKind = 'dir' | 'category' | 'staging' | 'versions'
+type FavoriteKind = 'dir' | 'staging-dir' | 'category' | 'staging' | 'versions'
 type CategoryValue = 'all' | (typeof CATEGORY_KEYS)[number]
 
 interface RepoFavorite {
@@ -45,7 +48,7 @@ type FavoriteDragPayload = { kind: FavoriteKind; value: string; label: string }
 
 const FAVORITE_MIME = 'application/x-allin-favorite'
 const FAVORITE_REORDER_MIME = 'application/x-allin-favorite-reorder'
-const FAVORITE_KINDS: FavoriteKind[] = ['dir', 'category', 'staging', 'versions']
+const FAVORITE_KINDS: FavoriteKind[] = ['dir', 'staging-dir', 'category', 'staging', 'versions']
 
 function favoriteId(kind: FavoriteKind, value: string): string {
   return `${kind}:${value}`
@@ -89,7 +92,8 @@ function hasFavoriteDragData(dataTransfer: DataTransfer): boolean {
 }
 
 function favoriteIcon(kind: FavoriteKind): ReactNode {
-  if (kind === 'dir') return <FolderOpen size={14} className="win-ic folder" />
+  if (kind === 'dir' || kind === 'staging-dir')
+    return <FolderOpen size={14} className="win-ic folder" />
   if (kind === 'category') return <LayoutGrid size={14} className="win-ic" />
   if (kind === 'staging') return <Archive size={14} className="ws-fold-ic" />
   return <GitBranch size={14} className="win-ic model" />
@@ -224,6 +228,7 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
         ? fileParam.slice(0, fileParam.lastIndexOf('/'))
         : ''
       : '')
+  const stagingDirParam = searchParams.get('dir') || ''
   const catParam = parseCategory(searchParams.get('cat'))
   const revParamRaw = searchParams.get('rev')
   const revParam = revParamRaw ? Number(revParamRaw) : undefined
@@ -364,6 +369,31 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     () => new Set(favorites.filter((item) => item.kind === 'dir').map((item) => item.value)),
     [favorites],
   )
+  const favoriteStagingDirPaths = useMemo(
+    () =>
+      new Set(favorites.filter((item) => item.kind === 'staging-dir').map((item) => item.value)),
+    [favorites],
+  )
+  const activeStagingBatch =
+    stagingState.batches.find((batch) => batch.id === stagingState.activeBatchId) ??
+    stagingState.batches[0] ??
+    null
+  const stagingTreeEntries = useMemo(() => {
+    if (!isStagingPage) return EMPTY_TREE_ENTRIES
+    const seen = new Set<string>()
+    const list: Array<{ path: string }> = []
+    for (const row of activeStagingBatch?.rows ?? []) {
+      const path = row.path.trim()
+      if (!path || seen.has(path)) continue
+      seen.add(path)
+      list.push({ path })
+    }
+    return list
+  }, [isStagingPage, activeStagingBatch?.rows])
+  const sidebarTreeEntries = isStagingPage ? stagingTreeEntries : entries
+  const sidebarStatusByPath = isStagingPage ? EMPTY_STATUS_MAP : statusByPath
+  const sidebarLockedPaths = isStagingPage ? EMPTY_PATH_SET : lockedPaths
+  const sidebarFavoritePaths = isStagingPage ? favoriteStagingDirPaths : favoriteDirPaths
   const stagedCount = stagingState.batches.reduce((sum, batch) => sum + batch.rows.length, 0)
 
   const updateParams = (patch: Record<string, string | number | null | undefined>) => {
@@ -389,8 +419,12 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     navigate(`/${org}/${repo}/assets${query ? `?${query}` : ''}`)
   }
 
-  const openStaging = () => {
-    if (!isStagingPage) navigate(`/${org}/${repo}/staging`)
+  const openStaging = (dir = '') => {
+    if (isStagingPage) {
+      updateParams({ dir: dir || null })
+      return
+    }
+    navigate(`/${org}/${repo}/staging${dir ? `?dir=${encodeURIComponent(dir)}` : ''}`)
   }
 
   const openAll = () => openWorkspace({ cat: null, dir: null, file: null, view: null })
@@ -473,6 +507,9 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   }
 
   const favoriteActive = (item: RepoFavorite): boolean => {
+    if (item.kind === 'staging-dir') {
+      return isStagingPage && stagingDirParam === item.value
+    }
     if (item.kind === 'dir') {
       return browseActive && !catParam && dirParam === item.value
     }
@@ -482,7 +519,13 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   }
 
   const openFavorite = (item: RepoFavorite) => {
-    if (item.kind === 'dir') {
+    if (item.kind === 'staging-dir') {
+      if (isStagingPage) updateParams({ dir: item.value || null })
+      else
+        navigate(
+          `/${org}/${repo}/staging${item.value ? `?dir=${encodeURIComponent(item.value)}` : ''}`,
+        )
+    } else if (item.kind === 'dir') {
       openWorkspace({ cat: null, dir: item.value || null, file: null, view: null })
     } else if (item.kind === 'category') {
       openCategory(item.value as CategoryValue)
@@ -579,13 +622,43 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
 
   async function addQuickFiles(fileList: FileList | null, input: HTMLInputElement) {
     if (!fileList || fileList.length === 0) return
-    const { added, failed } = await importBrowserFiles(Array.from(fileList))
+    const baseDir = isStagingPage ? stagingDirParam : isWorkspacePage && !catParam ? dirParam : ''
+    const { added, failed } = await importBrowserFiles(Array.from(fileList), { baseDir })
     input.value = ''
     if (failed.length > 0) toast.error(`ZIP 解压失败：${failed.join('、')}`)
     if (added > 0) {
-      toast.success(`已加入暂存区：${added} 个素材`)
-      openStaging()
+      toast.success(`已加入暂存目录：${added} 个素材`)
+      openStaging(baseDir)
     }
+  }
+
+  const selectSidebarDir = (path: string) => {
+    if (isStagingPage) {
+      updateParams({ dir: path || null })
+      return
+    }
+    openWorkspace({ cat: null, dir: path || null, file: null, view: null })
+  }
+
+  const toggleTreeFavorite = (path: string, label: string) => {
+    if (isStagingPage) {
+      toggleFavorite({ kind: 'staging-dir', value: path, label: path ? label : '全部暂存素材' })
+    } else {
+      toggleFavorite({ kind: 'dir', value: path, label: path ? label : '全部素材' })
+    }
+  }
+
+  const startTreeFavoriteDrag = (
+    event: DragEvent<HTMLButtonElement>,
+    path: string,
+    label: string,
+  ) => {
+    startFavoriteDrag(
+      event,
+      isStagingPage
+        ? { kind: 'staging-dir', value: path, label: path ? label : '全部暂存素材' }
+        : { kind: 'dir', value: path, label: path ? label : '全部素材' },
+    )
   }
 
   const allActive = browseActive && !catParam && !dirParam
@@ -602,7 +675,7 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
             <span>暂存快捷操作</span>
             <span className="ws-quick-meta">{stagingState.batches.length} 个修改列表</span>
           </div>
-          <button type="button" className="ws-quick-open" onClick={openStaging}>
+          <button type="button" className="ws-quick-open" onClick={() => openStaging()}>
             <Archive size={13} />
             <span>打开暂存目录</span>
             <span className="ws-quick-badge">{stagedCount}</span>
@@ -749,7 +822,7 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
                 meta={`${stagedCount} 项`}
                 active={isStagingPage}
                 favorite={favoriteSet.has(favoriteId('staging', 'staging'))}
-                onOpen={openStaging}
+                onOpen={() => openStaging()}
                 onToggleFavorite={() =>
                   toggleFavorite({ kind: 'staging', value: 'staging', label: '暂存区' })
                 }
@@ -848,34 +921,30 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
             collapsed={treeCollapsed}
             onToggle={() => toggleSection('tree')}
             icon={<FolderOpen size={12} />}
-            label="目录"
-            meta={entries.length}
+            label={isStagingPage ? '暂存目录' : '目录'}
+            meta={sidebarTreeEntries.length}
             title="点击展开 / 收起目录树导航"
           />
           {!treeCollapsed && (
             <>
               <WorkspaceTree
-                entries={entries}
-                selectedDir={browseActive && !catParam ? dirParam : null}
-                statusByPath={statusByPath}
-                lockedPaths={lockedPaths}
-                favoritePaths={favoriteDirPaths}
-                onSelectDir={(path) =>
-                  openWorkspace({ cat: null, dir: path || null, file: null, view: null })
+                entries={sidebarTreeEntries}
+                rootLabel={isStagingPage ? '全部暂存素材' : undefined}
+                selectedDir={
+                  isStagingPage ? stagingDirParam : browseActive && !catParam ? dirParam : null
                 }
-                onToggleFavorite={(path, label) =>
-                  toggleFavorite({ kind: 'dir', value: path, label: path ? label : '全部素材' })
-                }
-                onFavoriteDragStart={(event, path, label) =>
-                  startFavoriteDrag(event, {
-                    kind: 'dir',
-                    value: path,
-                    label: path ? label : '全部素材',
-                  })
-                }
+                statusByPath={sidebarStatusByPath}
+                lockedPaths={sidebarLockedPaths}
+                favoritePaths={sidebarFavoritePaths}
+                onSelectDir={selectSidebarDir}
+                onToggleFavorite={toggleTreeFavorite}
+                onFavoriteDragStart={startTreeFavoriteDrag}
+                emptyText={isStagingPage ? '当前修改列表还没有暂存素材' : undefined}
               />
               <div className="ws-nav-hint">
-                拖拽导航或目录到快速访问可固定；收藏项可直接拖拽排序。收藏与折叠状态按仓库保存在本地。
+                {isStagingPage
+                  ? '暂存目录按当前修改列表的目标路径生成；选择目录会联动右侧文件区，拖拽目录到快速访问可固定暂存目录。'
+                  : '拖拽导航或目录到快速访问可固定；收藏项可直接拖拽排序。收藏与折叠状态按仓库保存在本地。'}
               </div>
             </>
           )}

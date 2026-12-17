@@ -1,5 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowRight, FileUp, FolderOpen, GitBranch, Plus, Upload, X } from 'lucide-react'
+import {
+  Archive,
+  ArrowRight,
+  ArrowUp,
+  ChevronRight,
+  FileUp,
+  FolderOpen,
+  GitBranch,
+  Plus,
+  Upload,
+  X,
+} from 'lucide-react'
 import {
   useEffect,
   useMemo,
@@ -9,7 +20,7 @@ import {
   type DragEvent,
   type FormEvent,
 } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api } from '@allin-assets/api-client'
 import { Badge, Button, Input, Label, Textarea, cn } from '@allin-assets/ui'
@@ -22,6 +33,53 @@ import { submitStagedRows, validateStagedRows } from '@/lib/submission'
 
 const EMPTY_STAGED_ROWS: StagedAsset[] = []
 
+interface StagingFolderListing {
+  path: string
+  name: string
+  fileCount: number
+  size: number
+}
+
+function parentDirOf(path: string): string {
+  const slash = path.lastIndexOf('/')
+  return slash < 0 ? '' : path.slice(0, slash)
+}
+
+/** 按目标路径把当前修改列表的暂存素材拆成目录浏览结构（与资源管理器/左侧目录树联动） */
+function buildStagingListing(
+  rows: StagedAsset[],
+  dir: string,
+): { folders: StagingFolderListing[]; files: StagedAsset[] } {
+  const prefix = dir ? `${dir}/` : ''
+  const folderMap = new Map<string, StagingFolderListing>()
+  const files: StagedAsset[] = []
+  for (const row of rows) {
+    const path = row.path.trim()
+    if (!path) continue
+    if (dir && !path.startsWith(prefix)) continue
+    const rest = dir ? path.slice(prefix.length) : path
+    if (!rest) continue
+    const slash = rest.indexOf('/')
+    if (slash === -1) {
+      files.push(row)
+      continue
+    }
+    const name = rest.slice(0, slash)
+    const folderPath = dir ? `${dir}/${name}` : name
+    let folder = folderMap.get(folderPath)
+    if (!folder) {
+      folder = { path: folderPath, name, fileCount: 0, size: 0 }
+      folderMap.set(folderPath, folder)
+    }
+    folder.fileCount += 1
+    folder.size += row.file.size
+  }
+  return {
+    folders: [...folderMap.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    files,
+  }
+}
+
 /**
  * 专用暂存区目录页：以独立目录形式管理多个修改列表（changelist）、直接调整待提交素材，
  * 可勾选素材移入其他修改列表并分批提交审批，并在右侧带上主线版本管理与历史修订入口。
@@ -30,6 +88,8 @@ export function StagingPage() {
   const { org = '', repo = '' } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const currentDir = (searchParams.get('dir') ?? '').replace(/^\/+|\/+$/g, '')
   const stagingState = useStagingState()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -99,11 +159,16 @@ export function StagingPage() {
     batches.find((batch) => batch.id === stagingState.activeBatchId) ?? batches[0] ?? null
   const activeBatchId = activeBatch?.id ?? null
   const rows = activeBatch?.rows ?? EMPTY_STAGED_ROWS
+  const listing = useMemo(() => buildStagingListing(rows, currentDir), [rows, currentDir])
+  const folders = listing.folders
+  const visibleFiles = listing.files
+  const visibleSize = visibleFiles.reduce((sum, row) => sum + row.file.size, 0)
   const totalSize = rows.reduce((sum, row) => sum + row.file.size, 0)
   const totalStaged = batches.reduce((sum, batch) => sum + batch.rows.length, 0)
-  const selectedRows = rows.filter((row) => selectedIds.has(row.id))
-  const allSelected = rows.length > 0 && selectedRows.length === rows.length
+  const selectedRows = visibleFiles.filter((row) => selectedIds.has(row.id))
+  const allSelected = visibleFiles.length > 0 && selectedRows.length === visibleFiles.length
   const someSelected = selectedRows.length > 0 && !allSelected
+  const dirSegments = currentDir ? currentDir.split('/').filter(Boolean) : []
   const moveTargets = batches.filter((batch) => batch.id !== activeBatchId)
   const effectiveMoveTarget =
     moveTarget === '__new__' || moveTargets.some((batch) => batch.id === moveTarget)
@@ -113,16 +178,16 @@ export function StagingPage() {
   useEffect(() => {
     setSelectedIds(new Set())
     setMoveTarget('__new__')
-  }, [activeBatchId, org, repo])
+  }, [activeBatchId, currentDir, org, repo])
 
   useEffect(() => {
     setSelectedIds((prev) => {
       if (prev.size === 0) return prev
-      const existing = new Set(rows.map((row) => row.id))
+      const existing = new Set(visibleFiles.map((row) => row.id))
       const next = new Set([...prev].filter((id) => existing.has(id)))
       return next.size === prev.size ? prev : next
     })
-  }, [rows])
+  }, [visibleFiles])
 
   useEffect(() => {
     if (selectAllRef.current) selectAllRef.current.indeterminate = someSelected
@@ -169,9 +234,16 @@ export function StagingPage() {
 
   async function addFiles(files: File[]) {
     if (files.length === 0) return
-    const { added, failed } = await importBrowserFiles(files)
+    const { added, failed } = await importBrowserFiles(files, { baseDir: currentDir })
     if (failed.length > 0) toast.error(`ZIP 解压失败：${failed.join('、')}`)
-    if (added > 0) toast.success(`已加入暂存区：${added} 个素材`)
+    if (added > 0) toast.success(`已加入当前暂存目录：${added} 个素材`)
+  }
+
+  function updateStagingDir(path: string) {
+    const next = new URLSearchParams(searchParams)
+    if (path) next.set('dir', path)
+    else next.delete('dir')
+    setSearchParams(next)
   }
 
   function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -236,7 +308,7 @@ export function StagingPage() {
   }
 
   function toggleSelectAll() {
-    setSelectedIds(allSelected ? new Set() : new Set(rows.map((row) => row.id)))
+    setSelectedIds(allSelected ? new Set() : new Set(visibleFiles.map((row) => row.id)))
   }
 
   function moveSelectedRows() {
@@ -375,6 +447,48 @@ export function StagingPage() {
               </Button>
             </div>
 
+            <div className="staging-dir-bar" aria-label="暂存目录导航">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={!currentDir}
+                onClick={() => updateStagingDir(parentDirOf(currentDir))}
+                aria-label="上一级暂存目录"
+                title="上一级暂存目录"
+              >
+                <ArrowUp size={13} />
+              </Button>
+              <div className="staging-dir-crumbs">
+                <button
+                  type="button"
+                  className={cn('staging-dir-crumb', !currentDir && 'current')}
+                  onClick={() => updateStagingDir('')}
+                >
+                  暂存区
+                </button>
+                {dirSegments.map((segment, index) => {
+                  const partial = dirSegments.slice(0, index + 1).join('/')
+                  const last = index === dirSegments.length - 1
+                  return (
+                    <span key={partial} className="staging-dir-seg">
+                      <ChevronRight size={11} />
+                      <button
+                        type="button"
+                        className={cn('staging-dir-crumb', last && 'current')}
+                        onClick={() => updateStagingDir(partial)}
+                      >
+                        {segment}
+                      </button>
+                    </span>
+                  )
+                })}
+              </div>
+              <span className="staging-dir-meta">
+                {folders.length} 个文件夹 · {visibleFiles.length} 个素材
+              </span>
+            </div>
+
             <div className="staging-actions staging-page-actions">
               <input
                 ref={fileInput}
@@ -426,11 +540,11 @@ export function StagingPage() {
                 <Upload size={13} /> 上传 ZIP
               </Button>
               <span className="staging-total">
-                {rows.length} 项 · {formatBytes(totalSize)}
+                {folders.length} 个文件夹 · {visibleFiles.length} 项 · {formatBytes(visibleSize)}
               </span>
             </div>
 
-            {rows.length > 0 && (
+            {visibleFiles.length > 0 && (
               <div className="staging-select-bar" aria-label="选择修改列表素材">
                 <label className="staging-select-all">
                   <input
@@ -440,12 +554,12 @@ export function StagingPage() {
                     disabled={!canWrite}
                     onChange={toggleSelectAll}
                   />
-                  <span>全选</span>
+                  <span>全选当前目录</span>
                 </label>
                 <span className="staging-select-info">
                   {selectedRows.length > 0
                     ? `已选 ${selectedRows.length} 项`
-                    : '勾选素材可移动到其他修改列表，或仅提交所选'}
+                    : '勾选当前目录素材可移动到其他修改列表，或仅提交所选'}
                 </span>
                 {selectedRows.length > 0 && (
                   <>
@@ -508,53 +622,90 @@ export function StagingPage() {
                     支持多选文件、整文件夹与 ZIP 自动解压，也可以把文件或压缩包直接拖到这里。
                   </span>
                 </div>
+              ) : folders.length === 0 && visibleFiles.length === 0 ? (
+                <div className="staging-empty staging-page-empty">
+                  <FolderOpen size={24} />
+                  <b>当前暂存目录为空</b>
+                  <span>这个暂存目录下还没有素材，请返回根目录或上传新的文件。</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => updateStagingDir('')}
+                  >
+                    返回暂存区根目录
+                  </Button>
+                </div>
               ) : (
-                rows.map((row) => {
-                  const action = existingPaths.has(row.path.trim()) ? 'modify' : 'add'
-                  const sourceLabel =
-                    row.source === 'zip' ? 'ZIP 解压' : row.source === 'folder' ? '文件夹' : '文件'
-                  return (
-                    <div key={row.id} className="staging-row staging-page-row">
-                      <input
-                        type="checkbox"
-                        className="staging-check"
-                        checked={selectedIds.has(row.id)}
-                        disabled={!canWrite}
-                        onChange={() => toggleSelectRow(row.id)}
-                        aria-label={`选择 ${row.path || row.file.name}`}
-                      />
-                      <Badge variant="outline" className={ACTION_META[action].className}>
-                        {ACTION_META[action].letter}
-                      </Badge>
-                      <div className="staging-row-main">
+                <>
+                  {folders.map((folder) => (
+                    <button
+                      key={`folder:${folder.path}`}
+                      type="button"
+                      className="staging-row staging-page-row staging-folder-row"
+                      onClick={() => updateStagingDir(folder.path)}
+                      title={folder.path}
+                      aria-label={`进入暂存目录 ${folder.path}`}
+                    >
+                      <FolderOpen size={15} className="ws-fold-ic" />
+                      <span className="staging-folder-name">{folder.name}</span>
+                      <span className="staging-folder-meta">
+                        {folder.fileCount} 项 · {formatBytes(folder.size)}
+                      </span>
+                      <ChevronRight size={13} className="staging-folder-chev" />
+                    </button>
+                  ))}
+                  {visibleFiles.map((row) => {
+                    const action = existingPaths.has(row.path.trim()) ? 'modify' : 'add'
+                    const sourceLabel =
+                      row.source === 'zip'
+                        ? 'ZIP 解压'
+                        : row.source === 'folder'
+                          ? '文件夹'
+                          : '文件'
+                    return (
+                      <div key={row.id} className="staging-row staging-page-row">
                         <input
-                          className="staging-row-path"
-                          value={row.path}
+                          type="checkbox"
+                          className="staging-check"
+                          checked={selectedIds.has(row.id)}
                           disabled={!canWrite}
-                          onChange={(event) =>
-                            activeBatch &&
-                            staging.updateRowPath(activeBatch.id, row.id, event.target.value)
-                          }
-                          aria-label="目标路径"
+                          onChange={() => toggleSelectRow(row.id)}
+                          aria-label={`选择 ${row.path || row.file.name}`}
                         />
-                        <span className="staging-row-meta">
-                          {ACTION_META[action].label} · {row.file.name} · {sourceLabel} ·{' '}
-                          {formatBytes(row.file.size)}
-                        </span>
+                        <Badge variant="outline" className={ACTION_META[action].className}>
+                          {ACTION_META[action].letter}
+                        </Badge>
+                        <div className="staging-row-main">
+                          <input
+                            className="staging-row-path"
+                            value={row.path}
+                            disabled={!canWrite}
+                            onChange={(event) =>
+                              activeBatch &&
+                              staging.updateRowPath(activeBatch.id, row.id, event.target.value)
+                            }
+                            aria-label="目标路径"
+                          />
+                          <span className="staging-row-meta">
+                            {ACTION_META[action].label} · {row.file.name} · {sourceLabel} ·{' '}
+                            {formatBytes(row.file.size)}
+                          </span>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label="移除"
+                          disabled={!canWrite}
+                          onClick={() => activeBatch && staging.removeRow(activeBatch.id, row.id)}
+                        >
+                          <X />
+                        </Button>
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label="移除"
-                        disabled={!canWrite}
-                        onClick={() => activeBatch && staging.removeRow(activeBatch.id, row.id)}
-                      >
-                        <X />
-                      </Button>
-                    </div>
-                  )
-                })
+                    )
+                  })}
+                </>
               )}
             </div>
 

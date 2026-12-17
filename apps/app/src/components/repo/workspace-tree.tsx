@@ -1,6 +1,6 @@
 import { useMemo, useState, type DragEvent } from 'react'
 import { ChevronDown, ChevronRight, Folder, Lock, Package, Star } from 'lucide-react'
-import type { ChangeAction, TreeEntry } from '@allin-assets/api-client'
+import type { ChangeAction } from '@allin-assets/api-client'
 import { cn } from '@allin-assets/ui'
 
 interface FolderNode {
@@ -12,7 +12,7 @@ interface FolderNode {
 
 const EMPTY_FAVORITES = new Set<string>()
 
-function buildFolderTree(entries: TreeEntry[]): FolderNode {
+function buildFolderTree(entries: Array<{ path: string }>): FolderNode {
   const root: FolderNode = { name: '', path: '', folders: [], fileCount: 0 }
   const map = new Map<string, FolderNode>([['', root]])
   for (const entry of entries) {
@@ -51,8 +51,10 @@ export function WorkspaceTree({
   onSelectDir,
   onToggleFavorite,
   onFavoriteDragStart,
+  emptyText = '这个修订里还没有文件',
+  rootLabel = '全部素材',
 }: {
-  entries: TreeEntry[]
+  entries: Array<{ path: string }>
   selectedDir: string | null
   statusByPath: Map<string, ChangeAction>
   lockedPaths?: Set<string>
@@ -60,6 +62,8 @@ export function WorkspaceTree({
   onSelectDir: (path: string) => void
   onToggleFavorite?: (path: string, label: string) => void
   onFavoriteDragStart?: (event: DragEvent<HTMLButtonElement>, path: string, label: string) => void
+  emptyText?: string
+  rootLabel?: string
 }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const tree = useMemo(() => buildFolderTree(entries), [entries])
@@ -149,7 +153,7 @@ export function WorkspaceTree({
           className={cn('win-nav-item ws-tree-row', selectedDir === '' && 'sel')}
           onClick={() => onSelectDir('')}
           draggable={!!onFavoriteDragStart}
-          onDragStart={(event) => onFavoriteDragStart?.(event, '', '全部素材')}
+          onDragStart={(event) => onFavoriteDragStart?.(event, '', rootLabel)}
         >
           <span
             className="win-tree-chev"
@@ -168,15 +172,15 @@ export function WorkspaceTree({
           </span>
           <Folder size={14} className="win-ic folder" />
           <span className="win-nav-label" style={{ fontWeight: 600 }}>
-            全部素材
+            {rootLabel}
           </span>
           {hasChange('') && <span className="win-nav-dot" title="包含更改" />}
           <span className="win-nav-meta">{tree.fileCount}</span>
         </button>
-        {renderStar('', '全部素材')}
+        {renderStar('', rootLabel)}
       </div>
       {!collapsed[''] && tree.folders.map((folder) => renderFolder(folder, 1))}
-      {entries.length === 0 && <div className="win-nav-empty">这个修订里还没有文件</div>}
+      {entries.length === 0 && <div className="win-nav-empty">{emptyText}</div>}
     </nav>
   )
 }

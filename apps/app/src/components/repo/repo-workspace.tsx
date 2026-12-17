@@ -621,6 +621,7 @@ export function RepoWorkspace() {
     ? `/${orgSlug}/${repoSlug}?cat=${catParam}`
     : `/${orgSlug}/${repoSlug}${dirParam ? `/${dirParam}` : ''}`
 
+  const uploadBaseDir = catParam ? '' : dirParam
   const relativeTo = catParam ? '' : dirParam
   const scopeLabel = catParam
     ? `分类 · ${catParam === 'all' ? '全部素材' : CATEGORY_META[catParam].label}`
@@ -639,7 +640,9 @@ export function RepoWorkspace() {
       {dragging && (
         <div className="ide-drop-overlay">
           <Upload size={30} />
-          <div>松开鼠标上传到「{repo.name}」</div>
+          <div>
+            松开鼠标上传到「{uploadBaseDir ? `${repo.name} / ${uploadBaseDir}` : repo.name}」
+          </div>
           <div className="ide-hint">文件会加入新的提交</div>
         </div>
       )}
@@ -1909,6 +1912,7 @@ export function RepoWorkspace() {
           repo={repoSlug}
           latestRevision={latest}
           existingPaths={existingPaths}
+          initialDir={uploadBaseDir}
           initialFiles={pendingUploadFiles}
           onInitialFilesUsed={consumePendingFiles}
           onCreated={handleSubmitted}

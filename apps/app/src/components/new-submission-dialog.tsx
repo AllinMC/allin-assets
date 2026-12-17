@@ -26,9 +26,9 @@ import {
   Textarea,
 } from '@allin-assets/ui'
 
-async function addFilesToStaging(files: File[]) {
+async function addFilesToStaging(files: File[], baseDir?: string) {
   if (files.length === 0) return
-  const { added, failed } = await importBrowserFiles(files)
+  const { added, failed } = await importBrowserFiles(files, { baseDir })
   if (failed.length > 0) toast.error(`ZIP 解压失败：${failed.join('、')}`)
   if (added > 0) toast.success(`已加入暂存区：${added} 个素材`)
 }
@@ -41,6 +41,7 @@ export function NewSubmissionDialog({
   latestRevision,
   existingPaths,
   initialFiles,
+  initialDir,
   onInitialFilesUsed,
   onCreated,
 }: {
@@ -51,6 +52,7 @@ export function NewSubmissionDialog({
   latestRevision: number
   existingPaths: Set<string>
   initialFiles?: File[]
+  initialDir?: string
   onInitialFilesUsed?: () => void
   onCreated: () => void
 }) {
@@ -78,12 +80,12 @@ export function NewSubmissionDialog({
     if (open && stagingState.batches.length === 0) staging.ensureBatch()
   }, [open, org, repo, stagingState.batches.length])
 
-  // 拖拽上传进来的文件追加进当前暂存区
+  // 拖拽上传进来的文件追加进当前暂存区（默认落在当前浏览目录）
   useEffect(() => {
     if (!open || !initialFiles || initialFiles.length === 0) return
-    void addFilesToStaging(initialFiles)
+    void addFilesToStaging(initialFiles, initialDir)
     onInitialFilesUsed?.()
-  }, [open, initialFiles, onInitialFilesUsed])
+  }, [open, initialFiles, initialDir, onInitialFilesUsed])
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -109,7 +111,7 @@ export function NewSubmissionDialog({
 
   function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget
-    void addFilesToStaging(Array.from(input.files ?? [])).finally(() => {
+    void addFilesToStaging(Array.from(input.files ?? []), initialDir).finally(() => {
       input.value = ''
     })
   }
@@ -117,7 +119,7 @@ export function NewSubmissionDialog({
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     setDragActive(false)
-    void addFilesToStaging(Array.from(event.dataTransfer.files))
+    void addFilesToStaging(Array.from(event.dataTransfer.files), initialDir)
   }
 
   function validate(): boolean {
@@ -152,7 +154,7 @@ export function NewSubmissionDialog({
           <DialogDescription>
             素材先放进暂存区调整路径，再上传到对象存储并创建审批单（基线 r{latestRevision}
             ）。可用多个修改列表分批整理与提交，已存在的路径会自动按“修改”提交，支持多选文件、整文件夹与
-            ZIP 自动解压。
+            ZIP 自动解压。{initialDir ? ` 新加入素材默认落在 /${initialDir} 目录。` : ''}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
