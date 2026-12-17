@@ -54,6 +54,7 @@ export function RepoCommitView({
   selected,
   onSelect,
   onViewFiles,
+  onPreviewWindow,
 }: {
   org: string
   repo: string
@@ -63,6 +64,7 @@ export function RepoCommitView({
   selected: DiffEntry | null
   onSelect: (entry: DiffEntry) => void
   onViewFiles?: () => void
+  onPreviewWindow?: (entry: TreeEntry) => void
 }) {
   const prevLabel = `r${Math.max(commit.number - 1, 0)}`
   const nextLabel = `r${commit.number}`
@@ -91,6 +93,11 @@ export function RepoCommitView({
             entries={entries}
             selectedPath={selected?.path ?? null}
             onPick={(entry) => onSelect(entry)}
+            onOpen={(entry) => {
+              const part = entry.action === 'delete' ? entry.before : (entry.after ?? entry.before)
+              const target = toTreeEntry(entry.path, part)
+              if (target) onPreviewWindow?.(target)
+            }}
           />
         </div>
       )}

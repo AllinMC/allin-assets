@@ -7,10 +7,12 @@ export function RepoChangesPanel({
   entries,
   selectedPath,
   onPick,
+  onOpen,
 }: {
   entries: DiffEntry[]
   selectedPath: string | null
   onPick: (entry: DiffEntry) => void
+  onOpen?: (entry: DiffEntry) => void
 }) {
   if (entries.length === 0) {
     return <div className="ide-empty-pane">这次修订没有文件变更</div>
@@ -24,6 +26,7 @@ export function RepoChangesPanel({
           variant="ghost"
           className={cn('ide-chg-row', selectedPath === entry.path && 'on')}
           onClick={() => onPick(entry)}
+          onDoubleClick={() => onOpen?.(entry)}
         >
           <Badge variant="outline" className={ACTION_META[entry.action].className}>
             {ACTION_META[entry.action].letter}
