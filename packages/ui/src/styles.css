@@ -10034,12 +10034,14 @@ body.ds-resizing * {
   padding: 2px 6px 8px;
 }
 .ws-review-detail-scroll {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 .ws-review-detail-scroll .ide-rv {
-  max-width: 760px;
+  max-width: none;
 }
 .ws-vp-detail-bar {
   flex: 0 0 34px;
@@ -10744,4 +10746,213 @@ body.ds-resizing * {
 }
 .ws-vp-insp {
   min-width: 0;
+}
+
+/* 审批中心目录式变更浏览与预览 */
+.ws-review-view {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+}
+.ws-review-head {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-editor);
+}
+.ws-review-head .ide-rv-title h1 {
+  font-size: 17px;
+}
+.ws-review-history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 20px;
+  margin-top: 2px;
+}
+.ws-review-history-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ide-muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ws-review-history-title .cnt {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--ide-sel-inactive);
+  font-family: var(--ide-mono);
+  font-size: 9.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ws-review-history .ide-review-note {
+  padding: 0;
+  font-size: 11px;
+}
+.ws-review-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.ws-review-banner.approved {
+  color: var(--ide-warning);
+  background: var(--ide-warning-bg);
+}
+.ws-review-banner.merged {
+  color: var(--ide-success);
+  background: var(--ide-success-bg);
+}
+.ws-review-banner.rejected {
+  color: var(--ide-error);
+  background: var(--ide-error-bg);
+}
+.ws-review-banner.info {
+  color: var(--ide-text-soft);
+  background: var(--ide-sel-inactive);
+}
+.ws-review-banner .ide-grow {
+  flex: 1 1 auto;
+}
+.ws-review-actionbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-panel);
+}
+.ws-review-comment {
+  flex: 1 1 auto;
+  min-height: 42px;
+  height: 42px;
+}
+.ws-review-actionbar-side {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 280px;
+  text-align: right;
+}
+.ws-review-action-buttons {
+  display: flex;
+  gap: 6px;
+}
+.ws-review-browser {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 360px;
+  overflow: hidden;
+}
+.ws-review-browser-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.ws-review-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-panel);
+}
+.ws-review-crumb {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.ws-review-crumb::-webkit-scrollbar {
+  display: none;
+}
+.ws-review-summary {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+.ws-review-summary .ws-change-stat {
+  height: 18px;
+  padding: 0 6px;
+  font-size: 9.5px;
+}
+.ws-review-view-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+}
+.ws-review-dir-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: 8px 10px 10px;
+  padding: 10px;
+  overflow: auto;
+  border: 1px dashed var(--ide-border);
+  border-radius: 6px;
+  background: var(--ide-panel);
+}
+.ws-review-dir-content > .staging-empty {
+  margin: auto;
+}
+.ws-review-card-grid {
+  align-content: start;
+}
+.ws-review-list-table {
+  min-width: 420px;
+}
+.ws-review-list-table .staging-list-head,
+.ws-review-list-table .staging-list-row {
+  grid-template-columns: 18px minmax(140px, 1fr) minmax(90px, 1fr) 84px 64px;
+}
+@media (max-width: 1120px) {
+  .ws-review-summary {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .ws-review-actionbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ws-review-actionbar-side {
+    align-items: flex-start;
+    max-width: none;
+    text-align: left;
+  }
+  .ws-review-browser {
+    flex-direction: column;
+    overflow: auto;
+  }
+  .ws-review-browser-main {
+    overflow: visible;
+  }
 }

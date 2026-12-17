@@ -51,7 +51,7 @@ export function RepoReviewPage({
             onSelect={onSelect}
           />
         </div>
-        <div className="ws-vp-side-foot">选择审批单查看变更、评审记录与合并操作。</div>
+        <div className="ws-vp-side-foot">选择审批单查看变更目录与内容预览，并完成评审与合并。</div>
       </aside>
 
       <section className="ws-vp-detail">
