@@ -78,6 +78,10 @@ export interface Org {
 export interface OrgWithRole extends Org {
   role: Role
 }
+export interface OrgUsage {
+  storageUsed: number
+  objectCount: number
+}
 export interface Repo {
   id: string
   orgId: string
@@ -193,7 +197,7 @@ export const api = {
   deleteToken: (id: string) => request<{ ok: true }>(`/auth/tokens/${id}`, { method: 'DELETE' }),
 
   orgs: () => request<{ items: OrgWithRole[] }>('/orgs'),
-  org: (org: string) => request<{ org: Org; role: Role }>(`/orgs/${org}`),
+  org: (org: string) => request<{ org: Org; role: Role; usage: OrgUsage }>(`/orgs/${org}`),
   createOrg: (body: { slug: string; name: string }) =>
     request<{ org: Org; role: Role }>('/orgs', { method: 'POST', body }),
   members: (org: string) => request<{ items: Member[] }>(`/orgs/${org}/members`),

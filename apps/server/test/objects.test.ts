@@ -238,6 +238,26 @@ describe('组织配额', () => {
     expect(res.status).toBe(200)
     expect(db.select().from(objects).all().length).toBe(2)
   })
+
+  it('组织详情返回已用容量与对象数量', async () => {
+    const { app, owner } = await setupRepo()
+    let res = await app.request('/api/v1/orgs/studio', { headers: { cookie: owner } })
+    expect(res.status).toBe(200)
+    let body = (await res.json()) as { usage: { storageUsed: number; objectCount: number } }
+    expect(body.usage).toEqual({ storageUsed: 0, objectCount: 0 })
+
+    const data = bytes('usage stats')
+    res = await app.request(objectHref(sha256(data)), {
+      method: 'PUT',
+      headers: { cookie: owner },
+      body: data,
+    })
+    expect(res.status).toBe(200)
+
+    res = await app.request('/api/v1/orgs/studio', { headers: { cookie: owner } })
+    body = (await res.json()) as { usage: { storageUsed: number; objectCount: number } }
+    expect(body.usage).toEqual({ storageUsed: data.length, objectCount: 1 })
+  })
 })
 
 describe('权限与跨租户隔离', () => {

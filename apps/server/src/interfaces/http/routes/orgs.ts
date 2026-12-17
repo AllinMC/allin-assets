@@ -13,6 +13,7 @@ import { hasPermission } from '../../../domain/org/permissions'
 import { recordAudit } from '../../../application/audit/audit'
 import { getAuthUser } from '../auth-context'
 import { getOrgMembership } from '../../../application/org/membership'
+import { getOrgObjectStats } from '../../../application/object/object'
 import { getPlatformSettings } from '../../../application/settings/settings'
 
 /** 组织（租户）路由（挂载在 /api/v1/orgs） */
@@ -99,6 +100,7 @@ export function orgRoutes(db: AppDb) {
         quotaStorage: membership.org.quotaStorage,
       },
       role: membership.role,
+      usage: getOrgObjectStats(db, membership.org.id),
     })
   })
 

@@ -264,7 +264,7 @@ export function OrgHomePage() {
                   </span>
                   <div>
                     <h2>配额与用量</h2>
-                    <p>组织的单对象与存储容量限制。</p>
+                    <p>组织的单对象、存储容量限制与当前用量。</p>
                   </div>
                 </div>
                 <div className="ov-data-kv">
@@ -275,6 +275,14 @@ export function OrgHomePage() {
                   <div>
                     <span>存储容量上限</span>
                     <b>{quotaText(orgInfo.quotaStorage)}</b>
+                  </div>
+                  <div>
+                    <span>已用存储</span>
+                    <b>{orgData?.usage ? formatBytes(orgData.usage.storageUsed) : '…'}</b>
+                  </div>
+                  <div>
+                    <span>对象数量</span>
+                    <b>{orgData?.usage ? `${orgData.usage.objectCount} 个` : '…'}</b>
                   </div>
                 </div>
                 <div className="gh-settings-note">

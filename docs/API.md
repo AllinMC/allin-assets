@@ -43,7 +43,7 @@
 
 - **GET** `/api/v1/orgs`：我所属的组织。
 - **POST** `/api/v1/orgs`：`{ slug, name }` 创建组织（创建者为 owner）。
-- **GET** `/api/v1/orgs/{org}`：组织信息（含配额与用量）。
+- **GET** `/api/v1/orgs/{org}`：组织信息（含配额与用量）→ `{ org, role, usage: { storageUsed, objectCount } }`。
 - **GET** `/api/v1/orgs/{org}/members`：成员列表。
 - **POST** `/api/v1/orgs/{org}/members`：`{ email | userId, role }` 添加成员。
 - **PATCH** `/api/v1/orgs/{org}/members/{userId}`：`{ role }`。

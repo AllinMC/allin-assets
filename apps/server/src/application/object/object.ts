@@ -23,14 +23,28 @@ export function getObjectRecord(db: AppDb, orgId: string, sha256: string): Objec
   )
 }
 
-/** 组织已用容量 = 组织内对象大小之和 */
-export function getOrgObjectUsage(db: AppDb, orgId: string): number {
+/** 组织已用容量与对象数量 */
+export interface OrgObjectStats {
+  storageUsed: number
+  objectCount: number
+}
+
+/** 组织对象用量统计（容量字节数 + 去重后对象数） */
+export function getOrgObjectStats(db: AppDb, orgId: string): OrgObjectStats {
   const row = db
-    .select({ total: sql<number>`coalesce(sum(${objects.size}), 0)` })
+    .select({
+      total: sql<number>`coalesce(sum(${objects.size}), 0)`,
+      count: sql<number>`count(*)`,
+    })
     .from(objects)
     .where(eq(objects.orgId, orgId))
     .get()
-  return row?.total ?? 0
+  return { storageUsed: row?.total ?? 0, objectCount: row?.count ?? 0 }
+}
+
+/** 组织已用容量 = 组织内对象大小之和 */
+export function getOrgObjectUsage(db: AppDb, orgId: string): number {
+  return getOrgObjectStats(db, orgId).storageUsed
 }
 
 export type CommitObjectResult =
