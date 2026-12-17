@@ -3,6 +3,7 @@ import { Box, File as FileIcon, FileText, Music } from 'lucide-react'
 import { objectUrl, type TreeEntry } from '@allin-assets/api-client'
 import { isTextPath, mimeForPath, previewKind } from '@/lib/format'
 import { BbmodelPreview } from '@/components/bbmodel-preview'
+import { ZoomableImagePreview } from '@/components/repo/zoomable-image-preview'
 
 /** 拉取对象 Blob 并生成本地 URL（下载接口统一 octet-stream，按扩展名拼 MIME） */
 function useBlobUrl(url: string, mime: string | null): string | null {
@@ -124,13 +125,7 @@ export function FilePreview({
     if (!blobUrl) {
       return <div className="ide-preview-empty ide-muted">正在加载图片…</div>
     }
-    return (
-      <div className={compact ? 'ide-pane-preview' : 'ide-preview-frame'}>
-        <div className="ide-checker ide-preview-inner">
-          <img src={blobUrl} alt={entry.path} className="ide-preview-img" />
-        </div>
-      </div>
-    )
+    return <ZoomableImagePreview src={blobUrl} alt={entry.path} compact={compact} />
   }
 
   if (kind === 'audio') {
