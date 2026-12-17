@@ -79,6 +79,9 @@ export function RepoBreadcrumb({
                 <Boxes size={13} />
                 <span className="repo-crumb-item-name">{item.name}</span>
                 <span className="repo-crumb-slug">/{item.slug}</span>
+                <span className="repo-crumb-rev">
+                  {item.latestRevision > 0 ? `r${item.latestRevision}` : '空仓库'}
+                </span>
                 {item.slug === repo && <Check size={13} />}
               </DropdownMenuItem>
             ))

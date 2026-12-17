@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpDown,
+  Check,
   ChevronDown,
   Copy,
   Download,
@@ -35,6 +36,7 @@ import {
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -42,11 +44,6 @@ import {
   DropdownMenuTrigger,
   PropertyList,
   SearchField,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   StatusBar,
   ToolWindow,
 } from '@allin-assets/ui'
@@ -147,6 +144,7 @@ export function RepoWorkspace() {
   const commitParamRaw = searchParams.get('commit')
   const commitParam = commitParamRaw ? Number(commitParamRaw) : undefined
   const reviewParam = searchParams.get('submission')
+  const uploadParam = searchParams.get('upload')
 
   const latest = repoQuery.data?.repo.latestRevision ?? 0
   const revCandidate = revParam ?? commitParam
@@ -243,6 +241,15 @@ export function RepoWorkspace() {
     else if (viewParam === 'git') setDrawerTab('history')
     else if (viewParam === 'files') setDrawerTab('changes')
   }, [viewParam])
+
+  // 从侧栏快捷操作等入口通过 ?upload=1 打开上传 / 暂存区弹窗
+  useEffect(() => {
+    if (!uploadParam) return
+    setUploadOpen(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('upload')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams, uploadParam])
 
   // 目录切换时维护 Windows 资源管理器式的前进 / 后退历史
   useEffect(() => {
@@ -585,6 +592,19 @@ export function RepoWorkspace() {
   const revisionNumbers = [
     ...new Set([...revisions.map((item) => item.number), ...(latest > 0 ? [latest] : [])]),
   ].sort((a, b) => b - a)
+  const revisionOptions = revisionNumbers.map((number) => {
+    const item = revisions.find((entry) => entry.number === number) ?? null
+    return {
+      number,
+      message: item?.message?.trim() || (number === latest ? '当前主线修订' : `修订单 r${number}`),
+      authorId: item?.authorId ?? '',
+      createdAt: item?.createdAt ?? '',
+    }
+  })
+  const currentRevision = revisions.find((item) => item.number === viewRev) ?? null
+  const addressPath = catParam
+    ? `/${orgSlug}/${repoSlug}?cat=${catParam}`
+    : `/${orgSlug}/${repoSlug}${dirParam ? `/${dirParam}` : ''}`
 
   const relativeTo = catParam ? '' : dirParam
   const scopeLabel = catParam
@@ -644,7 +664,11 @@ export function RepoWorkspace() {
                 <ArrowUp size={14} />
               </Button>
             </div>
-            <div className="win-address ws-address" aria-label="地址栏">
+            <div
+              className="win-address ws-address"
+              aria-label="地址栏"
+              title={`当前地址：${addressPath}`}
+            >
               <RepoBreadcrumb
                 org={orgSlug}
                 repo={repoSlug}
@@ -697,24 +721,74 @@ export function RepoWorkspace() {
                   </>
                 )}
               </div>
+              <button
+                type="button"
+                className="ws-address-copy"
+                onClick={() => void copyText(addressPath)}
+                aria-label="复制当前地址"
+                title="复制当前地址"
+              >
+                <Copy size={12} />
+              </button>
             </div>
             <span className="ide-grow" />
             {latest > 0 && (
-              <Select
-                value={String(viewRev)}
-                onValueChange={(value) => switchRevision(Number(value))}
-              >
-                <SelectTrigger className="h-7 w-[88px] text-[11px]" aria-label="选择修订">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {revisionNumbers.map((number) => (
-                    <SelectItem key={number} value={String(number)}>
-                      r{number}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={cn('ws-rev-trigger', historical && 'history')}
+                    aria-label="选择修订"
+                    title="查看并切换修订版本"
+                  >
+                    <GitBranch size={13} />
+                    <span className="ws-rev-trigger-num">r{viewRev}</span>
+                    <span className="ws-rev-trigger-msg">
+                      {currentRevision?.message?.trim() ||
+                        (historical ? '历史版本快照' : '当前主线修订')}
+                    </span>
+                    <span className={cn('ws-rev-trigger-tag', historical && 'history')}>
+                      {historical ? '历史' : '主线'}
+                    </span>
+                    <ChevronDown size={13} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-[330px] p-1">
+                  <DropdownMenuLabel className="ws-rev-menu-head">
+                    <span>选择查看修订</span>
+                    <span>{revisionOptions.length} 个版本</span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {revisionOptions.map((item) => {
+                    const active = item.number === viewRev
+                    const live = item.number === latest
+                    const author = item.authorId
+                      ? (authorNames.get(item.authorId) ?? item.authorId)
+                      : ''
+                    return (
+                      <DropdownMenuItem
+                        key={item.number}
+                        className={cn('ws-rev-option', active && 'on')}
+                        onSelect={() => switchRevision(item.number)}
+                      >
+                        <span className="ws-rev-option-num">r{item.number}</span>
+                        <span className="ws-rev-option-main">
+                          <span className="ws-rev-option-msg">{item.message}</span>
+                          <span className="ws-rev-option-meta">
+                            <span className={cn('ws-rev-pill', live ? 'live' : 'old')}>
+                              {live ? '当前主线' : '历史快照'}
+                            </span>
+                            {author && <span>{author}</span>}
+                            {item.createdAt && <span>{formatTime(item.createdAt)}</span>}
+                            {active && <span className="ws-rev-viewing">正在查看</span>}
+                          </span>
+                        </span>
+                        {active && <Check size={13} className="ws-rev-check" />}
+                      </DropdownMenuItem>
+                    )
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             <Button
               type="button"

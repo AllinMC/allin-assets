@@ -32,6 +32,7 @@ import {
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError } from '@allin-assets/api-client'
+import { staging } from '@/lib/staging'
 import {
   Button,
   cn,
@@ -293,6 +294,7 @@ export function AppShell() {
       // 会话可能已失效，直接清理本地状态
     }
     queryClient.clear()
+    staging.clearAll()
     navigate('/login', { replace: true })
   }
 

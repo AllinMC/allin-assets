@@ -1,16 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
-import { FolderOpen, LayoutGrid } from 'lucide-react'
-import { useMemo } from 'react'
+import { Archive, FileUp, FolderOpen, LayoutGrid, Plus, Upload } from 'lucide-react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { api, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
 import { cn } from '@allin-assets/ui'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, parseCategory } from '@/lib/repo-explorer'
+import { can } from '@/lib/permissions'
+import { staging, useStagingState } from '@/lib/staging'
+import { importBrowserFiles } from '@/lib/staging-files'
 import { WorkspaceTree } from '@/components/repo/workspace-tree'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
 const EMPTY_DIFF: DiffEntry[] = []
 
-/** 仓库工作台左侧统一侧栏：目录树 / 分类（复用外壳的唯一侧栏/抽屉） */
+/** 仓库工作台左侧统一侧栏：快捷操作 + 目录树 / 分类（复用外壳的唯一侧栏/抽屉） */
 export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const fileParam = searchParams.get('file')
@@ -26,7 +30,21 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   const revParam = revParamRaw ? Number(revParamRaw) : undefined
   const commitParamRaw = searchParams.get('commit')
   const commitParam = commitParamRaw ? Number(commitParamRaw) : undefined
+  const stagingState = useStagingState()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const folderInput = useRef<HTMLInputElement>(null)
+  const zipInput = useRef<HTMLInputElement>(null)
 
+  // 每个仓库拥有独立暂存区
+  useEffect(() => {
+    staging.setScope(`${org}/${repo}`)
+  }, [org, repo])
+
+  const orgQuery = useQuery({
+    queryKey: ['org', org],
+    queryFn: () => api.org(org),
+    enabled: !!org,
+  })
   const repoQuery = useQuery({
     queryKey: ['repo', org, repo],
     queryFn: () => api.repo(org, repo),
@@ -35,6 +53,9 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   const latest = repoQuery.data?.repo.latestRevision ?? 0
   const revCandidate = revParam ?? commitParam
   const viewRev = revCandidate && revCandidate > 0 && revCandidate <= latest ? revCandidate : latest
+  const historical = viewRev !== latest
+  const canWrite = !!orgQuery.data && can(orgQuery.data.role, 'repo.write')
+  const allowUploads = canWrite && !historical
 
   const treeQuery = useQuery({
     queryKey: ['tree', org, repo, viewRev],
@@ -96,8 +117,99 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     updateParams({ cat: null, dir: path || null, file: null })
   }
 
+  async function addQuickFiles(fileList: FileList | null, input: HTMLInputElement) {
+    if (!fileList || fileList.length === 0) return
+    const { added, failed } = await importBrowserFiles(Array.from(fileList))
+    if (failed.length > 0) toast.error(`ZIP 解压失败：${failed.join('、')}`)
+    if (added > 0) {
+      toast.success(`已加入暂存区：${added} 个素材`)
+      updateParams({ upload: 1 })
+    }
+    input.value = ''
+  }
+
   return (
     <div className="ds-side-scroll ws-ds-nav">
+      {allowUploads && (
+        <div className="ws-quick-actions" aria-label="快捷操作">
+          <div className="ws-quick-head">
+            <span>快捷操作</span>
+            <span className="ws-quick-meta">{stagingState.batches.length} 个暂存区</span>
+          </div>
+          <button
+            type="button"
+            className="ws-quick-open"
+            onClick={() => updateParams({ upload: 1 })}
+          >
+            <Archive size={13} />
+            <span>打开暂存区</span>
+            <span className="ws-quick-badge">{stagingState.batches.length}</span>
+          </button>
+          <div className="ws-quick-grid">
+            <button
+              type="button"
+              className="ws-quick-btn"
+              onClick={() => {
+                staging.createBatch()
+                updateParams({ upload: 1 })
+              }}
+            >
+              <Plus size={13} /> 新建暂存区
+            </button>
+            <button
+              type="button"
+              className="ws-quick-btn"
+              onClick={() => fileInput.current?.click()}
+            >
+              <FileUp size={13} /> 多选文件
+            </button>
+            <button
+              type="button"
+              className="ws-quick-btn"
+              onClick={() => folderInput.current?.click()}
+            >
+              <FolderOpen size={13} /> 整文件夹
+            </button>
+            <button
+              type="button"
+              className="ws-quick-btn"
+              title="上传 ZIP 并自动解压到暂存区"
+              onClick={() => zipInput.current?.click()}
+            >
+              <Upload size={13} /> 上传 ZIP
+            </button>
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(event) => {
+              if (event.target) void addQuickFiles(event.target.files, event.target)
+            }}
+          />
+          <input
+            ref={folderInput}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(event) => {
+              if (event.target) void addQuickFiles(event.target.files, event.target)
+            }}
+            {...{ webkitdirectory: '', directory: '' }}
+          />
+          <input
+            ref={zipInput}
+            type="file"
+            accept=".zip,application/zip"
+            className="hidden"
+            onChange={(event) => {
+              if (event.target) void addQuickFiles(event.target.files, event.target)
+            }}
+          />
+        </div>
+      )}
+
       <div className="ws-nav-tabs">
         <button
           type="button"
