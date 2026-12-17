@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type DragEvent } from 'react'
 import { ChevronDown, ChevronRight, Folder, Lock, Package, Star } from 'lucide-react'
 import type { ChangeAction, TreeEntry } from '@allin-assets/api-client'
 import { cn } from '@allin-assets/ui'
@@ -50,6 +50,7 @@ export function WorkspaceTree({
   favoritePaths,
   onSelectDir,
   onToggleFavorite,
+  onFavoriteDragStart,
 }: {
   entries: TreeEntry[]
   selectedDir: string | null
@@ -58,6 +59,7 @@ export function WorkspaceTree({
   favoritePaths?: Set<string>
   onSelectDir: (path: string) => void
   onToggleFavorite?: (path: string, label: string) => void
+  onFavoriteDragStart?: (event: DragEvent<HTMLButtonElement>, path: string, label: string) => void
 }) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const tree = useMemo(() => buildFolderTree(entries), [entries])
@@ -102,6 +104,8 @@ export function WorkspaceTree({
             style={{ paddingLeft: 8 + depth * 13 }}
             onClick={() => onSelectDir(node.path)}
             title={node.path}
+            draggable={!!onFavoriteDragStart}
+            onDragStart={(event) => onFavoriteDragStart?.(event, node.path, node.name)}
           >
             <span
               className="win-tree-chev"
@@ -144,6 +148,8 @@ export function WorkspaceTree({
           type="button"
           className={cn('win-nav-item ws-tree-row', selectedDir === '' && 'sel')}
           onClick={() => onSelectDir('')}
+          draggable={!!onFavoriteDragStart}
+          onDragStart={(event) => onFavoriteDragStart?.(event, '', '全部素材')}
         >
           <span
             className="win-tree-chev"

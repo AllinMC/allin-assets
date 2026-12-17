@@ -8075,10 +8075,70 @@ body.ds-resizing * {
   padding-right: 26px;
 }
 .ws-fav-empty {
-  padding: 4px 8px 6px;
+  padding: 6px 8px;
+  border: 1px dashed var(--ide-border);
+  border-radius: 4px;
   color: var(--ide-muted);
   font-size: 10px;
   line-height: 1.5;
+  text-align: center;
+}
+.ws-section-toggle {
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-section-toggle:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.ws-section-chev {
+  display: inline-flex;
+  flex: 0 0 12px;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 14px;
+  color: var(--ide-muted);
+}
+.ws-section-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-nav-line.draggable .ws-nav-item-main,
+.ws-tree-row[draggable='true'] {
+  cursor: grab;
+}
+.ws-nav-line.draggable .ws-nav-item-main:active,
+.ws-tree-row[draggable='true']:active {
+  cursor: grabbing;
+}
+.ws-nav-line.dragging {
+  opacity: 0.42;
+}
+.ws-nav-line.drop-over {
+  border-radius: 4px;
+  background: var(--ide-sel);
+  outline: 1px dashed var(--ide-accent);
+  outline-offset: -1px;
+}
+.ws-fav-section {
+  margin: 0 -4px;
+  padding: 2px 4px 4px;
+  border-radius: 6px;
+  transition:
+    background 120ms ease,
+    box-shadow 120ms ease;
+}
+.ws-fav-section.drag-over {
+  background: var(--ide-sel);
+  box-shadow: inset 0 0 0 1px var(--ide-accent);
 }
 
 /* 专用暂存区目录页面 */

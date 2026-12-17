@@ -1,16 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import {
   Archive,
+  Boxes,
+  ChevronDown,
+  ChevronRight,
   FileUp,
   FolderOpen,
   GitBranch,
   LayoutGrid,
-  Monitor,
   Plus,
   Star,
   Upload,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
@@ -39,8 +41,51 @@ const DEFAULT_FAVORITES: RepoFavorite[] = [
   { id: 'versions:versions', kind: 'versions', value: 'versions', label: '版本管理' },
 ]
 
+type FavoriteDragPayload = { kind: FavoriteKind; value: string; label: string }
+
+const FAVORITE_MIME = 'application/x-allin-favorite'
+const FAVORITE_REORDER_MIME = 'application/x-allin-favorite-reorder'
+const FAVORITE_KINDS: FavoriteKind[] = ['dir', 'category', 'staging', 'versions']
+
 function favoriteId(kind: FavoriteKind, value: string): string {
   return `${kind}:${value}`
+}
+
+function writeFavoriteDragData(dataTransfer: DataTransfer, payload: FavoriteDragPayload) {
+  dataTransfer.setData(FAVORITE_MIME, JSON.stringify(payload))
+}
+
+function readFavoriteDragData(dataTransfer: DataTransfer): FavoriteDragPayload | null {
+  try {
+    const raw = dataTransfer.getData(FAVORITE_MIME)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<FavoriteDragPayload> | null
+    if (
+      !parsed ||
+      typeof parsed.kind !== 'string' ||
+      !FAVORITE_KINDS.includes(parsed.kind as FavoriteKind) ||
+      typeof parsed.value !== 'string' ||
+      typeof parsed.label !== 'string'
+    ) {
+      return null
+    }
+    return {
+      kind: parsed.kind as FavoriteKind,
+      value: parsed.value,
+      label: parsed.label,
+    }
+  } catch {
+    return null
+  }
+}
+
+function readFavoriteReorderId(dataTransfer: DataTransfer): string | null {
+  return dataTransfer.getData(FAVORITE_REORDER_MIME) || null
+}
+
+function hasFavoriteDragData(dataTransfer: DataTransfer): boolean {
+  const types = dataTransfer.types ?? []
+  return types.includes(FAVORITE_MIME) || types.includes(FAVORITE_REORDER_MIME)
 }
 
 function favoriteIcon(kind: FavoriteKind): ReactNode {
@@ -59,6 +104,14 @@ function SidebarNavRow({
   onOpen,
   onToggleFavorite,
   title,
+  draggable,
+  dragging,
+  dropOver,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  onDragLeave,
+  onDrop,
 }: {
   icon: ReactNode
   label: string
@@ -68,14 +121,35 @@ function SidebarNavRow({
   onOpen: () => void
   onToggleFavorite?: () => void
   title?: string
+  draggable?: boolean
+  dragging?: boolean
+  dropOver?: boolean
+  onDragStart?: (event: DragEvent<HTMLButtonElement>) => void
+  onDragEnd?: (event: DragEvent<HTMLButtonElement>) => void
+  onDragOver?: (event: DragEvent<HTMLDivElement>) => void
+  onDragLeave?: (event: DragEvent<HTMLDivElement>) => void
+  onDrop?: (event: DragEvent<HTMLDivElement>) => void
 }) {
   return (
-    <div className="ws-nav-line">
+    <div
+      className={cn(
+        'ws-nav-line',
+        draggable && 'draggable',
+        dragging && 'dragging',
+        dropOver && 'drop-over',
+      )}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       <button
         type="button"
         className={cn('win-nav-item ws-nav-item-main', active && 'sel')}
         onClick={onOpen}
         title={title ?? label}
+        draggable={draggable}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
       >
         {icon}
         <span className="win-nav-label">{label}</span>
@@ -100,9 +174,43 @@ function SidebarNavRow({
   )
 }
 
+function SidebarSectionHeading({
+  collapsed,
+  onToggle,
+  icon,
+  label,
+  meta,
+  title,
+}: {
+  collapsed: boolean
+  onToggle: () => void
+  icon: ReactNode
+  label: ReactNode
+  meta?: ReactNode
+  title?: string
+}) {
+  return (
+    <button
+      type="button"
+      className="win-nav-heading ws-section-toggle"
+      aria-expanded={!collapsed}
+      onClick={onToggle}
+      title={title ?? (collapsed ? '展开' : '收起')}
+    >
+      <span className="ws-section-chev">
+        {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+      </span>
+      {icon}
+      <span className="ws-section-title">{label}</span>
+      {meta !== undefined && <span className="win-nav-heading-meta">{meta}</span>}
+    </button>
+  )
+}
+
 /**
  * 仓库资源管理器侧栏（Windows 资源管理器风格）：
- * 暂存快捷操作 + 快速访问收藏 + 此电脑导航（全部素材 / 暂存区 / 版本管理）+ 分类 + 可收藏目录树。
+ * 暂存快捷操作 + 快速访问收藏 + 此仓库导航（全部素材 / 暂存区 / 版本管理）+ 分类 + 可收藏目录树；
+ * 收藏可拖拽排序，导航 / 分类 / 目录可拖入快速访问，分组支持展开收缩并本地持久化。
  */
 export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -132,7 +240,12 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   const folderInput = useRef<HTMLInputElement>(null)
   const zipInput = useRef<HTMLInputElement>(null)
   const favoritesKey = `allin:repo-favorites:${org}/${repo}`
+  const sectionsKey = `allin:repo-sidebar-sections:${org}/${repo}`
   const [favorites, setFavorites] = useState<RepoFavorite[]>(DEFAULT_FAVORITES)
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({})
+  const [draggingFavoriteId, setDraggingFavoriteId] = useState<string | null>(null)
+  const [favoriteDropActive, setFavoriteDropActive] = useState(false)
+  const [dragOverFavoriteId, setDragOverFavoriteId] = useState<string | null>(null)
 
   // 每个仓库单独保存收藏夹（localStorage）
   useEffect(() => {
@@ -161,6 +274,29 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
       setFavorites(DEFAULT_FAVORITES)
     }
   }, [favoritesKey])
+
+  // 分组展开 / 收起状态按仓库保存（快速访问、此仓库、分类、目录树）
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(sectionsKey)
+      if (!raw) {
+        setCollapsedSections({})
+        return
+      }
+      const parsed = JSON.parse(raw) as unknown
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setCollapsedSections({})
+        return
+      }
+      const next: Record<string, boolean> = {}
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        if (typeof value === 'boolean') next[key] = value
+      }
+      setCollapsedSections(next)
+    } catch {
+      setCollapsedSections({})
+    }
+  }, [sectionsKey])
 
   // 每个仓库拥有独立暂存区
   useEffect(() => {
@@ -262,17 +398,78 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     openWorkspace({ cat, dir: null, file: null, view: null })
   const openVersions = () => openWorkspace({ view: 'git', dir: null, cat: null, file: null })
 
-  const toggleFavorite = (input: { kind: FavoriteKind; value: string; label: string }) => {
-    const id = favoriteId(input.kind, input.value)
-    const next = favoriteSet.has(id)
-      ? favorites.filter((item) => item.id !== id)
-      : [...favorites, { ...input, id }]
+  const persistFavorites = (next: RepoFavorite[]) => {
     setFavorites(next)
     try {
       window.localStorage.setItem(favoritesKey, JSON.stringify(next))
     } catch {
       // localStorage 不可用时仍保留当前会话内收藏
     }
+  }
+
+  const persistSections = (next: Record<string, boolean>) => {
+    try {
+      window.localStorage.setItem(sectionsKey, JSON.stringify(next))
+    } catch {
+      // localStorage 不可用时仅保留当前会话状态
+    }
+  }
+
+  const setSectionCollapsed = (section: string, collapsed: boolean) => {
+    setCollapsedSections((prev) => {
+      if (!!prev[section] === collapsed) return prev
+      const next = { ...prev, [section]: collapsed }
+      persistSections(next)
+      return next
+    })
+  }
+
+  const toggleSection = (section: string) => {
+    setSectionCollapsed(section, !collapsedSections[section])
+  }
+
+  const addFavorite = (input: FavoriteDragPayload, afterId?: string) => {
+    setSectionCollapsed('favorites', false)
+    const id = favoriteId(input.kind, input.value)
+    if (favorites.some((item) => item.id === id)) return
+    const item: RepoFavorite = { ...input, id }
+    const next = [...favorites]
+    const index = afterId ? next.findIndex((existing) => existing.id === afterId) : -1
+    if (index >= 0) next.splice(index + 1, 0, item)
+    else next.push(item)
+    persistFavorites(next)
+    toast.success(`已固定到快速访问：${input.label}`)
+  }
+
+  const toggleFavorite = (input: FavoriteDragPayload) => {
+    const id = favoriteId(input.kind, input.value)
+    if (favorites.some((item) => item.id === id)) {
+      persistFavorites(favorites.filter((item) => item.id !== id))
+    } else {
+      addFavorite(input)
+    }
+  }
+
+  const reorderFavorites = (dragId: string, targetId: string) => {
+    if (dragId === targetId) return
+    const from = favorites.findIndex((item) => item.id === dragId)
+    const to = favorites.findIndex((item) => item.id === targetId)
+    if (from < 0 || to < 0) return
+    const next = [...favorites]
+    const [moved] = next.splice(from, 1)
+    if (!moved) return
+    next.splice(to, 0, moved)
+    persistFavorites(next)
+  }
+
+  const moveFavoriteToEnd = (dragId: string) => {
+    const from = favorites.findIndex((item) => item.id === dragId)
+    if (from < 0 || from === favorites.length - 1) return
+    const next = [...favorites]
+    const [moved] = next.splice(from, 1)
+    if (!moved) return
+    next.push(moved)
+    persistFavorites(next)
   }
 
   const favoriteActive = (item: RepoFavorite): boolean => {
@@ -296,6 +493,90 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     }
   }
 
+  const startFavoriteDrag = (event: DragEvent<HTMLButtonElement>, payload: FavoriteDragPayload) => {
+    writeFavoriteDragData(event.dataTransfer, payload)
+    event.dataTransfer.effectAllowed = 'copy'
+  }
+
+  const startFavoriteReorderDrag = (event: DragEvent<HTMLButtonElement>, item: RepoFavorite) => {
+    writeFavoriteDragData(event.dataTransfer, {
+      kind: item.kind,
+      value: item.value,
+      label: item.label,
+    })
+    event.dataTransfer.setData(FAVORITE_REORDER_MIME, item.id)
+    event.dataTransfer.effectAllowed = 'copyMove'
+    setDraggingFavoriteId(item.id)
+  }
+
+  const endFavoriteDrag = () => {
+    setDraggingFavoriteId(null)
+    setFavoriteDropActive(false)
+    setDragOverFavoriteId(null)
+  }
+
+  const handleFavoritesDragOver = (event: DragEvent<HTMLElement>) => {
+    if (!hasFavoriteDragData(event.dataTransfer)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = event.dataTransfer.types.includes(FAVORITE_REORDER_MIME)
+      ? 'move'
+      : 'copy'
+    setFavoriteDropActive(true)
+  }
+
+  const handleFavoritesDragLeave = (event: DragEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setFavoriteDropActive(false)
+      setDragOverFavoriteId(null)
+    }
+  }
+
+  const handleFavoritesDrop = (event: DragEvent<HTMLElement>) => {
+    if (!hasFavoriteDragData(event.dataTransfer)) return
+    event.preventDefault()
+    setFavoriteDropActive(false)
+    setDragOverFavoriteId(null)
+    const draggingId = readFavoriteReorderId(event.dataTransfer)
+    if (draggingId) {
+      moveFavoriteToEnd(draggingId)
+    } else {
+      const payload = readFavoriteDragData(event.dataTransfer)
+      if (payload) addFavorite(payload)
+    }
+    setDraggingFavoriteId(null)
+  }
+
+  const handleFavoriteRowDragOver = (event: DragEvent<HTMLDivElement>, targetId: string) => {
+    if (!hasFavoriteDragData(event.dataTransfer)) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = event.dataTransfer.types.includes(FAVORITE_REORDER_MIME)
+      ? 'move'
+      : 'copy'
+    setDragOverFavoriteId(targetId)
+  }
+
+  const handleFavoriteRowDragLeave = (event: DragEvent<HTMLDivElement>, targetId: string) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+    setDragOverFavoriteId((current) => (current === targetId ? null : current))
+  }
+
+  const handleFavoriteRowDrop = (event: DragEvent<HTMLDivElement>, targetId: string) => {
+    if (!hasFavoriteDragData(event.dataTransfer)) return
+    event.preventDefault()
+    event.stopPropagation()
+    setFavoriteDropActive(false)
+    setDragOverFavoriteId(null)
+    const draggingId = readFavoriteReorderId(event.dataTransfer)
+    if (draggingId) {
+      reorderFavorites(draggingId, targetId)
+    } else {
+      const payload = readFavoriteDragData(event.dataTransfer)
+      if (payload) addFavorite(payload, targetId)
+    }
+    setDraggingFavoriteId(null)
+  }
+
   async function addQuickFiles(fileList: FileList | null, input: HTMLInputElement) {
     if (!fileList || fileList.length === 0) return
     const { added, failed } = await importBrowserFiles(Array.from(fileList))
@@ -308,6 +589,10 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   }
 
   const allActive = browseActive && !catParam && !dirParam
+  const favoritesCollapsed = !!collapsedSections.favorites
+  const repoSectionCollapsed = !!collapsedSections.repo
+  const categoriesCollapsed = !!collapsedSections.categories
+  const treeCollapsed = !!collapsedSections.tree
 
   return (
     <div className="ds-side-scroll ws-ds-nav">
@@ -388,128 +673,212 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
       )}
 
       <nav className="win-nav ws-sidebar-nav" aria-label="资源管理器导航">
-        <section className="win-nav-group" aria-label="快速访问收藏">
-          <div className="win-nav-heading">
-            <Star size={12} /> 快速访问 · 收藏
-          </div>
-          {favorites.length === 0 ? (
-            <div className="ws-fav-empty">点击导航或目录右侧的 ☆ 固定到这里</div>
-          ) : (
-            favorites.map((item) => (
+        <section
+          className={cn('win-nav-group', 'ws-fav-section', favoriteDropActive && 'drag-over')}
+          aria-label="快速访问收藏"
+          onDragOver={handleFavoritesDragOver}
+          onDragLeave={handleFavoritesDragLeave}
+          onDrop={handleFavoritesDrop}
+        >
+          <SidebarSectionHeading
+            collapsed={favoritesCollapsed}
+            onToggle={() => toggleSection('favorites')}
+            icon={<Star size={12} />}
+            label="快速访问 · 收藏"
+            meta={favorites.length}
+            title="点击展开 / 收起；拖拽收藏可排序，把导航或目录拖到这里可固定"
+          />
+          {!favoritesCollapsed &&
+            (favorites.length === 0 ? (
+              <div className="ws-fav-empty">暂无收藏 · 点击 ☆ 或拖拽导航 / 目录到这里固定</div>
+            ) : (
+              favorites.map((item) => (
+                <SidebarNavRow
+                  key={item.id}
+                  icon={favoriteIcon(item.kind)}
+                  label={item.label}
+                  title={`${item.kind === 'dir' ? `/${item.value}` : item.label} · 拖拽可排序`}
+                  active={favoriteActive(item)}
+                  favorite
+                  draggable
+                  dragging={draggingFavoriteId === item.id}
+                  dropOver={dragOverFavoriteId === item.id}
+                  onOpen={() => openFavorite(item)}
+                  onToggleFavorite={() =>
+                    toggleFavorite({ kind: item.kind, value: item.value, label: item.label })
+                  }
+                  onDragStart={(event) => startFavoriteReorderDrag(event, item)}
+                  onDragEnd={endFavoriteDrag}
+                  onDragOver={(event) => handleFavoriteRowDragOver(event, item.id)}
+                  onDragLeave={(event) => handleFavoriteRowDragLeave(event, item.id)}
+                  onDrop={(event) => handleFavoriteRowDrop(event, item.id)}
+                />
+              ))
+            ))}
+        </section>
+
+        <section className="win-nav-group" aria-label="此仓库导航">
+          <SidebarSectionHeading
+            collapsed={repoSectionCollapsed}
+            onToggle={() => toggleSection('repo')}
+            icon={<Boxes size={12} />}
+            label="此仓库"
+            meta={repoName}
+            title="点击展开 / 收起此仓库导航"
+          />
+          {!repoSectionCollapsed && (
+            <>
               <SidebarNavRow
-                key={item.id}
-                icon={favoriteIcon(item.kind)}
-                label={item.label}
-                title={item.kind === 'dir' ? `/${item.value}` : item.label}
-                active={favoriteActive(item)}
-                favorite
-                onOpen={() => openFavorite(item)}
+                icon={<FolderOpen size={14} className="win-ic folder" />}
+                label="全部素材"
+                meta={entries.length}
+                active={allActive}
+                favorite={favoriteSet.has(favoriteId('dir', ''))}
+                onOpen={openAll}
                 onToggleFavorite={() =>
-                  toggleFavorite({ kind: item.kind, value: item.value, label: item.label })
+                  toggleFavorite({ kind: 'dir', value: '', label: '全部素材' })
+                }
+                draggable
+                onDragStart={(event) =>
+                  startFavoriteDrag(event, { kind: 'dir', value: '', label: '全部素材' })
                 }
               />
-            ))
+              <SidebarNavRow
+                icon={<Archive size={14} className="ws-fold-ic" />}
+                label="暂存区"
+                meta={`${stagedCount} 项`}
+                active={isStagingPage}
+                favorite={favoriteSet.has(favoriteId('staging', 'staging'))}
+                onOpen={openStaging}
+                onToggleFavorite={() =>
+                  toggleFavorite({ kind: 'staging', value: 'staging', label: '暂存区' })
+                }
+                draggable
+                onDragStart={(event) =>
+                  startFavoriteDrag(event, { kind: 'staging', value: 'staging', label: '暂存区' })
+                }
+              />
+              <SidebarNavRow
+                icon={<GitBranch size={14} className="win-ic model" />}
+                label="版本管理"
+                meta={`r${latest}`}
+                active={versionsActive}
+                favorite={favoriteSet.has(favoriteId('versions', 'versions'))}
+                onOpen={openVersions}
+                onToggleFavorite={() =>
+                  toggleFavorite({ kind: 'versions', value: 'versions', label: '版本管理' })
+                }
+                draggable
+                onDragStart={(event) =>
+                  startFavoriteDrag(event, {
+                    kind: 'versions',
+                    value: 'versions',
+                    label: '版本管理',
+                  })
+                }
+              />
+            </>
           )}
         </section>
 
-        <section className="win-nav-group" aria-label="此电脑仓库导航">
-          <div className="win-nav-heading">
-            <Monitor size={12} />
-            <span>此电脑</span>
-            <span className="win-nav-heading-meta" title={repoName}>
-              {repoName}
-            </span>
-          </div>
-          <SidebarNavRow
-            icon={<FolderOpen size={14} className="win-ic folder" />}
-            label="全部素材"
-            meta={entries.length}
-            active={allActive}
-            favorite={favoriteSet.has(favoriteId('dir', ''))}
-            onOpen={openAll}
-            onToggleFavorite={() => toggleFavorite({ kind: 'dir', value: '', label: '全部素材' })}
-          />
-          <SidebarNavRow
-            icon={<Archive size={14} className="ws-fold-ic" />}
-            label="暂存区"
-            meta={`${stagedCount} 项`}
-            active={isStagingPage}
-            favorite={favoriteSet.has(favoriteId('staging', 'staging'))}
-            onOpen={openStaging}
-            onToggleFavorite={() =>
-              toggleFavorite({ kind: 'staging', value: 'staging', label: '暂存区' })
-            }
-          />
-          <SidebarNavRow
-            icon={<GitBranch size={14} className="win-ic model" />}
-            label="版本管理"
-            meta={`r${latest}`}
-            active={versionsActive}
-            favorite={favoriteSet.has(favoriteId('versions', 'versions'))}
-            onOpen={openVersions}
-            onToggleFavorite={() =>
-              toggleFavorite({ kind: 'versions', value: 'versions', label: '版本管理' })
-            }
-          />
-        </section>
-
         <section className="win-nav-group" aria-label="素材分类">
-          <div className="win-nav-heading">
-            <LayoutGrid size={12} /> 分类
-          </div>
-          <SidebarNavRow
-            icon={<LayoutGrid size={14} className="win-ic" />}
-            label="全部分类"
+          <SidebarSectionHeading
+            collapsed={categoriesCollapsed}
+            onToggle={() => toggleSection('categories')}
+            icon={<LayoutGrid size={12} />}
+            label="分类"
             meta={categoryCounts.all}
-            active={browseActive && catParam === 'all'}
-            favorite={favoriteSet.has(favoriteId('category', 'all'))}
-            onOpen={() => openCategory('all')}
-            onToggleFavorite={() =>
-              toggleFavorite({ kind: 'category', value: 'all', label: '全部分类' })
-            }
+            title="点击展开 / 收起分类导航"
           />
-          {CATEGORY_KEYS.filter((key) => categoryCounts[key] > 0).map((key) => (
-            <SidebarNavRow
-              key={key}
-              icon={
-                <span
-                  className="ws-cat-dot"
-                  style={{ background: CATEGORY_META[key].color }}
-                  aria-hidden="true"
+          {!categoriesCollapsed && (
+            <>
+              <SidebarNavRow
+                icon={<LayoutGrid size={14} className="win-ic" />}
+                label="全部分类"
+                meta={categoryCounts.all}
+                active={browseActive && catParam === 'all'}
+                favorite={favoriteSet.has(favoriteId('category', 'all'))}
+                onOpen={() => openCategory('all')}
+                onToggleFavorite={() =>
+                  toggleFavorite({ kind: 'category', value: 'all', label: '全部分类' })
+                }
+                draggable
+                onDragStart={(event) =>
+                  startFavoriteDrag(event, { kind: 'category', value: 'all', label: '全部分类' })
+                }
+              />
+              {CATEGORY_KEYS.filter((key) => categoryCounts[key] > 0).map((key) => (
+                <SidebarNavRow
+                  key={key}
+                  icon={
+                    <span
+                      className="ws-cat-dot"
+                      style={{ background: CATEGORY_META[key].color }}
+                      aria-hidden="true"
+                    />
+                  }
+                  label={CATEGORY_META[key].label}
+                  meta={categoryCounts[key]}
+                  active={browseActive && catParam === key}
+                  favorite={favoriteSet.has(favoriteId('category', key))}
+                  onOpen={() => openCategory(key)}
+                  onToggleFavorite={() =>
+                    toggleFavorite({
+                      kind: 'category',
+                      value: key,
+                      label: CATEGORY_META[key].label,
+                    })
+                  }
+                  draggable
+                  onDragStart={(event) =>
+                    startFavoriteDrag(event, {
+                      kind: 'category',
+                      value: key,
+                      label: CATEGORY_META[key].label,
+                    })
+                  }
                 />
-              }
-              label={CATEGORY_META[key].label}
-              meta={categoryCounts[key]}
-              active={browseActive && catParam === key}
-              favorite={favoriteSet.has(favoriteId('category', key))}
-              onOpen={() => openCategory(key)}
-              onToggleFavorite={() =>
-                toggleFavorite({ kind: 'category', value: key, label: CATEGORY_META[key].label })
-              }
-            />
-          ))}
+              ))}
+            </>
+          )}
         </section>
 
-        <section className="win-nav-group" aria-label="目录树">
-          <div className="win-nav-heading">
-            <FolderOpen size={12} /> 目录
-          </div>
-          <WorkspaceTree
-            entries={entries}
-            selectedDir={browseActive && !catParam ? dirParam : null}
-            statusByPath={statusByPath}
-            lockedPaths={lockedPaths}
-            favoritePaths={favoriteDirPaths}
-            onSelectDir={(path) =>
-              openWorkspace({ cat: null, dir: path || null, file: null, view: null })
-            }
-            onToggleFavorite={(path, label) =>
-              toggleFavorite({ kind: 'dir', value: path, label: path ? label : '全部素材' })
-            }
+        <section className="win-nav-group" aria-label="目录树导航">
+          <SidebarSectionHeading
+            collapsed={treeCollapsed}
+            onToggle={() => toggleSection('tree')}
+            icon={<FolderOpen size={12} />}
+            label="目录"
+            meta={entries.length}
+            title="点击展开 / 收起目录树导航"
           />
-          <div className="ws-nav-hint">
-            悬停目录或导航项点击 ☆ 可固定到快速访问；收藏按仓库保存在本地。
-          </div>
+          {!treeCollapsed && (
+            <>
+              <WorkspaceTree
+                entries={entries}
+                selectedDir={browseActive && !catParam ? dirParam : null}
+                statusByPath={statusByPath}
+                lockedPaths={lockedPaths}
+                favoritePaths={favoriteDirPaths}
+                onSelectDir={(path) =>
+                  openWorkspace({ cat: null, dir: path || null, file: null, view: null })
+                }
+                onToggleFavorite={(path, label) =>
+                  toggleFavorite({ kind: 'dir', value: path, label: path ? label : '全部素材' })
+                }
+                onFavoriteDragStart={(event, path, label) =>
+                  startFavoriteDrag(event, {
+                    kind: 'dir',
+                    value: path,
+                    label: path ? label : '全部素材',
+                  })
+                }
+              />
+              <div className="ws-nav-hint">
+                拖拽导航或目录到快速访问可固定；收藏项可直接拖拽排序。收藏与折叠状态按仓库保存在本地。
+              </div>
+            </>
+          )}
         </section>
       </nav>
     </div>

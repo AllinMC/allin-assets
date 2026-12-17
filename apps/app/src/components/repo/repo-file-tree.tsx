@@ -38,7 +38,7 @@ function buildFolderTree(entries: TreeEntry[]): FolderNode {
   return root
 }
 
-/** Windows 资源管理器风格的导航窗格：快速访问 / 此电脑（文件夹树）/ 最近更改 */
+/** Windows 资源管理器风格的导航窗格：快速访问 / 此仓库（文件夹树）/ 最近更改 */
 export function RepoFileTree({
   entries,
   revision,
@@ -133,7 +133,7 @@ export function RepoFileTree({
       </div>
 
       <div className="win-nav-group">
-        <div className="win-nav-heading">此电脑</div>
+        <div className="win-nav-heading">此仓库</div>
         <div className="win-tree">
           <button
             type="button"
