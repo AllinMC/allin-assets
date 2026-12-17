@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  ExternalLink,
   FileUp,
   FolderOpen,
   GitBranch,
@@ -13,6 +14,7 @@ import {
   List,
   PanelRight,
   PanelRightClose,
+  PanelRightOpen,
   Plus,
   Upload,
   X,
@@ -40,13 +42,35 @@ import {
   DropdownMenuTrigger,
   Input,
   Label,
+  ToolWindow,
   cn,
 } from '@allin-assets/ui'
 import { EditableAddressBar } from '@/components/repo/editable-address-bar'
+import { FileTypeIcon } from '@/components/repo/file-type-icon'
+import { RepoDetailPanel } from '@/components/repo/repo-detail-panel'
+import { ResizableDetailDock } from '@/components/repo/repo-detail-dock'
 import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
+import {
+  PreviewWindowsDock,
+  PreviewWindowsLayer,
+  usePreviewWindows,
+} from '@/components/repo/preview-windows'
+import { StagedFilePreview, StagedImagePreview } from '@/components/repo/staged-file-preview'
+import {
+  DirectoryTabsBar,
+  useDirectoryTabs,
+  type DirectoryPane,
+} from '@/components/repo/repo-directory-tabs'
 import { StagingFileThumb } from '@/components/repo/staging-file-thumb'
 import { StagingSubmitDialog } from '@/components/repo/staging-submit-dialog'
-import { ACTION_META, formatBytes, formatTime } from '@/lib/format'
+import {
+  ACTION_META,
+  STATUS_META,
+  fileTypeLabel,
+  formatBytes,
+  formatTime,
+  previewKind,
+} from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { staging, useStagingState, type StagedAsset } from '@/lib/staging'
 import { importBrowserFiles } from '@/lib/staging-files'
@@ -114,6 +138,7 @@ export function StagingPage() {
   const { org = '', repo = '' } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const previewWindows = usePreviewWindows()
   const [searchParams, setSearchParams] = useSearchParams()
   const currentDir = (searchParams.get('dir') ?? '').replace(/^\/+|\/+$/g, '')
   const stagingState = useStagingState()
@@ -124,6 +149,8 @@ export function StagingPage() {
   const [moveTarget, setMoveTarget] = useState('__new__')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [detailsOpen, setDetailsOpen] = useState(true)
+  const [drawerTab, setDrawerTab] = useState<'changes' | 'history' | 'review'>('changes')
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [activeRowId, setActiveRowId] = useState<string | null>(null)
   const [submitOpen, setSubmitOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -157,6 +184,19 @@ export function StagingPage() {
     queryFn: () => api.tree(org, repo, latest),
     enabled: !!org && !!repo && latest > 0,
   })
+  const submissionsQuery = useQuery({
+    queryKey: ['submissions', org, repo],
+    queryFn: () => api.submissions(org, repo),
+    enabled: !!org && !!repo,
+  })
+  const diffFrom = Math.max(latest - 1, 0)
+  const diffQuery = useQuery({
+    queryKey: ['diff', org, repo, diffFrom, latest],
+    queryFn: () => api.diff(org, repo, diffFrom, latest),
+    enabled: !!org && !!repo && latest > 0,
+  })
+  const diffEntries = diffQuery.data?.entries ?? []
+  const submissions = submissionsQuery.data?.items ?? []
 
   const existingPaths = useMemo(
     () => new Set((treeQuery.data?.entries ?? []).map((entry) => entry.path)),
@@ -285,6 +325,18 @@ export function StagingPage() {
     else next.delete('dir')
     setSearchParams(next)
   }
+
+  const directoryTabs = useDirectoryTabs({
+    storageKey: `allin:dir-tabs:${org}/${repo}:staging`,
+    currentDir,
+    onNavigatePrimary: updateStagingDir,
+  })
+  const splitActive = directoryTabs.split
+  const secondaryDir = splitActive ? (directoryTabs.secondaryTab?.path ?? '') : null
+  const secondaryListing = useMemo(
+    () => (secondaryDir === null ? null : buildStagingListing(rows, secondaryDir)),
+    [rows, secondaryDir],
+  )
 
   function handleAddressJump(target: { scope: 'assets' | 'staging'; dir: string }) {
     if (target.scope === 'staging') {
@@ -433,24 +485,242 @@ export function StagingPage() {
 
   const sortedRevisions = revisions.slice(0, 6)
 
+  const renderSplitPane = (
+    pane: DirectoryPane,
+    path: string,
+    paneListing: { folders: StagingFolderListing[]; files: StagedAsset[] },
+  ) => {
+    const focused = directoryTabs.focusedPane === pane
+    const paneLabel = pane === 'primary' ? '左' : '右'
+    const segments = path.split('/').filter(Boolean)
+    const navigatePane = (next: string) => {
+      if (pane === 'primary') updateStagingDir(next)
+      else directoryTabs.navigateSecondary(next)
+    }
+    const paneFolders = paneListing.folders
+    const paneFiles = paneListing.files
+    return (
+      <section
+        key={pane}
+        className={cn('ws-dir-pane', focused && 'focused')}
+        aria-label={`${paneLabel}侧暂存目录窗格 ${path ? `/${path}` : '/'}`}
+        onMouseDown={() => directoryTabs.setFocusedPane(pane)}
+        onClick={() => directoryTabs.setFocusedPane(pane)}
+      >
+        <div className="ws-dir-pane-head">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            disabled={!path}
+            onClick={() => navigatePane(parentDirOf(path))}
+            aria-label={`${paneLabel}侧暂存目录上一级`}
+            title="上一级"
+          >
+            <ArrowUp size={13} />
+          </Button>
+          <FolderOpen size={13} className="ws-dir-pane-icon" />
+          <div className="ws-dir-pane-crumbs">
+            <button
+              type="button"
+              className={cn('ws-dir-pane-crumb', !path && 'current')}
+              onClick={() => navigatePane('')}
+            >
+              暂存区
+            </button>
+            {segments.map((segment, index) => {
+              const partial = segments.slice(0, index + 1).join('/')
+              return (
+                <span key={partial} style={{ display: 'contents' }}>
+                  <span className="csep">›</span>
+                  <button
+                    type="button"
+                    className={cn('ws-dir-pane-crumb', partial === path && 'current')}
+                    onClick={() => navigatePane(partial)}
+                  >
+                    {segment}
+                  </button>
+                </span>
+              )
+            })}
+          </div>
+          <span className="ide-grow" />
+          <span className="ws-dir-pane-count">
+            {paneFolders.length} 个文件夹 · {paneFiles.length} 项
+          </span>
+        </div>
+        <div className="ws-dir-pane-body">
+          <div className="staging-split-scroll">
+            {rows.length === 0 ? (
+              <div className="staging-empty staging-page-empty">
+                <Archive size={24} />
+                <b>当前修改列表还是空的</b>
+                <span>
+                  支持多选文件、整文件夹与 ZIP 自动解压，也可以把文件或压缩包直接拖到这里。
+                </span>
+              </div>
+            ) : paneFolders.length === 0 && paneFiles.length === 0 ? (
+              <div className="staging-empty staging-page-empty">
+                <FolderOpen size={24} />
+                <b>当前暂存目录为空</b>
+                <span>这个暂存目录下还没有素材，请返回根目录或上传新的文件。</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => navigatePane('')}>
+                  返回暂存区根目录
+                </Button>
+              </div>
+            ) : viewMode === 'grid' ? (
+              <div
+                className="staging-card-grid"
+                role="listbox"
+                aria-label={`${paneLabel}侧暂存目录内容`}
+              >
+                {paneFolders.map((folder) => (
+                  <button
+                    key={`folder:${folder.path}`}
+                    type="button"
+                    className="staging-folder-card"
+                    onClick={() => navigatePane(folder.path)}
+                    title={folder.path}
+                    aria-label={`进入暂存目录 ${folder.path}`}
+                  >
+                    <div className="staging-card-thumb staging-card-folder">
+                      <FolderOpen size={34} />
+                    </div>
+                    <div className="staging-card-name">{folder.name}</div>
+                    <div className="staging-card-meta">
+                      {folder.fileCount} 项 · {formatBytes(folder.size)}
+                    </div>
+                  </button>
+                ))}
+                {paneFiles.map((row) => {
+                  const action = existingPaths.has(row.path.trim()) ? 'modify' : 'add'
+                  const active = row.id === activeRowId
+                  return (
+                    <div
+                      key={row.id}
+                      role="option"
+                      aria-selected={active}
+                      tabIndex={0}
+                      className={cn('staging-file-card', active && 'active')}
+                      onClick={() => selectStagedFile(row.id)}
+                      onDoubleClick={(event) => {
+                        event.preventDefault()
+                        openStagedPreviewWindow(row)
+                      }}
+                      onKeyDown={(event) => handleItemKeyDown(event, row.id)}
+                      title={`${row.path}\n${sourceLabelOf(row)} · ${formatBytes(row.file.size)}`}
+                    >
+                      <div className="staging-card-thumb">
+                        <StagingFileThumb row={row} size={42} />
+                      </div>
+                      <div className="staging-card-name">{row.file.name}</div>
+                      <div className="staging-card-meta">
+                        <Badge variant="outline" className={ACTION_META[action].className}>
+                          {ACTION_META[action].letter}
+                        </Badge>
+                        <span>
+                          {sourceLabelOf(row)} · {formatBytes(row.file.size)}
+                        </span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div
+                className="staging-list-table"
+                role="listbox"
+                aria-label={`${paneLabel}侧暂存目录列表`}
+              >
+                <div className="staging-list-head">
+                  <span className="staging-list-checkcol" />
+                  <span>名称</span>
+                  <span>类型</span>
+                  <span>操作</span>
+                  <span>大小</span>
+                </div>
+                <div className="staging-list-body">
+                  {paneFolders.map((folder) => (
+                    <button
+                      key={`folder:${folder.path}`}
+                      type="button"
+                      className="staging-list-row folder"
+                      onClick={() => navigatePane(folder.path)}
+                      title={folder.path}
+                    >
+                      <span className="staging-list-checkcol" />
+                      <span className="staging-list-name">
+                        <FolderOpen size={15} className="ws-fold-ic" />
+                        <span>{folder.name}</span>
+                      </span>
+                      <span>文件夹</span>
+                      <span>—</span>
+                      <span>{folder.fileCount} 项</span>
+                    </button>
+                  ))}
+                  {paneFiles.map((row) => {
+                    const action = existingPaths.has(row.path.trim()) ? 'modify' : 'add'
+                    const active = row.id === activeRowId
+                    return (
+                      <div
+                        key={row.id}
+                        role="option"
+                        aria-selected={active}
+                        tabIndex={0}
+                        className={cn('staging-list-row', active && 'active')}
+                        onClick={() => selectStagedFile(row.id)}
+                        onDoubleClick={(event) => {
+                          event.preventDefault()
+                          openStagedPreviewWindow(row)
+                        }}
+                        onKeyDown={(event) => handleItemKeyDown(event, row.id)}
+                        title={row.path}
+                      >
+                        <span className="staging-list-checkcol" />
+                        <span className="staging-list-name">
+                          <StagingFileThumb row={row} size={18} />
+                          <span>{row.file.name}</span>
+                        </span>
+                        <span>{sourceLabelOf(row)}</span>
+                        <span>
+                          <Badge variant="outline" className={ACTION_META[action].className}>
+                            {ACTION_META[action].label}
+                          </Badge>
+                        </span>
+                        <span className="staging-list-size">{formatBytes(row.file.size)}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  const openStagedPreviewWindow = (row: StagedAsset) => {
+    previewWindows.openWindow({
+      id: `staged:${row.id}`,
+      path: row.path,
+      title: row.file.name,
+      preview: <StagedFilePreview row={row} />,
+    })
+  }
+
   return (
     <main className="ide-center ws-root staging-root">
-      <div className="ws-repo-bar">
-        <RepoBreadcrumb
-          org={org}
-          repo={repo}
-          repoName={repoQuery.data?.repo.name}
-          destination="staging"
-        />
+      <div className="ws-header-row">
+        <div className="ws-header-repo">
+          <RepoBreadcrumb
+            org={org}
+            repo={repo}
+            repoName={repoQuery.data?.repo.name}
+            destination="staging"
+          />
+        </div>
         <span className="ide-grow" />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => navigate(`/${org}/${repo}/assets`)}
-        >
-          <FolderOpen size={14} /> 返回资源管理器
-        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -511,394 +781,341 @@ export function StagingPage() {
         </DropdownMenu>
       </div>
 
-      <div className="ws-topbar staging-topbar">
-        <h1 className="sr-only">暂存区</h1>
-        <div className="win-nav-btns">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            disabled={!currentDir}
-            onClick={() => updateStagingDir(parentDirOf(currentDir))}
-            aria-label="上一级暂存目录"
-            title="上一级暂存目录"
-          >
-            <ArrowUp size={14} />
-          </Button>
-        </div>
-        <EditableAddressBar
-          org={org}
-          repo={repo}
-          scope="staging"
-          dir={currentDir}
-          onJump={handleAddressJump}
-          onCopy={() => void copyStagingAddress()}
-          title={`当前地址：/${org}/${repo}/staging${currentDir ? `/${currentDir}` : ''}`}
-        >
-          <div className="ide-crumbs win-crumbs">
-            <button
-              type="button"
-              className={cn('win-crumb', !currentDir && 'ws-crumb-current')}
-              onClick={() => updateStagingDir('')}
-            >
-              暂存区
-            </button>
-            {dirSegments.map((segment, index) => {
-              const partial = dirSegments.slice(0, index + 1).join('/')
-              const last = index === dirSegments.length - 1
-              return (
-                <span key={partial} style={{ display: 'contents' }}>
-                  <span className="csep">›</span>
-                  <button
-                    type="button"
-                    className={cn('win-crumb', last && 'ws-crumb-current')}
-                    onClick={() => updateStagingDir(partial)}
-                  >
-                    {segment}
-                  </button>
-                </span>
-              )
-            })}
-          </div>
-        </EditableAddressBar>
-        <span className="ide-grow" />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="staging-changelist-trigger"
-              aria-label="切换修改列表"
-              title="切换修改列表（changelist）"
-            >
-              <Layers size={13} />
-              <span className="staging-changelist-name">
-                {activeBatch?.name ?? '未选择修改列表'}
-              </span>
-              <span className="staging-changelist-count">{rows.length}</span>
-              <ChevronDown size={13} />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
-            <DropdownMenuLabel>修改列表（changelist）</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {batches.map((batch) => (
-              <DropdownMenuItem
-                key={batch.id}
-                className={cn('staging-changelist-option', batch.id === activeBatchId && 'on')}
-                onSelect={() => staging.setActiveBatch(batch.id)}
-              >
-                <Layers size={13} />
-                <span className="staging-changelist-option-name">{batch.name}</span>
-                <span className="staging-changelist-option-count">{batch.rows.length} 项</span>
-                {batch.id === activeBatchId && <Check size={13} />}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => staging.createBatch()}>
-              <Plus size={13} /> 新建修改列表
-            </DropdownMenuItem>
-            {activeBatch && batches.length > 1 && (
-              <DropdownMenuItem
-                className="staging-changelist-delete"
-                onSelect={() => staging.removeBatch(activeBatch.id)}
-              >
-                <X size={13} /> 删除当前修改列表
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!canWrite || rows.length === 0}
-          onClick={() => setSubmitOpen(true)}
-        >
-          <Upload size={14} /> 提交审批
-        </Button>
-      </div>
+      <div className="staging-workspace">
+        <div className="staging-workspace-main">
+          <DirectoryTabsBar
+            rootLabel="暂存区"
+            tabs={directoryTabs.tabs}
+            activeId={directoryTabs.activeId}
+            secondaryId={directoryTabs.secondaryId}
+            split={directoryTabs.split}
+            onActivate={directoryTabs.activateTab}
+            onClose={directoryTabs.closeTab}
+            onAdd={() => directoryTabs.addTab('')}
+            onToggleSplit={directoryTabs.toggleSplit}
+          />
 
-      <div className="ws-subbar staging-subbar">
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={handleInputChange}
-        />
-        <input
-          ref={folderInput}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={handleInputChange}
-          {...{ webkitdirectory: '', directory: '' }}
-        />
-        <input
-          ref={zipInput}
-          type="file"
-          accept=".zip,application/zip"
-          className="hidden"
-          onChange={handleInputChange}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!canWrite}
-          onClick={() => fileInput.current?.click()}
-        >
-          <FileUp size={13} /> 多选文件
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!canWrite}
-          onClick={() => folderInput.current?.click()}
-        >
-          <FolderOpen size={13} /> 整文件夹
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!canWrite}
-          onClick={() => zipInput.current?.click()}
-        >
-          <Upload size={13} /> 上传 ZIP
-        </Button>
-        <span className="staging-total">
-          {folders.length} 个文件夹 · {visibleFiles.length} 项 · {formatBytes(visibleSize)}
-        </span>
-        <span className="ide-grow" />
-        <div className="ws-view-toggle" role="group" aria-label="暂存区视图切换">
-          <button
-            type="button"
-            className={cn(viewMode === 'grid' && 'on')}
-            aria-label="图标视图"
-            aria-pressed={viewMode === 'grid'}
-            title="图标视图"
-            onClick={() => setViewMode('grid')}
-          >
-            <LayoutGrid size={13} />
-          </button>
-          <button
-            type="button"
-            className={cn(viewMode === 'list' && 'on')}
-            aria-label="列表视图"
-            aria-pressed={viewMode === 'list'}
-            title="列表视图"
-            onClick={() => setViewMode('list')}
-          >
-            <List size={13} />
-          </button>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setDetailsOpen((open) => !open)}
-          aria-label={detailsOpen ? '收起详情面板' : '展开详情面板'}
-          aria-pressed={detailsOpen}
-          title={detailsOpen ? '收起详情面板' : '展开详情面板'}
-        >
-          {detailsOpen ? <PanelRightClose size={15} /> : <PanelRight size={15} />}
-        </Button>
-      </div>
-
-      <div className="staging-explorer">
-        <div className="staging-explorer-main">
-          {visibleFiles.length > 0 && (
-            <div className="staging-select-bar" aria-label="选择修改列表素材">
-              <label className="staging-select-all">
-                <input
-                  ref={selectAllRef}
-                  type="checkbox"
-                  checked={allSelected}
-                  disabled={!canWrite}
-                  onChange={toggleSelectAll}
-                />
-                <span>全选当前目录</span>
-              </label>
-              <span className="staging-select-info">
-                {selectedRows.length > 0
-                  ? `已选 ${selectedRows.length} 项`
-                  : '勾选当前目录素材可移动到其他修改列表，或仅提交所选'}
-              </span>
-              {selectedRows.length > 0 && (
-                <>
-                  <select
-                    className="staging-move-select"
-                    value={effectiveMoveTarget}
-                    onChange={(event) => setMoveTarget(event.target.value)}
-                    aria-label="移动到修改列表"
-                    disabled={!canWrite}
-                  >
-                    {moveTargets.map((batch) => (
-                      <option key={batch.id} value={batch.id}>
-                        {batch.name} ({batch.rows.length})
-                      </option>
-                    ))}
-                    <option value="__new__">＋ 新建修改列表</option>
-                  </select>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    disabled={!canWrite}
-                    onClick={moveSelectedRows}
-                  >
-                    <ArrowRight size={12} /> 移动
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    disabled={!canWrite}
-                    onClick={removeSelectedRows}
-                  >
-                    <X size={12} /> 移除所选
-                  </Button>
-                </>
-              )}
+          <div className="ws-topbar staging-topbar">
+            <h1 className="sr-only">暂存区</h1>
+            <div className="win-nav-btns">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={!currentDir}
+                onClick={() => updateStagingDir(parentDirOf(currentDir))}
+                aria-label="上一级暂存目录"
+                title="上一级暂存目录"
+              >
+                <ArrowUp size={14} />
+              </Button>
             </div>
-          )}
-
-          <div
-            className={cn(
-              'staging-drop',
-              'staging-explorer-content',
-              dragActive && 'dragging',
-              !canWrite && 'readonly',
-            )}
-            onDragOver={(event) => {
-              event.preventDefault()
-              if (canWrite) setDragActive(true)
-            }}
-            onDragLeave={() => setDragActive(false)}
-            onDrop={handleDrop}
-          >
-            {rows.length === 0 ? (
-              <div className="staging-empty staging-page-empty">
-                <Archive size={24} />
-                <b>当前修改列表还是空的</b>
-                <span>
-                  支持多选文件、整文件夹与 ZIP 自动解压，也可以把文件或压缩包直接拖到这里。
-                </span>
-              </div>
-            ) : folders.length === 0 && visibleFiles.length === 0 ? (
-              <div className="staging-empty staging-page-empty">
-                <FolderOpen size={24} />
-                <b>当前暂存目录为空</b>
-                <span>这个暂存目录下还没有素材，请返回根目录或上传新的文件。</span>
-                <Button
+            <EditableAddressBar
+              org={org}
+              repo={repo}
+              scope="staging"
+              dir={currentDir}
+              onJump={handleAddressJump}
+              onCopy={() => void copyStagingAddress()}
+              title={`当前地址：/${org}/${repo}/staging${currentDir ? `/${currentDir}` : ''}`}
+            >
+              <div className="ide-crumbs win-crumbs">
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
+                  className={cn('win-crumb', !currentDir && 'ws-crumb-current')}
                   onClick={() => updateStagingDir('')}
                 >
-                  返回暂存区根目录
-                </Button>
-              </div>
-            ) : viewMode === 'grid' ? (
-              <div
-                className="staging-card-grid"
-                role="listbox"
-                aria-label="暂存目录内容"
-                aria-multiselectable="true"
-              >
-                {folders.map((folder) => (
-                  <button
-                    key={`folder:${folder.path}`}
-                    type="button"
-                    className="staging-folder-card"
-                    onClick={() => updateStagingDir(folder.path)}
-                    title={folder.path}
-                    aria-label={`进入暂存目录 ${folder.path}`}
-                  >
-                    <div className="staging-card-thumb staging-card-folder">
-                      <FolderOpen size={34} />
-                    </div>
-                    <div className="staging-card-name">{folder.name}</div>
-                    <div className="staging-card-meta">
-                      {folder.fileCount} 项 · {formatBytes(folder.size)}
-                    </div>
-                  </button>
-                ))}
-                {visibleFiles.map((row) => {
-                  const action = existingPaths.has(row.path.trim()) ? 'modify' : 'add'
-                  const active = row.id === activeRowId
-                  const checked = selectedIds.has(row.id)
+                  暂存区
+                </button>
+                {dirSegments.map((segment, index) => {
+                  const partial = dirSegments.slice(0, index + 1).join('/')
+                  const last = index === dirSegments.length - 1
                   return (
-                    <div
-                      key={row.id}
-                      role="option"
-                      aria-selected={active}
-                      tabIndex={0}
-                      className={cn('staging-file-card', active && 'active', checked && 'checked')}
-                      onClick={() => selectStagedFile(row.id)}
-                      onKeyDown={(event) => handleItemKeyDown(event, row.id)}
-                      title={`${row.path}\n${sourceLabelOf(row)} · ${formatBytes(row.file.size)}`}
-                    >
-                      <label
-                        className="staging-card-check"
-                        onClick={(event) => event.stopPropagation()}
+                    <span key={partial} style={{ display: 'contents' }}>
+                      <span className="csep">›</span>
+                      <button
+                        type="button"
+                        className={cn('win-crumb', last && 'ws-crumb-current')}
+                        onClick={() => updateStagingDir(partial)}
                       >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={!canWrite}
-                          onChange={() => toggleSelectRow(row.id)}
-                          aria-label={`选择 ${row.path}`}
-                        />
-                      </label>
-                      <div className="staging-card-thumb">
-                        <StagingFileThumb row={row} size={42} />
-                      </div>
-                      <div className="staging-card-name">{row.file.name}</div>
-                      <div className="staging-card-meta">
-                        <Badge variant="outline" className={ACTION_META[action].className}>
-                          {ACTION_META[action].letter}
-                        </Badge>
-                        <span>
-                          {sourceLabelOf(row)} · {formatBytes(row.file.size)}
-                        </span>
-                      </div>
-                    </div>
+                        {segment}
+                      </button>
+                    </span>
                   )
                 })}
               </div>
-            ) : (
-              <div
-                className="staging-list-table"
-                role="listbox"
-                aria-label="暂存目录列表"
-                aria-multiselectable="true"
+            </EditableAddressBar>
+            <span className="ide-grow" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="staging-changelist-trigger"
+                  aria-label="切换修改列表"
+                  title="切换修改列表（changelist）"
+                >
+                  <Layers size={13} />
+                  <span className="staging-changelist-name">
+                    {activeBatch?.name ?? '未选择修改列表'}
+                  </span>
+                  <span className="staging-changelist-count">{rows.length}</span>
+                  <ChevronDown size={13} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel>修改列表（changelist）</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {batches.map((batch) => (
+                  <DropdownMenuItem
+                    key={batch.id}
+                    className={cn('staging-changelist-option', batch.id === activeBatchId && 'on')}
+                    onSelect={() => staging.setActiveBatch(batch.id)}
+                  >
+                    <Layers size={13} />
+                    <span className="staging-changelist-option-name">{batch.name}</span>
+                    <span className="staging-changelist-option-count">{batch.rows.length} 项</span>
+                    {batch.id === activeBatchId && <Check size={13} />}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => staging.createBatch()}>
+                  <Plus size={13} /> 新建修改列表
+                </DropdownMenuItem>
+                {activeBatch && batches.length > 1 && (
+                  <DropdownMenuItem
+                    className="staging-changelist-delete"
+                    onSelect={() => staging.removeBatch(activeBatch.id)}
+                  >
+                    <X size={13} /> 删除当前修改列表
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!canWrite || rows.length === 0}
+              onClick={() => setSubmitOpen(true)}
+            >
+              <Upload size={14} /> 提交审批
+            </Button>
+          </div>
+
+          <div className="ws-subbar staging-subbar">
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={handleInputChange}
+            />
+            <input
+              ref={folderInput}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={handleInputChange}
+              {...{ webkitdirectory: '', directory: '' }}
+            />
+            <input
+              ref={zipInput}
+              type="file"
+              accept=".zip,application/zip"
+              className="hidden"
+              onChange={handleInputChange}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canWrite}
+              onClick={() => fileInput.current?.click()}
+            >
+              <FileUp size={13} /> 多选文件
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canWrite}
+              onClick={() => folderInput.current?.click()}
+            >
+              <FolderOpen size={13} /> 整文件夹
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!canWrite}
+              onClick={() => zipInput.current?.click()}
+            >
+              <Upload size={13} /> 上传 ZIP
+            </Button>
+            <span className="staging-total">
+              {folders.length} 个文件夹 · {visibleFiles.length} 项 · {formatBytes(visibleSize)}
+            </span>
+            <span className="ide-grow" />
+            <div className="ws-view-toggle" role="group" aria-label="暂存区视图切换">
+              <button
+                type="button"
+                className={cn(viewMode === 'grid' && 'on')}
+                aria-label="图标视图"
+                aria-pressed={viewMode === 'grid'}
+                title="图标视图"
+                onClick={() => setViewMode('grid')}
               >
-                <div className="staging-list-head">
-                  <span className="staging-list-checkcol" />
-                  <span>名称</span>
-                  <span>类型</span>
-                  <span>操作</span>
-                  <span>大小</span>
+                <LayoutGrid size={13} />
+              </button>
+              <button
+                type="button"
+                className={cn(viewMode === 'list' && 'on')}
+                aria-label="列表视图"
+                aria-pressed={viewMode === 'list'}
+                title="列表视图"
+                onClick={() => setViewMode('list')}
+              >
+                <List size={13} />
+              </button>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setDetailsOpen((open) => !open)}
+              aria-label={detailsOpen ? '收起预览面板' : '展开预览面板'}
+              aria-pressed={detailsOpen}
+              title={detailsOpen ? '收起预览面板' : '展开预览面板'}
+            >
+              {detailsOpen ? <PanelRightClose size={15} /> : <PanelRight size={15} />}
+            </Button>
+          </div>
+
+          <div className="staging-explorer-main">
+            {!splitActive && visibleFiles.length > 0 && (
+              <div className="staging-select-bar" aria-label="选择修改列表素材">
+                <label className="staging-select-all">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    checked={allSelected}
+                    disabled={!canWrite}
+                    onChange={toggleSelectAll}
+                  />
+                  <span>全选当前目录</span>
+                </label>
+                <span className="staging-select-info">
+                  {selectedRows.length > 0
+                    ? `已选 ${selectedRows.length} 项`
+                    : '勾选当前目录素材可移动到其他修改列表，或仅提交所选'}
+                </span>
+                {selectedRows.length > 0 && (
+                  <>
+                    <select
+                      className="staging-move-select"
+                      value={effectiveMoveTarget}
+                      onChange={(event) => setMoveTarget(event.target.value)}
+                      aria-label="移动到修改列表"
+                      disabled={!canWrite}
+                    >
+                      {moveTargets.map((batch) => (
+                        <option key={batch.id} value={batch.id}>
+                          {batch.name} ({batch.rows.length})
+                        </option>
+                      ))}
+                      <option value="__new__">＋ 新建修改列表</option>
+                    </select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={!canWrite}
+                      onClick={moveSelectedRows}
+                    >
+                      <ArrowRight size={12} /> 移动
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      disabled={!canWrite}
+                      onClick={removeSelectedRows}
+                    >
+                      <X size={12} /> 移除所选
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+
+            <div
+              className={cn(
+                'staging-drop',
+                'staging-explorer-content',
+                splitActive && 'split',
+                dragActive && 'dragging',
+                !canWrite && 'readonly',
+              )}
+              onDragOver={(event) => {
+                event.preventDefault()
+                if (canWrite) setDragActive(true)
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={handleDrop}
+            >
+              {splitActive ? (
+                <div className="ws-split-view staging-split-view">
+                  {renderSplitPane('primary', currentDir, { folders, files: visibleFiles })}
+                  {renderSplitPane(
+                    'secondary',
+                    secondaryDir ?? '',
+                    secondaryListing ?? { folders: [], files: [] },
+                  )}
                 </div>
-                <div className="staging-list-body">
+              ) : rows.length === 0 ? (
+                <div className="staging-empty staging-page-empty">
+                  <Archive size={24} />
+                  <b>当前修改列表还是空的</b>
+                  <span>
+                    支持多选文件、整文件夹与 ZIP 自动解压，也可以把文件或压缩包直接拖到这里。
+                  </span>
+                </div>
+              ) : folders.length === 0 && visibleFiles.length === 0 ? (
+                <div className="staging-empty staging-page-empty">
+                  <FolderOpen size={24} />
+                  <b>当前暂存目录为空</b>
+                  <span>这个暂存目录下还没有素材，请返回根目录或上传新的文件。</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => updateStagingDir('')}
+                  >
+                    返回暂存区根目录
+                  </Button>
+                </div>
+              ) : viewMode === 'grid' ? (
+                <div
+                  className="staging-card-grid"
+                  role="listbox"
+                  aria-label="暂存目录内容"
+                  aria-multiselectable="true"
+                >
                   {folders.map((folder) => (
                     <button
                       key={`folder:${folder.path}`}
                       type="button"
-                      className="staging-list-row folder"
+                      className="staging-folder-card"
                       onClick={() => updateStagingDir(folder.path)}
                       title={folder.path}
+                      aria-label={`进入暂存目录 ${folder.path}`}
                     >
-                      <span className="staging-list-checkcol" />
-                      <span className="staging-list-name">
-                        <FolderOpen size={15} className="ws-fold-ic" />
-                        <span>{folder.name}</span>
-                      </span>
-                      <span>文件夹</span>
-                      <span>—</span>
-                      <span>{folder.fileCount} 项</span>
+                      <div className="staging-card-thumb staging-card-folder">
+                        <FolderOpen size={34} />
+                      </div>
+                      <div className="staging-card-name">{folder.name}</div>
+                      <div className="staging-card-meta">
+                        {folder.fileCount} 项 · {formatBytes(folder.size)}
+                      </div>
                     </button>
                   ))}
                   {visibleFiles.map((row) => {
@@ -911,133 +1128,465 @@ export function StagingPage() {
                         role="option"
                         aria-selected={active}
                         tabIndex={0}
-                        className={cn('staging-list-row', active && 'active', checked && 'checked')}
+                        className={cn(
+                          'staging-file-card',
+                          active && 'active',
+                          checked && 'checked',
+                        )}
                         onClick={() => selectStagedFile(row.id)}
+                        onDoubleClick={(event) => {
+                          event.preventDefault()
+                          openStagedPreviewWindow(row)
+                        }}
                         onKeyDown={(event) => handleItemKeyDown(event, row.id)}
-                        title={row.path}
+                        title={`${row.path}\n${sourceLabelOf(row)} · ${formatBytes(row.file.size)}`}
                       >
-                        <span className="staging-list-checkcol">
+                        <label
+                          className="staging-card-check"
+                          onClick={(event) => event.stopPropagation()}
+                        >
                           <input
                             type="checkbox"
-                            className="staging-check"
                             checked={checked}
                             disabled={!canWrite}
-                            onClick={(event) => event.stopPropagation()}
                             onChange={() => toggleSelectRow(row.id)}
                             aria-label={`选择 ${row.path}`}
                           />
-                        </span>
-                        <span className="staging-list-name">
-                          <StagingFileThumb row={row} size={18} />
-                          <span>{row.file.name}</span>
-                        </span>
-                        <span>{sourceLabelOf(row)}</span>
-                        <span>
+                        </label>
+                        <div className="staging-card-thumb">
+                          <StagingFileThumb row={row} size={42} />
+                        </div>
+                        <div className="staging-card-name">{row.file.name}</div>
+                        <div className="staging-card-meta">
                           <Badge variant="outline" className={ACTION_META[action].className}>
-                            {ACTION_META[action].label}
+                            {ACTION_META[action].letter}
                           </Badge>
-                        </span>
-                        <span className="staging-list-size">{formatBytes(row.file.size)}</span>
+                          <span>
+                            {sourceLabelOf(row)} · {formatBytes(row.file.size)}
+                          </span>
+                        </div>
                       </div>
                     )
                   })}
                 </div>
-              </div>
-            )}
+              ) : (
+                <div
+                  className="staging-list-table"
+                  role="listbox"
+                  aria-label="暂存目录列表"
+                  aria-multiselectable="true"
+                >
+                  <div className="staging-list-head">
+                    <span className="staging-list-checkcol" />
+                    <span>名称</span>
+                    <span>类型</span>
+                    <span>操作</span>
+                    <span>大小</span>
+                  </div>
+                  <div className="staging-list-body">
+                    {folders.map((folder) => (
+                      <button
+                        key={`folder:${folder.path}`}
+                        type="button"
+                        className="staging-list-row folder"
+                        onClick={() => updateStagingDir(folder.path)}
+                        title={folder.path}
+                      >
+                        <span className="staging-list-checkcol" />
+                        <span className="staging-list-name">
+                          <FolderOpen size={15} className="ws-fold-ic" />
+                          <span>{folder.name}</span>
+                        </span>
+                        <span>文件夹</span>
+                        <span>—</span>
+                        <span>{folder.fileCount} 项</span>
+                      </button>
+                    ))}
+                    {visibleFiles.map((row) => {
+                      const action = existingPaths.has(row.path.trim()) ? 'modify' : 'add'
+                      const active = row.id === activeRowId
+                      const checked = selectedIds.has(row.id)
+                      return (
+                        <div
+                          key={row.id}
+                          role="option"
+                          aria-selected={active}
+                          tabIndex={0}
+                          className={cn(
+                            'staging-list-row',
+                            active && 'active',
+                            checked && 'checked',
+                          )}
+                          onClick={() => selectStagedFile(row.id)}
+                          onDoubleClick={(event) => {
+                            event.preventDefault()
+                            openStagedPreviewWindow(row)
+                          }}
+                          onKeyDown={(event) => handleItemKeyDown(event, row.id)}
+                          title={row.path}
+                        >
+                          <span className="staging-list-checkcol">
+                            <input
+                              type="checkbox"
+                              className="staging-check"
+                              checked={checked}
+                              disabled={!canWrite}
+                              onClick={(event) => event.stopPropagation()}
+                              onChange={() => toggleSelectRow(row.id)}
+                              aria-label={`选择 ${row.path}`}
+                            />
+                          </span>
+                          <span className="staging-list-name">
+                            <StagingFileThumb row={row} size={18} />
+                            <span>{row.file.name}</span>
+                          </span>
+                          <span>{sourceLabelOf(row)}</span>
+                          <span>
+                            <Badge variant="outline" className={ACTION_META[action].className}>
+                              {ACTION_META[action].label}
+                            </Badge>
+                          </span>
+                          <span className="staging-list-size">{formatBytes(row.file.size)}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         {detailsOpen && (
-          <aside className="staging-details" aria-label="暂存素材详情">
-            <div className="staging-details-head">
-              <span>详情</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => setDetailsOpen(false)}
-                aria-label="收起详情面板"
-                title="收起详情面板"
-              >
-                <PanelRightClose size={14} />
-              </Button>
-            </div>
-            {activeRow ? (
-              <div className="staging-details-scroll">
-                <div className="staging-details-preview">
-                  <StagingFileThumb row={activeRow} size={96} />
+          <ResizableDetailDock storageKey={`allin:detail-width:${org}/${repo}`}>
+            <ToolWindow
+              side="right"
+              title="详情"
+              actions={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setDetailsOpen(false)}
+                  aria-label="收起预览面板"
+                  title="收起预览面板"
+                >
+                  <PanelRightClose size={14} />
+                </Button>
+              }
+            >
+              <RepoDetailPanel
+                actions={
+                  activeRow ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => openStagedPreviewWindow(activeRow)}
+                      aria-label="窗口预览"
+                      title="窗口预览"
+                    >
+                      <ExternalLink size={14} />
+                    </Button>
+                  ) : undefined
+                }
+                preview={
+                  activeRow ? (
+                    previewKind(activeRow.path) === 'image' ? (
+                      <StagedImagePreview row={activeRow} compact />
+                    ) : (
+                      <div className="ws-detail-thumb-center">
+                        <StagingFileThumb row={activeRow} size={96} />
+                      </div>
+                    )
+                  ) : undefined
+                }
+                icon={activeRow ? <FileTypeIcon path={activeRow.path} size={16} /> : undefined}
+                name={activeRow ? activeRow.file.name : undefined}
+                info={
+                  activeRow
+                    ? [
+                        { label: '类型', value: fileTypeLabel(activeRow.path) },
+                        { label: '大小', value: formatBytes(activeRow.file.size) },
+                        {
+                          label: '提交动作',
+                          value: (
+                            <Badge
+                              variant="outline"
+                              className={ACTION_META[activeRowAction].className}
+                            >
+                              {ACTION_META[activeRowAction].label}
+                            </Badge>
+                          ),
+                        },
+                        { label: '来源', value: sourceLabelOf(activeRow) },
+                        { label: '修改列表', value: activeBatch?.name ?? '—' },
+                        {
+                          label: '位置',
+                          value: parentDirOf(activeRow.path)
+                            ? `/${parentDirOf(activeRow.path)}`
+                            : '暂存区根目录',
+                        },
+                      ]
+                    : []
+                }
+                extra={
+                  activeRow ? (
+                    <>
+                      <div className="staging-details-edit">
+                        <Label htmlFor="staging-detail-path">目标路径</Label>
+                        <Input
+                          id="staging-detail-path"
+                          className="staging-detail-path-input"
+                          value={activeRow.path}
+                          disabled={!canWrite}
+                          onChange={(event) =>
+                            activeBatch &&
+                            staging.updateRowPath(activeBatch.id, activeRow.id, event.target.value)
+                          }
+                          aria-label="目标路径"
+                        />
+                      </div>
+                      <div className="staging-details-actions">
+                        <label className="staging-select-all">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(activeRow.id)}
+                            disabled={!canWrite}
+                            onChange={() => toggleSelectRow(activeRow.id)}
+                          />
+                          <span>选择用于批量操作</span>
+                        </label>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canWrite}
+                          onClick={removeActiveRow}
+                        >
+                          <X size={13} /> 移除素材
+                        </Button>
+                      </div>
+                    </>
+                  ) : undefined
+                }
+                empty={
+                  !activeRow ? (
+                    <>
+                      <Archive size={26} />
+                      <b>未选择暂存素材</b>
+                      <span>
+                        点击文件查看详情并编辑目标路径；勾选素材可移动到其他修改列表或仅提交所选。
+                      </span>
+                    </>
+                  ) : undefined
+                }
+              />
+            </ToolWindow>
+          </ResizableDetailDock>
+        )}
+        {!detailsOpen && (
+          <button
+            type="button"
+            className="ws-dock-reopen"
+            onClick={() => setDetailsOpen(true)}
+            aria-label="展开预览面板"
+            title="展开预览面板"
+          >
+            <PanelRightOpen size={15} />
+            <span>预览</span>
+          </button>
+        )}
+        <PreviewWindowsLayer controller={previewWindows} />
+      </div>
+
+      <PreviewWindowsDock controller={previewWindows} />
+
+      <div className={cn('ws-drawer', !drawerOpen && 'collapsed')}>
+        <div className="ws-drawer-head">
+          {(
+            [
+              { value: 'changes', label: '变更', count: diffEntries.length },
+              { value: 'history', label: '历史', count: revisions.length },
+              { value: 'review', label: '审批', count: submissions.length },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              className={cn('ws-drawer-tab', drawerTab === item.value && 'on')}
+              onClick={() => {
+                setDrawerTab(item.value)
+                setDrawerOpen(true)
+              }}
+            >
+              {item.label}
+              <span className="ws-drawer-count">{item.count}</span>
+            </button>
+          ))}
+          <span className="ide-grow" />
+          <span className="ws-drawer-meta">当前修订 r{latest} · 可提交</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={drawerOpen ? '收起底部面板' : '展开底部面板'}
+            onClick={() => setDrawerOpen((open) => !open)}
+          >
+            <span
+              className="ws-drawer-chev"
+              style={{ transform: drawerOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}
+            >
+              <ChevronDown size={13} />
+            </span>
+          </Button>
+        </div>
+        {drawerOpen && (
+          <div className="ws-drawer-body">
+            {drawerTab === 'changes' &&
+              (diffEntries.length === 0 ? (
+                <div className="ws-drawer-empty ws-drawer-empty-rich">
+                  <GitBranch size={18} />
+                  <span>当前修订没有文件变更</span>
+                  <span className="ide-hint">提交并合并新的审批单后，这里会列出变更文件。</span>
                 </div>
-                <div className="staging-details-title">
-                  <b>{activeRow.file.name}</b>
-                  <span title={`/${activeRow.path}`}>/{activeRow.path}</span>
+              ) : (
+                <div className="ws-change-panel">
+                  <div className="ws-changes-summary">
+                    {(
+                      [
+                        [
+                          'add',
+                          '新增',
+                          diffEntries.filter((entry) => entry.action === 'add').length,
+                        ],
+                        [
+                          'modify',
+                          '修改',
+                          diffEntries.filter((entry) => entry.action === 'modify').length,
+                        ],
+                        [
+                          'delete',
+                          '删除',
+                          diffEntries.filter((entry) => entry.action === 'delete').length,
+                        ],
+                      ] as const
+                    )
+                      .filter(([, , count]) => count > 0)
+                      .map(([action, label, count]) => (
+                        <span key={action} className={cn('ws-change-stat', action)}>
+                          <i /> {label} {count}
+                        </span>
+                      ))}
+                  </div>
+                  <div className="ws-change-list">
+                    {diffEntries.map((entry) => (
+                      <button
+                        key={entry.path}
+                        type="button"
+                        className="ws-change-row"
+                        disabled={entry.action === 'delete'}
+                        onClick={() =>
+                          navigate(`/${org}/${repo}/assets?file=${encodeURIComponent(entry.path)}`)
+                        }
+                        title={
+                          entry.action === 'delete'
+                            ? `${entry.path}（已删除）`
+                            : `在素材页查看 ${entry.path}`
+                        }
+                      >
+                        <Badge variant="outline" className={ACTION_META[entry.action].className}>
+                          {ACTION_META[entry.action].letter}
+                        </Badge>
+                        <span className="ws-change-name">
+                          {entry.path.split('/').pop() ?? entry.path}
+                        </span>
+                        <span className="ws-change-path">{entry.path}</span>
+                        <span className="ide-grow" />
+                        <span className="ws-change-kind">{ACTION_META[entry.action].label}</span>
+                        <span className="ws-change-size">
+                          {entry.after
+                            ? formatBytes(entry.after.size)
+                            : entry.before
+                              ? formatBytes(entry.before.size)
+                              : '—'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="staging-details-props">
-                  <div>
-                    <span>提交动作</span>
-                    <b>
-                      <Badge variant="outline" className={ACTION_META[activeRowAction].className}>
-                        {ACTION_META[activeRowAction].label}
+              ))}
+
+            {drawerTab === 'history' &&
+              (revisions.length === 0 ? (
+                <div className="ws-drawer-empty">还没有修订</div>
+              ) : (
+                <div className="ws-history-list">
+                  {revisions.map((item) => (
+                    <div
+                      key={item.id}
+                      className={cn('ws-history-row', item.number === latest && 'on')}
+                    >
+                      <button
+                        type="button"
+                        className="ws-history-main"
+                        onClick={() =>
+                          navigate(`/${org}/${repo}/assets?view=git&rev=${item.number}`)
+                        }
+                      >
+                        <span className="ws-timeline-dot" />
+                        <span className="ws-tl-rev">r{item.number}</span>
+                        <span className="ws-tl-msg">{item.message || '（无提交说明）'}</span>
+                        <span className="ws-tl-meta">
+                          {authorNames.get(item.authorId) ?? item.authorId.slice(0, 8)} ·{' '}
+                          {formatTime(item.createdAt)}
+                        </span>
+                        {item.number === latest && <span className="ws-tag">当前</span>}
+                      </button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() =>
+                          navigate(`/${org}/${repo}/assets?view=git&rev=${item.number}`)
+                        }
+                      >
+                        详情
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ))}
+
+            {drawerTab === 'review' &&
+              (submissions.length === 0 ? (
+                <div className="ws-drawer-empty">还没有审批单</div>
+              ) : (
+                <div className="ws-review-list">
+                  {submissions.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="ws-review-row"
+                      onClick={() =>
+                        navigate(`/${org}/${repo}/assets?view=review&submission=${item.id}`)
+                      }
+                    >
+                      <Badge variant="outline" className={STATUS_META[item.status].className}>
+                        {STATUS_META[item.status].label}
                       </Badge>
-                    </b>
-                  </div>
-                  <div>
-                    <span>文件大小</span>
-                    <b>{formatBytes(activeRow.file.size)}</b>
-                  </div>
-                  <div>
-                    <span>来源</span>
-                    <b>{sourceLabelOf(activeRow)}</b>
-                  </div>
-                  <div>
-                    <span>当前修改列表</span>
-                    <b>{activeBatch?.name ?? '—'}</b>
-                  </div>
+                      <span className="ws-review-title">{item.title}</span>
+                      <span className="ws-review-meta">
+                        {authorNames.get(item.authorId) ?? item.authorId.slice(0, 8)} · 基线 r
+                        {item.baseRevision} · {formatTime(item.createdAt)}
+                      </span>
+                      <span className="ide-grow" />
+                      <span className="ws-review-open">查看审批单</span>
+                    </button>
+                  ))}
                 </div>
-                <div className="staging-details-edit">
-                  <Label htmlFor="staging-detail-path">目标路径</Label>
-                  <Input
-                    id="staging-detail-path"
-                    className="staging-detail-path-input"
-                    value={activeRow.path}
-                    disabled={!canWrite}
-                    onChange={(event) =>
-                      activeBatch &&
-                      staging.updateRowPath(activeBatch.id, activeRow.id, event.target.value)
-                    }
-                    aria-label="目标路径"
-                  />
-                </div>
-                <div className="staging-details-actions">
-                  <label className="staging-select-all">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(activeRow.id)}
-                      disabled={!canWrite}
-                      onChange={() => toggleSelectRow(activeRow.id)}
-                    />
-                    <span>选择用于批量操作</span>
-                  </label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!canWrite}
-                    onClick={removeActiveRow}
-                  >
-                    <X size={13} /> 移除素材
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="staging-details-empty">
-                <Archive size={26} />
-                <b>未选择暂存素材</b>
-                <span>
-                  点击文件查看详情并编辑目标路径；勾选素材可移动到其他修改列表或仅提交所选。
-                </span>
-              </div>
-            )}
-          </aside>
+              ))}
+          </div>
         )}
       </div>
 
