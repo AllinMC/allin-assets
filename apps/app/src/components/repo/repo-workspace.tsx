@@ -7,15 +7,18 @@ import {
   ChevronDown,
   Copy,
   Download,
-  FolderOpen,
   GitBranch,
   Image as ImageIcon,
   LayoutGrid,
   List,
   Lock,
+  Maximize2,
   PanelRight,
+  PanelRightClose,
+  PanelRightOpen,
   RefreshCw,
   Upload,
+  X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -52,6 +55,7 @@ import { can } from '@/lib/permissions'
 import { NewSubmissionDialog } from '@/components/new-submission-dialog'
 import { AssetContextMenu } from '@/components/repo/asset-context-menu'
 import { FilePreview } from '@/components/repo/file-preview'
+import { FileTypeIcon } from '@/components/repo/file-type-icon'
 import { StatusPopover } from '@/components/ide/status-popover'
 import { LocksDialog } from '@/components/repo/locks-dialog'
 import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
@@ -193,6 +197,8 @@ export function RepoWorkspace() {
   const [pendingUploadFiles, setPendingUploadFiles] = useState<File[]>([])
   const [dragging, setDragging] = useState(false)
   const [viewerPath, setViewerPath] = useState<string | null>(null)
+  const [previewTabs, setPreviewTabs] = useState<string[]>([])
+  const [activePreviewPath, setActivePreviewPath] = useState<string | null>(null)
   const [locksOpen, setLocksOpen] = useState(false)
   const [viewMode, setViewMode] = useState<ViewMode>('thumb')
   const [sortKey, setSortKey] = useState<RepoSortKey>('name')
@@ -414,6 +420,17 @@ export function RepoWorkspace() {
   const viewerEntry = viewerPath
     ? (entries.find((entry) => entry.path === viewerPath) ?? null)
     : null
+  const previewTabPath =
+    previewTabs.length > 0
+      ? activePreviewPath && previewTabs.includes(activePreviewPath)
+        ? activePreviewPath
+        : (previewTabs[0] ?? null)
+      : null
+  const previewEntry = previewTabPath
+    ? (entries.find((entry) => entry.path === previewTabPath) ?? null)
+    : selectedEntry
+  const changeSummary = { add: 0, modify: 0, delete: 0 }
+  for (const entry of diffEntries) changeSummary[entry.action] += 1
   const existingPaths = new Set((latestTreeQuery.data?.entries ?? []).map((entry) => entry.path))
   const selectedLock = selectedEntry
     ? (locks.find((lock) => lock.path === selectedEntry.path) ?? null)
@@ -455,6 +472,28 @@ export function RepoWorkspace() {
     updateParams({ cat: null, dir: dirname(path) || null, file: path })
     setSearchQuery('')
     setInspTab('preview')
+  }
+
+  const openPreview = (path: string) => {
+    setPreviewTabs((tabs) => (tabs.includes(path) ? tabs : [...tabs, path]))
+    setActivePreviewPath(path)
+    setInspTab('preview')
+    setDetailsOpen(true)
+    if (fileParam !== path) updateParams({ file: path })
+  }
+
+  const activatePreview = (path: string) => {
+    setActivePreviewPath(path)
+    setInspTab('preview')
+  }
+
+  const closePreviewTab = (path: string) => {
+    const index = previewTabs.indexOf(path)
+    const next = previewTabs.filter((item) => item !== path)
+    setPreviewTabs(next)
+    if (activePreviewPath === path) {
+      setActivePreviewPath(next[Math.min(index, next.length - 1)] ?? null)
+    }
   }
 
   const switchRevision = (number: number, clearScope = false) => {
@@ -572,14 +611,6 @@ export function RepoWorkspace() {
 
       <div className="ide-explorer">
         <div className="ide-explorer-main">
-          <div className="ws-repo-crumb">
-            <RepoBreadcrumb
-              org={orgSlug}
-              repo={repoSlug}
-              repoName={repo.name}
-              destination="workspace"
-            />
-          </div>
           <div className="ws-topbar">
             <div className="win-nav-btns">
               <Button
@@ -613,12 +644,16 @@ export function RepoWorkspace() {
                 <ArrowUp size={14} />
               </Button>
             </div>
-            <div className="win-address ws-address">
-              {catParam ? (
-                <LayoutGrid size={13} className="win-address-ic" />
-              ) : (
-                <FolderOpen size={13} className="win-address-ic" />
-              )}
+            <div className="win-address ws-address" aria-label="地址栏">
+              <RepoBreadcrumb
+                org={orgSlug}
+                repo={repoSlug}
+                repoName={repo.name}
+                destination="workspace"
+              />
+              <span className="ws-address-sep" aria-hidden="true">
+                ›
+              </span>
               <div className="ide-crumbs win-crumbs">
                 {catParam ? (
                   <>
@@ -627,7 +662,7 @@ export function RepoWorkspace() {
                       className="win-crumb"
                       onClick={() => selectCategory('all')}
                     >
-                      总览
+                      分类
                     </button>
                     {catParam !== 'all' && (
                       <>
@@ -639,7 +674,7 @@ export function RepoWorkspace() {
                 ) : (
                   <>
                     <button type="button" className="win-crumb" onClick={() => selectDir('')}>
-                      {repo.name}
+                      全部素材
                     </button>
                     {dirParam
                       .split('/')
@@ -705,7 +740,7 @@ export function RepoWorkspace() {
               variant="ghost"
               size="icon-sm"
               onClick={() => setDetailsOpen((open) => !open)}
-              aria-label={detailsOpen ? '隐藏详情面板' : '显示详情面板'}
+              aria-label={detailsOpen ? '收起预览面板' : '展开预览面板'}
               aria-pressed={detailsOpen}
             >
               <PanelRight size={15} />
@@ -727,13 +762,6 @@ export function RepoWorkspace() {
           )}
 
           <div className="ws-subbar">
-            <span className="ws-count">
-              {visibleFiles.length} 个素材 · {scopeLabel} · r{viewRev}
-            </span>
-            <span className="ws-select-hint ide-optional">
-              Ctrl/⌘ 点选 · Shift 连选 · ⌘A 全选 · 右键操作
-            </span>
-            <span className="ide-grow" />
             <SearchField
               className="ws-search"
               value={searchQuery}
@@ -741,6 +769,7 @@ export function RepoWorkspace() {
               placeholder="搜索素材…"
               aria-label="搜索素材"
             />
+            <span className="ide-grow" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" aria-label="排序">
@@ -833,7 +862,7 @@ export function RepoWorkspace() {
                   relativeTo={relativeTo}
                   onOpenFolder={selectDir}
                   onSelectFile={selection.selectItem}
-                  onOpenFile={(path) => setViewerPath(path)}
+                  onOpenFile={openPreview}
                   onContextMenu={selection.openContextMenu}
                 />
               </div>
@@ -851,7 +880,7 @@ export function RepoWorkspace() {
                   relativeTo={relativeTo}
                   onOpenFolder={selectDir}
                   onSelectFile={selection.selectItem}
-                  onOpenFile={(path) => setViewerPath(path)}
+                  onOpenFile={openPreview}
                   onContextMenu={selection.openContextMenu}
                 />
               </div>
@@ -871,7 +900,7 @@ export function RepoWorkspace() {
                   revisionTime={revisionTime}
                   onOpenFolder={selectDir}
                   onSelectFile={selection.selectItem}
-                  onOpenFile={(path) => setViewerPath(path)}
+                  onOpenFile={openPreview}
                   onContextMenu={selection.openContextMenu}
                 />
               </div>
@@ -880,7 +909,22 @@ export function RepoWorkspace() {
         </div>
 
         {detailsOpen && (
-          <ToolWindow side="right" title="详情">
+          <ToolWindow
+            side="right"
+            title="详情"
+            actions={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setDetailsOpen(false)}
+                aria-label="收起预览面板"
+                title="收起预览面板"
+              >
+                <PanelRightClose size={14} />
+              </Button>
+            }
+          >
             <div className="ws-insp">
               <div className="ws-insp-tabs" role="tablist" aria-label="详情面板切换">
                 {[
@@ -901,60 +945,107 @@ export function RepoWorkspace() {
                 ))}
               </div>
 
-              {inspTab === 'preview' &&
-                (selectedEntry ? (
-                  <div className="ide-props">
-                    <div className="ide-details-preview">
-                      <FilePreview org={orgSlug} repo={repoSlug} entry={selectedEntry} compact />
+              {inspTab === 'preview' && (
+                <>
+                  {previewTabs.length > 0 && (
+                    <div className="ws-preview-tabs" role="tablist" aria-label="预览页签">
+                      {previewTabs.map((path) => {
+                        const tabActive = path === previewTabPath
+                        return (
+                          <div key={path} className={cn('ws-preview-tab', tabActive && 'on')}>
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={tabActive}
+                              className="ws-preview-tab-main"
+                              title={path}
+                              onClick={() => activatePreview(path)}
+                            >
+                              <FileTypeIcon path={path} size={12} />
+                              <span>{basename(path)}</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="ws-preview-tab-close"
+                              aria-label={`关闭预览页签 ${basename(path)}`}
+                              title="关闭页签"
+                              onClick={() => closePreviewTab(path)}
+                            >
+                              <X size={11} />
+                            </button>
+                          </div>
+                        )
+                      })}
                     </div>
-                    <PropertyList
-                      items={[
-                        { label: '名称', value: basename(selectedEntry.path) },
-                        { label: '路径', value: selectedEntry.path },
-                        { label: '类型', value: fileTypeLabel(selectedEntry.path) },
-                        { label: '大小', value: formatBytes(selectedEntry.size) },
-                        {
-                          label: '修改日期',
-                          value: formatOptionalTime(selectedEntry.modifiedAt ?? revisionTime),
-                        },
-                        {
-                          label: '创建日期',
-                          value: formatOptionalTime(selectedEntry.createdAt),
-                        },
-                        { label: '修订', value: `r${viewRev}` },
-                        { label: 'SHA-256', value: `${selectedEntry.sha256.slice(0, 16)}…` },
-                        {
-                          label: '状态',
-                          value:
-                            statusByPath.get(selectedEntry.path) !== undefined
-                              ? ACTION_META[statusByPath.get(selectedEntry.path)!].label
-                              : '未修改',
-                        },
-                      ]}
-                    />
-                    <div className="ide-tw-btns">
-                      <Button variant="outline" size="sm" className="w-full" asChild>
-                        <a
-                          href={objectUrl(orgSlug, repoSlug, selectedEntry.sha256)}
-                          download={basename(selectedEntry.path)}
+                  )}
+                  {previewTabs.length > 0 && !previewEntry ? (
+                    <div className="ide-tw-empty">该文件在当前修订中不存在</div>
+                  ) : previewEntry ? (
+                    <div className="ide-props">
+                      <div className="ide-details-preview">
+                        <FilePreview org={orgSlug} repo={repoSlug} entry={previewEntry} compact />
+                      </div>
+                      <PropertyList
+                        items={[
+                          { label: '名称', value: basename(previewEntry.path) },
+                          { label: '路径', value: previewEntry.path },
+                          { label: '类型', value: fileTypeLabel(previewEntry.path) },
+                          { label: '大小', value: formatBytes(previewEntry.size) },
+                          {
+                            label: '修改日期',
+                            value: formatOptionalTime(previewEntry.modifiedAt ?? revisionTime),
+                          },
+                          {
+                            label: '创建日期',
+                            value: formatOptionalTime(previewEntry.createdAt),
+                          },
+                          { label: '修订', value: `r${viewRev}` },
+                          { label: 'SHA-256', value: `${previewEntry.sha256.slice(0, 16)}…` },
+                          {
+                            label: '状态',
+                            value:
+                              statusByPath.get(previewEntry.path) !== undefined
+                                ? ACTION_META[statusByPath.get(previewEntry.path)!].label
+                                : '未修改',
+                          },
+                        ]}
+                      />
+                      <div className="ide-tw-btns">
+                        <Button variant="outline" size="sm" className="w-full" asChild>
+                          <a
+                            href={objectUrl(orgSlug, repoSlug, previewEntry.sha256)}
+                            download={basename(previewEntry.path)}
+                          >
+                            <Download size={12} /> 下载
+                          </a>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => void copyText(previewEntry.path)}
                         >
-                          <Download size={12} /> 下载
-                        </a>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="w-full"
-                        onClick={() => void copyText(selectedEntry.path)}
-                      >
-                        <Copy size={12} /> 复制路径
-                      </Button>
+                          <Copy size={12} /> 复制路径
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => setViewerPath(previewEntry.path)}
+                        >
+                          <Maximize2 size={12} /> 全屏预览
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="ide-tw-empty">选择素材查看预览与属性</div>
-                ))}
+                  ) : (
+                    <div className="ide-tw-empty">
+                      选择素材查看预览与属性 · 双击文件可在预览页签中打开
+                    </div>
+                  )}
+                </>
+              )}
 
               {inspTab === 'version' && (
                 <div className="ide-props">
@@ -1057,6 +1148,18 @@ export function RepoWorkspace() {
             </div>
           </ToolWindow>
         )}
+        {!detailsOpen && (
+          <button
+            type="button"
+            className="ws-dock-reopen"
+            onClick={() => setDetailsOpen(true)}
+            aria-label="展开预览面板"
+            title="展开预览面板"
+          >
+            <PanelRightOpen size={15} />
+            <span>预览</span>
+          </button>
+        )}
       </div>
 
       <div className={cn('ws-drawer', !drawerOpen && 'collapsed')}>
@@ -1119,32 +1222,62 @@ export function RepoWorkspace() {
             )}
             {drawerTab === 'changes' &&
               (diffEntries.length === 0 ? (
-                <div className="ws-drawer-empty">当前修订没有文件变更</div>
+                <div className="ws-drawer-empty ws-drawer-empty-rich">
+                  <GitBranch size={18} />
+                  <span>当前修订没有文件变更</span>
+                  <span className="ide-hint">提交并合并新的审批单后，这里会列出变更文件。</span>
+                </div>
               ) : (
-                <div className="ws-change-list">
-                  {diffEntries.map((entry) => (
-                    <button
-                      key={entry.path}
-                      type="button"
-                      className="ws-change-row"
-                      disabled={entry.action === 'delete'}
-                      onClick={() => jumpToFile(entry.path)}
-                    >
-                      <Badge variant="outline" className={ACTION_META[entry.action].className}>
-                        {ACTION_META[entry.action].letter}
-                      </Badge>
-                      <span className="ws-change-name">{basename(entry.path)}</span>
-                      <span className="ws-change-path">{entry.path}</span>
-                      <span className="ide-grow" />
-                      <span className="ws-change-size">
-                        {entry.after
-                          ? formatBytes(entry.after.size)
-                          : entry.before
-                            ? formatBytes(entry.before.size)
-                            : '—'}
-                      </span>
-                    </button>
-                  ))}
+                <div className="ws-change-panel">
+                  <div className="ws-changes-summary">
+                    {(
+                      [
+                        ['add', '新增', changeSummary.add],
+                        ['modify', '修改', changeSummary.modify],
+                        ['delete', '删除', changeSummary.delete],
+                      ] as const
+                    )
+                      .filter(([, , count]) => count > 0)
+                      .map(([action, label, count]) => (
+                        <span key={action} className={cn('ws-change-stat', action)}>
+                          <i /> {label} {count}
+                        </span>
+                      ))}
+                  </div>
+                  <div className="ws-change-list">
+                    {diffEntries.map((entry) => (
+                      <button
+                        key={entry.path}
+                        type="button"
+                        className="ws-change-row"
+                        disabled={entry.action === 'delete'}
+                        onClick={() => jumpToFile(entry.path)}
+                        onDoubleClick={() => {
+                          if (entry.action !== 'delete') openPreview(entry.path)
+                        }}
+                        title={
+                          entry.action === 'delete'
+                            ? `${entry.path}（已删除）`
+                            : `${entry.path} · 双击在预览页签打开`
+                        }
+                      >
+                        <Badge variant="outline" className={ACTION_META[entry.action].className}>
+                          {ACTION_META[entry.action].letter}
+                        </Badge>
+                        <span className="ws-change-name">{basename(entry.path)}</span>
+                        <span className="ws-change-path">{entry.path}</span>
+                        <span className="ide-grow" />
+                        <span className="ws-change-kind">{ACTION_META[entry.action].label}</span>
+                        <span className="ws-change-size">
+                          {entry.after
+                            ? formatBytes(entry.after.size)
+                            : entry.before
+                              ? formatBytes(entry.before.size)
+                              : '—'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ))}
 
@@ -1277,8 +1410,7 @@ export function RepoWorkspace() {
                 className="ide-optional"
                 trigger={<>已选择 {selectedEntries.length} 项</>}
                 onClick={() => {
-                  setDetailsOpen(true)
-                  setInspTab('preview')
+                  if (selectedEntry) openPreview(selectedEntry.path)
                 }}
                 popover={(close) => (
                   <div className="st-pop">
@@ -1306,8 +1438,7 @@ export function RepoWorkspace() {
                         variant="outline"
                         onClick={() => {
                           close()
-                          setDetailsOpen(true)
-                          setInspTab('preview')
+                          if (selectedEntry) openPreview(selectedEntry.path)
                         }}
                       >
                         查看详情
@@ -1579,11 +1710,10 @@ export function RepoWorkspace() {
         primaryEntry={selectedEntry}
         mode="workspace"
         onOpen={() => {
-          if (selectedEntry) setViewerPath(selectedEntry.path)
+          if (selectedEntry) openPreview(selectedEntry.path)
         }}
         onDetails={() => {
-          setDetailsOpen(true)
-          setInspTab('preview')
+          if (selectedEntry) openPreview(selectedEntry.path)
         }}
         onLock={() => setLocksOpen(true)}
         onClearSelection={selection.clearSelection}
