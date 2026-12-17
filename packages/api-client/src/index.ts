@@ -178,11 +178,7 @@ export function objectUrl(org: string, repo: string, sha256: string): string {
   return `/api/v1/orgs/${org}/repos/${repo}/objects/${sha256}`
 }
 
-/** 浏览器内计算 sha256（hex） */
-export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
+export { sha256Hex, sha256HexFallback } from './sha256'
 
 export const api = {
   me: () => request<MeResponse>('/auth/me'),
