@@ -808,6 +808,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
           if (contextPrimaryEntry) navigate(fileHref(contextPrimaryEntry.path))
         }}
         onLock={() => setLocksOpen(true)}
+        onSelectAll={selection.selectAll}
         onClearSelection={selection.clearSelection}
         onClose={selection.closeContextMenu}
       />

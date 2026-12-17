@@ -6,7 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, Download, Eye, FileText, Lock, X } from 'lucide-react'
+import { Check, Copy, Download, Eye, FileText, FolderOpen, Lock, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { objectUrl, type TreeEntry } from '@allin-assets/api-client'
 
@@ -15,7 +15,7 @@ function basename(path: string): string {
 }
 
 /**
- * 素材右键菜单：支持单个 / 多选资源。
+ * 资源右键菜单：支持单个 / 多选素材，以及文件夹右键（打开 / 复制路径 / 全选）。
  * 右键未选中项会自动单选，右键已选中项保留多选；菜单固定定位在视口内。
  */
 export function AssetContextMenu({
@@ -26,10 +26,12 @@ export function AssetContextMenu({
   repo,
   entries,
   primaryEntry,
+  folderPath,
   mode,
   onOpen,
   onDetails,
   onLock,
+  onSelectAll,
   onClearSelection,
   onClose,
 }: {
@@ -40,15 +42,19 @@ export function AssetContextMenu({
   repo: string
   entries: TreeEntry[]
   primaryEntry: TreeEntry | null
+  folderPath?: string | null
   mode: 'overview' | 'workspace'
   onOpen: () => void
   onDetails?: () => void
-  onLock: () => void
+  onLock?: () => void
+  onSelectAll?: () => void
   onClearSelection: () => void
   onClose: () => void
 }) {
   const menuRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ left: x, top: y })
+  const isFolder = !!folderPath
+  const count = entries.length
 
   useLayoutEffect(() => {
     if (!open) return
@@ -59,7 +65,7 @@ export function AssetContextMenu({
       left: Math.max(8, Math.min(x, window.innerWidth - width - 8)),
       top: Math.max(8, Math.min(y, window.innerHeight - height - 8)),
     })
-  }, [open, x, y, entries.length])
+  }, [open, x, y, entries.length, folderPath])
 
   useEffect(() => {
     if (!open) return
@@ -92,27 +98,38 @@ export function AssetContextMenu({
     return () => window.clearTimeout(timer)
   }, [open])
 
-  if (!open || !primaryEntry) return null
+  if (!open || (!primaryEntry && !folderPath)) return null
 
-  const count = entries.length
   const copyPaths = () => {
-    const text = entries.map((entry) => entry.path).join('\n')
+    const paths = folderPath ? [folderPath] : entries.map((entry) => entry.path)
+    if (paths.length === 0) {
+      onClose()
+      return
+    }
     navigator.clipboard
-      .writeText(text)
-      .then(() => toast.success(count > 1 ? `已复制 ${count} 个路径` : '已复制路径'))
+      .writeText(paths.join('\n'))
+      .then(() => toast.success(paths.length > 1 ? `已复制 ${paths.length} 个路径` : '已复制路径'))
       .catch(() => toast.error('复制失败'))
       .finally(onClose)
   }
 
   const copySha = () => {
+    const shas = entries.map((entry) => entry.sha256)
+    if (shas.length === 0) {
+      onClose()
+      return
+    }
     navigator.clipboard
-      .writeText(primaryEntry.sha256)
-      .then(() => toast.success('已复制 SHA-256'))
+      .writeText(shas.join('\n'))
+      .then(() =>
+        toast.success(shas.length > 1 ? `已复制 ${shas.length} 个 SHA-256` : '已复制 SHA-256'),
+      )
       .catch(() => toast.error('复制失败'))
       .finally(onClose)
   }
 
   const download = () => {
+    if (isFolder) return
     for (const entry of entries) {
       const anchor = document.createElement('a')
       anchor.href = objectUrl(org, repo, entry.sha256)
@@ -148,22 +165,33 @@ export function AssetContextMenu({
     buttons[next]?.focus()
   }
 
+  const title = isFolder
+    ? basename(folderPath!)
+    : count > 1
+      ? `已选择 ${count} 项`
+      : basename(primaryEntry!.path)
+  const subtitle = isFolder
+    ? `/${folderPath} · 文件夹`
+    : count > 1
+      ? '右键操作将应用于已选素材'
+      : `/${primaryEntry!.path}`
+
   return createPortal(
     <div
       ref={menuRef}
       className="acm-menu"
       role="menu"
-      aria-label="素材操作"
+      aria-label={isFolder ? '文件夹操作' : '素材操作'}
       tabIndex={-1}
       style={{ left: pos.left, top: pos.top }}
       onKeyDown={handleKeyDown}
     >
       <div className="acm-head">
         <div className="acm-title">
-          <b>{count > 1 ? `已选择 ${count} 项` : basename(primaryEntry.path)}</b>
-          <span>{count > 1 ? '右键操作将应用于已选素材' : `/${primaryEntry.path}`}</span>
+          <b>{title}</b>
+          <span>{subtitle}</span>
         </div>
-        {count > 1 && (
+        {!isFolder && count > 1 && (
           <button
             type="button"
             className="acm-clear"
@@ -177,9 +205,16 @@ export function AssetContextMenu({
       </div>
 
       <button type="button" role="menuitem" className="acm-item" onClick={() => run(onOpen)}>
-        <Eye size={13} /> {mode === 'workspace' ? '打开预览' : '在工作台打开'}
+        {isFolder ? <FolderOpen size={13} /> : <Eye size={13} />}
+        {isFolder
+          ? mode === 'workspace'
+            ? '打开文件夹'
+            : '在工作台打开'
+          : mode === 'workspace'
+            ? '打开预览'
+            : '在工作台打开'}
       </button>
-      {onDetails && (
+      {!isFolder && onDetails && (
         <button type="button" role="menuitem" className="acm-item" onClick={() => run(onDetails)}>
           <FileText size={13} /> 在详情面板查看
         </button>
@@ -188,24 +223,34 @@ export function AssetContextMenu({
       <div className="acm-divider" role="separator" />
 
       <button type="button" role="menuitem" className="acm-item" onClick={copyPaths}>
-        <Copy size={13} /> {count > 1 ? `复制 ${count} 个路径` : '复制路径'}
+        <Copy size={13} /> {!isFolder && count > 1 ? `复制 ${count} 个路径` : '复制路径'}
       </button>
-      {count === 1 && (
+      {!isFolder && entries.length > 0 && (
         <button type="button" role="menuitem" className="acm-item" onClick={copySha}>
-          <Copy size={13} /> 复制 SHA-256
+          <Copy size={13} /> {count > 1 ? `复制 ${count} 个 SHA-256` : '复制 SHA-256'}
         </button>
       )}
-      <button type="button" role="menuitem" className="acm-item" onClick={download}>
-        <Download size={13} /> {count > 1 ? `下载 ${count} 个文件` : '下载'}
-      </button>
+      {!isFolder && entries.length > 0 && (
+        <button type="button" role="menuitem" className="acm-item" onClick={download}>
+          <Download size={13} /> {count > 1 ? `下载 ${count} 个文件` : '下载'}
+        </button>
+      )}
+      {onSelectAll && (
+        <button type="button" role="menuitem" className="acm-item" onClick={() => run(onSelectAll)}>
+          <Check size={13} /> 全选当前列表
+        </button>
+      )}
 
-      <div className="acm-divider" role="separator" />
+      {!isFolder && onLock && (
+        <>
+          <div className="acm-divider" role="separator" />
+          <button type="button" role="menuitem" className="acm-item" onClick={() => run(onLock)}>
+            <Lock size={13} /> 管理文件锁…
+          </button>
+        </>
+      )}
 
-      <button type="button" role="menuitem" className="acm-item" onClick={() => run(onLock)}>
-        <Lock size={13} /> 管理文件锁…
-      </button>
-
-      {count > 1 && (
+      {!isFolder && count > 1 && (
         <>
           <div className="acm-divider" role="separator" />
           <button

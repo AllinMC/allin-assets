@@ -21,7 +21,15 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, objectUrl, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
@@ -198,6 +206,7 @@ export function RepoWorkspace() {
   const [previewTabs, setPreviewTabs] = useState<string[]>([])
   const [activePreviewPath, setActivePreviewPath] = useState<string | null>(null)
   const [locksOpen, setLocksOpen] = useState(false)
+  const [folderMenu, setFolderMenu] = useState<{ x: number; y: number; path: string } | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>('thumb')
   const [sortKey, setSortKey] = useState<RepoSortKey>('name')
   const [sortDir, setSortDir] = useState<RepoSortDir>('asc')
@@ -453,6 +462,12 @@ export function RepoWorkspace() {
   const selectDir = (path: string) => {
     updateParams({ cat: null, dir: path || null, file: null })
     setSearchQuery('')
+  }
+
+  const openFolderContextMenu = (path: string, event: ReactMouseEvent<Element>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    setFolderMenu({ x: event.clientX, y: event.clientY, path })
   }
 
   const goHistory = (position: number) => {
@@ -938,6 +953,7 @@ export function RepoWorkspace() {
                   onSelectFile={selection.selectItem}
                   onOpenFile={openPreview}
                   onContextMenu={selection.openContextMenu}
+                  onFolderContextMenu={openFolderContextMenu}
                 />
               </div>
             ) : viewMode === 'icon' ? (
@@ -956,6 +972,7 @@ export function RepoWorkspace() {
                   onSelectFile={selection.selectItem}
                   onOpenFile={openPreview}
                   onContextMenu={selection.openContextMenu}
+                  onFolderContextMenu={openFolderContextMenu}
                 />
               </div>
             ) : (
@@ -976,6 +993,7 @@ export function RepoWorkspace() {
                   onSelectFile={selection.selectItem}
                   onOpenFile={openPreview}
                   onContextMenu={selection.openContextMenu}
+                  onFolderContextMenu={openFolderContextMenu}
                 />
               </div>
             )}
@@ -1790,8 +1808,27 @@ export function RepoWorkspace() {
           if (selectedEntry) openPreview(selectedEntry.path)
         }}
         onLock={() => setLocksOpen(true)}
+        onSelectAll={selection.selectAll}
         onClearSelection={selection.clearSelection}
         onClose={selection.closeContextMenu}
+      />
+
+      <AssetContextMenu
+        open={!!folderMenu}
+        x={folderMenu?.x ?? 0}
+        y={folderMenu?.y ?? 0}
+        org={orgSlug}
+        repo={repoSlug}
+        entries={[]}
+        primaryEntry={null}
+        folderPath={folderMenu?.path ?? null}
+        mode="workspace"
+        onOpen={() => {
+          if (folderMenu) selectDir(folderMenu.path)
+        }}
+        onSelectAll={selection.selectAll}
+        onClearSelection={selection.clearSelection}
+        onClose={() => setFolderMenu(null)}
       />
 
       <Dialog

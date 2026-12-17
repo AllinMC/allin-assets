@@ -151,7 +151,8 @@ export function NewSubmissionDialog({
           <DialogTitle>上传并提交</DialogTitle>
           <DialogDescription>
             素材先放进暂存区调整路径，再上传到对象存储并创建审批单（基线 r{latestRevision}
-            ）。已存在的路径会自动按“修改”提交，支持多选文件、整文件夹与 ZIP 自动解压。
+            ）。可用多个修改列表分批整理与提交，已存在的路径会自动按“修改”提交，支持多选文件、整文件夹与
+            ZIP 自动解压。
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -175,7 +176,7 @@ export function NewSubmissionDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <div className="staging-tabs" role="tablist" aria-label="暂存区切换">
+            <div className="staging-tabs" role="tablist" aria-label="修改列表切换">
               {batches.map((batch) => {
                 const active = batch.id === activeBatch?.id
                 return (
@@ -202,7 +203,7 @@ export function NewSubmissionDialog({
                 )
               })}
               <Button type="button" variant="ghost" size="xs" onClick={() => staging.createBatch()}>
-                <Plus size={12} /> 新建暂存区
+                <Plus size={12} /> 新建修改列表
               </Button>
             </div>
 

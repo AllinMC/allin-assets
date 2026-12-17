@@ -8288,6 +8288,69 @@ body.ds-resizing * {
   font-family: var(--ide-mono);
   font-size: 10.5px;
 }
+.staging-submit-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.staging-select-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--ide-border);
+  border-radius: 5px;
+  background: var(--ide-panel);
+  font-size: 11px;
+}
+.staging-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ide-text);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.staging-check,
+.staging-select-all input {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--ide-accent);
+  cursor: pointer;
+}
+.staging-check:disabled,
+.staging-select-all input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.staging-select-info {
+  flex: 1 1 auto;
+  min-width: 120px;
+  color: var(--ide-muted);
+  font-size: 10.5px;
+}
+.staging-move-select {
+  height: 25px;
+  min-width: 120px;
+  max-width: 190px;
+  padding: 0 6px;
+  border: 1px solid var(--ide-border);
+  border-radius: 4px;
+  background: var(--ide-editor);
+  color: var(--ide-text);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.staging-move-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 .staging-page-side {
   position: sticky;
   top: 0;

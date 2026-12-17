@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, FileUp, FolderOpen, GitBranch, Plus, Upload, X } from 'lucide-react'
+import { Archive, ArrowRight, FileUp, FolderOpen, GitBranch, Plus, Upload, X } from 'lucide-react'
 import {
   useEffect,
   useMemo,
@@ -16,13 +16,15 @@ import { Badge, Button, Input, Label, Textarea, cn } from '@allin-assets/ui'
 import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
 import { ACTION_META, formatBytes, formatTime } from '@/lib/format'
 import { can } from '@/lib/permissions'
-import { staging, useStagingState } from '@/lib/staging'
+import { staging, useStagingState, type StagedAsset } from '@/lib/staging'
 import { importBrowserFiles } from '@/lib/staging-files'
 import { submitStagedRows, validateStagedRows } from '@/lib/submission'
 
+const EMPTY_STAGED_ROWS: StagedAsset[] = []
+
 /**
- * 专用暂存区目录页：以独立目录形式管理多个暂存区、直接调整待提交素材，
- * 并在右侧带上主线版本管理与历史修订入口。
+ * 专用暂存区目录页：以独立目录形式管理多个修改列表（changelist）、直接调整待提交素材，
+ * 可勾选素材移入其他修改列表并分批提交审批，并在右侧带上主线版本管理与历史修订入口。
  */
 export function StagingPage() {
   const { org = '', repo = '' } = useParams()
@@ -32,9 +34,12 @@ export function StagingPage() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [dragActive, setDragActive] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [moveTarget, setMoveTarget] = useState('__new__')
   const fileInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const zipInput = useRef<HTMLInputElement>(null)
+  const selectAllRef = useRef<HTMLInputElement>(null)
 
   const orgQuery = useQuery({
     queryKey: ['org', org],
@@ -92,12 +97,39 @@ export function StagingPage() {
   const batches = stagingState.batches
   const activeBatch =
     batches.find((batch) => batch.id === stagingState.activeBatchId) ?? batches[0] ?? null
-  const rows = activeBatch?.rows ?? []
+  const activeBatchId = activeBatch?.id ?? null
+  const rows = activeBatch?.rows ?? EMPTY_STAGED_ROWS
   const totalSize = rows.reduce((sum, row) => sum + row.file.size, 0)
   const totalStaged = batches.reduce((sum, batch) => sum + batch.rows.length, 0)
+  const selectedRows = rows.filter((row) => selectedIds.has(row.id))
+  const allSelected = rows.length > 0 && selectedRows.length === rows.length
+  const someSelected = selectedRows.length > 0 && !allSelected
+  const moveTargets = batches.filter((batch) => batch.id !== activeBatchId)
+  const effectiveMoveTarget =
+    moveTarget === '__new__' || moveTargets.some((batch) => batch.id === moveTarget)
+      ? moveTarget
+      : '__new__'
+
+  useEffect(() => {
+    setSelectedIds(new Set())
+    setMoveTarget('__new__')
+  }, [activeBatchId, org, repo])
+
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev
+      const existing = new Set(rows.map((row) => row.id))
+      const next = new Set([...prev].filter((id) => existing.has(id)))
+      return next.size === prev.size ? prev : next
+    })
+  }, [rows])
+
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = someSelected
+  }, [someSelected])
 
   const mutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (variables: { batchId: string; rows: StagedAsset[]; partial: boolean }) =>
       submitStagedRows({
         org,
         repo,
@@ -105,11 +137,25 @@ export function StagingPage() {
         description: description.trim() || undefined,
         latestRevision: latest,
         existingPaths,
-        rows,
+        rows: variables.rows,
       }),
-    onSuccess: () => {
-      toast.success('已创建审批单，等待评审')
-      if (activeBatch) staging.removeBatch(activeBatch.id)
+    onSuccess: (_result, variables) => {
+      toast.success(
+        variables.partial
+          ? `已提交所选 ${variables.rows.length} 项，等待评审`
+          : '已创建审批单，等待评审',
+      )
+      const currentBatch = staging
+        .getSnapshot()
+        .batches.find((batch) => batch.id === variables.batchId)
+      if (currentBatch) {
+        const submittedIds = new Set(variables.rows.map((row) => row.id))
+        const remaining = currentBatch.rows.filter((row) => !submittedIds.has(row.id))
+        if (remaining.length === 0) staging.removeBatch(currentBatch.id)
+        else staging.removeRows(currentBatch.id, [...submittedIds])
+      }
+      setSelectedIds(new Set())
+      setMoveTarget('__new__')
       setTitle('')
       setDescription('')
       void queryClient.invalidateQueries({ queryKey: ['repo', org, repo] })
@@ -142,22 +188,89 @@ export function StagingPage() {
     void addFiles(Array.from(event.dataTransfer.files))
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  function validateSubmission(targetRows: StagedAsset[]): boolean {
     if (!canWrite) {
       toast.error('当前角色对仓库只读，无法提交')
-      return
+      return false
     }
     if (!title.trim()) {
       toast.error('请填写提交说明')
-      return
+      return false
     }
-    const pathError = validateStagedRows(rows)
+    const pathError = validateStagedRows(targetRows)
     if (pathError) {
       toast.error(pathError)
+      return false
+    }
+    return true
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!activeBatch) return
+    if (!validateSubmission(rows)) return
+    mutation.mutate({ batchId: activeBatch.id, rows, partial: false })
+  }
+
+  function handleSubmitSelected() {
+    if (!activeBatch) return
+    if (selectedRows.length === 0) {
+      toast.error('请先勾选要提交的素材')
       return
     }
-    mutation.mutate()
+    if (!validateSubmission(selectedRows)) return
+    mutation.mutate({
+      batchId: activeBatch.id,
+      rows: selectedRows,
+      partial: selectedRows.length < rows.length,
+    })
+  }
+
+  function toggleSelectRow(rowId: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(rowId)) next.delete(rowId)
+      else next.add(rowId)
+      return next
+    })
+  }
+
+  function toggleSelectAll() {
+    setSelectedIds(allSelected ? new Set() : new Set(rows.map((row) => row.id)))
+  }
+
+  function moveSelectedRows() {
+    if (!canWrite || !activeBatch || selectedRows.length === 0) return
+    let targetId = effectiveMoveTarget
+    let targetName = batches.find((batch) => batch.id === targetId)?.name ?? '新修改列表'
+    if (targetId === '__new__') {
+      targetId = staging.createBatch()
+      targetName =
+        staging.getSnapshot().batches.find((batch) => batch.id === targetId)?.name ?? targetName
+    }
+    const moved = staging.moveRows(
+      activeBatch.id,
+      selectedRows.map((row) => row.id),
+      targetId,
+    )
+    if (moved === 0) {
+      toast.error('未找到可移动的素材')
+      return
+    }
+    setSelectedIds(new Set())
+    setMoveTarget('__new__')
+    toast.success(`已移动 ${moved} 项到「${targetName}」`)
+  }
+
+  function removeSelectedRows() {
+    if (!canWrite || !activeBatch || selectedRows.length === 0) return
+    const removed = staging.removeRows(
+      activeBatch.id,
+      selectedRows.map((row) => row.id),
+    )
+    if (removed === 0) return
+    setSelectedIds(new Set())
+    toast.success(`已从当前修改列表移除 ${removed} 项`)
   }
 
   return (
@@ -211,11 +324,11 @@ export function StagingPage() {
                   <Archive size={18} /> 暂存区
                 </h1>
                 <p className="staging-page-desc">
-                  仓库专用暂存目录：上传的素材先留在当前浏览器会话的暂存区里，可创建多个暂存区分批整理、调整目标路径，确认后再提交为审批单。
+                  仓库专用暂存目录：上传的素材先留在当前浏览器会话的暂存区里，可创建多个修改列表（changelist）分批整理、移动素材、调整目标路径，确认后再提交为审批单。
                 </p>
               </div>
               <div className="staging-page-stats">
-                <Badge variant="outline">{batches.length} 个暂存区</Badge>
+                <Badge variant="outline">{batches.length} 个修改列表</Badge>
                 <Badge variant="outline">{totalStaged} 项待提交</Badge>
                 <Badge variant="outline">基线 r{latest}</Badge>
               </div>
@@ -227,7 +340,11 @@ export function StagingPage() {
               </div>
             )}
 
-            <div className="staging-tabs staging-page-tabs" role="tablist" aria-label="暂存区切换">
+            <div
+              className="staging-tabs staging-page-tabs"
+              role="tablist"
+              aria-label="修改列表切换"
+            >
               {batches.map((batch) => {
                 const active = batch.id === activeBatch?.id
                 return (
@@ -254,7 +371,7 @@ export function StagingPage() {
                 )
               })}
               <Button type="button" variant="ghost" size="xs" onClick={() => staging.createBatch()}>
-                <Plus size={12} /> 新建暂存区
+                <Plus size={12} /> 新建修改列表
               </Button>
             </div>
 
@@ -313,6 +430,62 @@ export function StagingPage() {
               </span>
             </div>
 
+            {rows.length > 0 && (
+              <div className="staging-select-bar" aria-label="选择修改列表素材">
+                <label className="staging-select-all">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    checked={allSelected}
+                    disabled={!canWrite}
+                    onChange={toggleSelectAll}
+                  />
+                  <span>全选</span>
+                </label>
+                <span className="staging-select-info">
+                  {selectedRows.length > 0
+                    ? `已选 ${selectedRows.length} 项`
+                    : '勾选素材可移动到其他修改列表，或仅提交所选'}
+                </span>
+                {selectedRows.length > 0 && (
+                  <>
+                    <select
+                      className="staging-move-select"
+                      value={effectiveMoveTarget}
+                      onChange={(event) => setMoveTarget(event.target.value)}
+                      aria-label="移动到修改列表"
+                      disabled={!canWrite}
+                    >
+                      {moveTargets.map((batch) => (
+                        <option key={batch.id} value={batch.id}>
+                          {batch.name} ({batch.rows.length})
+                        </option>
+                      ))}
+                      <option value="__new__">＋ 新建修改列表</option>
+                    </select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={!canWrite}
+                      onClick={moveSelectedRows}
+                    >
+                      <ArrowRight size={12} /> 移动
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      disabled={!canWrite}
+                      onClick={removeSelectedRows}
+                    >
+                      <X size={12} /> 移除所选
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+
             <div
               className={cn(
                 'staging-drop',
@@ -330,7 +503,7 @@ export function StagingPage() {
               {rows.length === 0 ? (
                 <div className="staging-empty staging-page-empty">
                   <Archive size={24} />
-                  <b>当前暂存区还是空的</b>
+                  <b>当前修改列表还是空的</b>
                   <span>
                     支持多选文件、整文件夹与 ZIP 自动解压，也可以把文件或压缩包直接拖到这里。
                   </span>
@@ -342,6 +515,14 @@ export function StagingPage() {
                     row.source === 'zip' ? 'ZIP 解压' : row.source === 'folder' ? '文件夹' : '文件'
                   return (
                     <div key={row.id} className="staging-row staging-page-row">
+                      <input
+                        type="checkbox"
+                        className="staging-check"
+                        checked={selectedIds.has(row.id)}
+                        disabled={!canWrite}
+                        onChange={() => toggleSelectRow(row.id)}
+                        aria-label={`选择 ${row.path || row.file.name}`}
+                      />
                       <Badge variant="outline" className={ACTION_META[action].className}>
                         {ACTION_META[action].letter}
                       </Badge>
@@ -379,11 +560,11 @@ export function StagingPage() {
 
             <form className="staging-submit" onSubmit={handleSubmit}>
               <div className="staging-submit-head">
-                <b>提交当前暂存区</b>
+                <b>提交当前修改列表</b>
                 <span>
                   基于主线 r{latest}{' '}
                   创建审批单；已存在的路径会自动按“修改”提交，对象会在浏览器内计算 sha256
-                  后按需上传。
+                  后按需上传。可切换到其他修改列表分批提交，也可仅提交勾选的素材。
                 </span>
               </div>
               <div className="staging-submit-fields">
@@ -411,12 +592,27 @@ export function StagingPage() {
               </div>
               <div className="staging-submit-actions">
                 <span className="staging-submit-summary">
-                  {activeBatch?.name ?? '未选择暂存区'} · {rows.length} 项 ·{' '}
+                  {activeBatch?.name ?? '未选择修改列表'} · {rows.length} 项 ·{' '}
                   {formatBytes(totalSize)}
                 </span>
-                <Button type="submit" disabled={!canWrite || mutation.isPending}>
-                  {mutation.isPending ? '上传中…' : '上传并提交'}
-                </Button>
+                <div className="staging-submit-buttons">
+                  {selectedRows.length > 0 && selectedRows.length < rows.length && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!canWrite || mutation.isPending}
+                      onClick={handleSubmitSelected}
+                    >
+                      仅提交所选（{selectedRows.length} 项）
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    disabled={!canWrite || mutation.isPending || rows.length === 0}
+                  >
+                    {mutation.isPending ? '上传中…' : '提交当前修改列表'}
+                  </Button>
+                </div>
               </div>
             </form>
           </section>
@@ -478,8 +674,10 @@ export function StagingPage() {
               </div>
               <ul className="staging-tip-list">
                 <li>暂存区按组织 / 仓库隔离，退出登录或刷新页面后以新会话重新开始。</li>
-                <li>可创建多个暂存区分批整理，例如按目录或素材类型拆分。</li>
-                <li>ZIP 包会自动解压为多个暂存项，条目路径可直接编辑或移除。</li>
+                <li>
+                  可创建多个修改列表（changelist）分批整理；勾选素材可移动到其他修改列表或直接移除。
+                </li>
+                <li>ZIP 包会自动解压为多个素材，条目路径可直接编辑；也可只提交所选素材。</li>
                 <li>版本管理与工作台共享主线修订，可点击右侧历史修订查看该版本。</li>
               </ul>
             </section>

@@ -8,7 +8,7 @@ export interface StagedAsset {
   source: 'file' | 'folder' | 'zip'
 }
 
-/** 一个暂存区批次：支持同时创建多个，仅当前批次参与提交 */
+/** 暂存区内的一个修改列表（changelist）：可创建多个，并可分批提交审批 */
 export interface StagingBatch {
   id: string
   name: string
@@ -50,7 +50,7 @@ function makeBatch(): StagingBatch {
   batchCounter += 1
   return {
     id: `batch-${Date.now()}-${batchCounter}`,
-    name: `暂存区 ${batchCounter}`,
+    name: `修改列表 ${batchCounter}`,
     rows: [],
     createdAt: Date.now(),
   }
@@ -146,6 +146,48 @@ export const staging = {
           : batch,
       ),
     })
+  },
+  /** 批量移除修改列表里的素材，返回实际移除数量 */
+  removeRows: (batchId: string, rowIds: string[]): number => {
+    if (rowIds.length === 0) return 0
+    const idSet = new Set(rowIds)
+    const target = state.batches.find((batch) => batch.id === batchId)
+    if (!target) return 0
+    const removed = target.rows.filter((row) => idSet.has(row.id)).length
+    if (removed === 0) return 0
+    emit({
+      ...state,
+      batches: state.batches.map((batch) =>
+        batch.id === batchId
+          ? { ...batch, rows: batch.rows.filter((row) => !idSet.has(row.id)) }
+          : batch,
+      ),
+    })
+    return removed
+  },
+  /** 把选中素材从一个修改列表移动到另一个修改列表，返回实际移动数量 */
+  moveRows: (fromBatchId: string, rowIds: string[], targetBatchId: string): number => {
+    if (rowIds.length === 0 || fromBatchId === targetBatchId) return 0
+    const source = state.batches.find((batch) => batch.id === fromBatchId)
+    const target = state.batches.find((batch) => batch.id === targetBatchId)
+    if (!source || !target) return 0
+    const idSet = new Set(rowIds)
+    const moving = source.rows.filter((row) => idSet.has(row.id))
+    if (moving.length === 0) return 0
+    const movedIds = new Set(moving.map((row) => row.id))
+    emit({
+      ...state,
+      batches: state.batches.map((batch) => {
+        if (batch.id === fromBatchId) {
+          return { ...batch, rows: batch.rows.filter((row) => !movedIds.has(row.id)) }
+        }
+        if (batch.id === targetBatchId) {
+          return { ...batch, rows: [...batch.rows, ...moving] }
+        }
+        return batch
+      }),
+    })
+    return moving.length
   },
   /** 退出登录等场景清空所有仓库的暂存区，避免跨账号遗留文件 */
   clearAll: () => {

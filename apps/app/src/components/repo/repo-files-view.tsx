@@ -44,6 +44,7 @@ export function RepoFileGrid({
   onSelectFile,
   onOpenFile,
   onContextMenu,
+  onFolderContextMenu,
 }: {
   org: string
   repo: string
@@ -58,6 +59,7 @@ export function RepoFileGrid({
   onSelectFile: (path: string, event: ReactMouseEvent<Element>) => void
   onOpenFile?: (path: string) => void
   onContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
+  onFolderContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
 }) {
   const selectedSet = new Set(selectedPaths ?? (selectedPath ? [selectedPath] : []))
   if (folders.length === 0 && files.length === 0) {
@@ -71,6 +73,7 @@ export function RepoFileGrid({
           type="button"
           className="ide-file-card folder"
           onClick={() => onOpenFolder(folder.path)}
+          onContextMenu={(event) => onFolderContextMenu?.(folder.path, event)}
         >
           <div className="ide-file-thumb">
             <Folder size={34} />
@@ -136,6 +139,7 @@ export function RepoFileTable({
   onSelectFile,
   onOpenFile,
   onContextMenu,
+  onFolderContextMenu,
 }: {
   folders: RepoFolderEntry[]
   files: TreeEntry[]
@@ -152,6 +156,7 @@ export function RepoFileTable({
   onSelectFile: (path: string, event: ReactMouseEvent<Element>) => void
   onOpenFile?: (path: string) => void
   onContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
+  onFolderContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
 }) {
   const selectedSet = new Set(selectedPaths ?? (selectedPath ? [selectedPath] : []))
   const sortIcon = (key: RepoSortKey) =>
@@ -190,6 +195,7 @@ export function RepoFileTable({
             type="button"
             className="win-row folder"
             onClick={() => onOpenFolder(folder.path)}
+            onContextMenu={(event) => onFolderContextMenu?.(folder.path, event)}
           >
             <span className="win-cell win-col-name">
               <FileTypeIcon folder size={16} />
@@ -261,6 +267,7 @@ export function RepoFileIcons({
   onSelectFile,
   onOpenFile,
   onContextMenu,
+  onFolderContextMenu,
 }: {
   org: string
   repo: string
@@ -275,6 +282,7 @@ export function RepoFileIcons({
   onSelectFile: (path: string, event: ReactMouseEvent<Element>) => void
   onOpenFile?: (path: string) => void
   onContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
+  onFolderContextMenu?: (path: string, event: ReactMouseEvent<Element>) => void
 }) {
   const selectedSet = new Set(selectedPaths ?? (selectedPath ? [selectedPath] : []))
   if (folders.length === 0 && files.length === 0) {
@@ -288,6 +296,7 @@ export function RepoFileIcons({
           type="button"
           className="ws-icon-card folder"
           onClick={() => onOpenFolder(folder.path)}
+          onContextMenu={(event) => onFolderContextMenu?.(folder.path, event)}
           title={folder.path}
         >
           <div className="ws-icon-thumb ws-icon-folder">

@@ -600,7 +600,7 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
         <div className="ws-quick-actions" aria-label="快捷操作">
           <div className="ws-quick-head">
             <span>暂存快捷操作</span>
-            <span className="ws-quick-meta">{stagingState.batches.length} 个暂存区</span>
+            <span className="ws-quick-meta">{stagingState.batches.length} 个修改列表</span>
           </div>
           <button type="button" className="ws-quick-open" onClick={openStaging}>
             <Archive size={13} />
@@ -616,7 +616,7 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
                 openStaging()
               }}
             >
-              <Plus size={13} /> 新建暂存区
+              <Plus size={13} /> 新建修改列表
             </button>
             <button
               type="button"
