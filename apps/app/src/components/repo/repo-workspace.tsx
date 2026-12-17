@@ -305,8 +305,10 @@ export function RepoWorkspace() {
 
   // URL 上的 view 参数（来自 Search Everywhere 或旧链接）映射到底部抽屉 / 版本管理页
   useEffect(() => {
-    if (viewParam === 'review') setDrawerTab('review')
-    else if (viewParam === 'git') {
+    if (viewParam === 'review') {
+      setDrawerTab('review')
+      setDrawerOpen(true)
+    } else if (viewParam === 'git') {
       setDrawerTab('history')
       setDrawerOpen(false)
     } else if (!viewParam || viewParam === 'files') {
@@ -993,8 +995,6 @@ export function RepoWorkspace() {
             <RepoReviewPage
               org={orgSlug}
               repo={repoSlug}
-              submissions={submissions}
-              selectedId={reviewParam ?? null}
               authorNames={authorNames}
               detail={reviewDetailQuery.data ?? null}
               loading={reviewDetailQuery.isLoading}
@@ -1014,7 +1014,6 @@ export function RepoWorkspace() {
                   file: file || null,
                 })
               }
-              onSelect={openReview}
               onRefresh={() => {
                 void submissionsQuery.refetch()
                 if (reviewParam) void reviewDetailQuery.refetch()
@@ -1646,7 +1645,7 @@ export function RepoWorkspace() {
                     <button
                       key={item.id}
                       type="button"
-                      className="ws-review-row"
+                      className={cn('ws-review-row', reviewParam === item.id && 'on')}
                       onClick={() => openReview(item.id)}
                     >
                       <Badge variant="outline" className={STATUS_META[item.status].className}>
@@ -1658,7 +1657,9 @@ export function RepoWorkspace() {
                         {item.baseRevision} · {formatTime(item.createdAt)}
                       </span>
                       <span className="ide-grow" />
-                      <span className="ws-review-open">查看审批单</span>
+                      <span className="ws-review-open">
+                        {reviewParam === item.id ? '当前查看' : '查看审批单'}
+                      </span>
                     </button>
                   ))}
                 </div>

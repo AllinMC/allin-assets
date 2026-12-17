@@ -4218,6 +4218,10 @@ body.ws-pv-resizing {
 .ws-review-row:hover {
   background: var(--ide-hover);
 }
+.ws-review-row.on {
+  background: var(--ide-sel);
+  box-shadow: inset 2px 0 0 var(--ide-accent);
+}
 .ws-review-title {
   overflow: hidden;
   text-overflow: ellipsis;
