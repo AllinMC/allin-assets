@@ -28,9 +28,9 @@ import {
   type DragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { api } from '@allin-assets/api-client'
+import { api, ApiError } from '@allin-assets/api-client'
 import {
   Badge,
   Button,
@@ -69,6 +69,7 @@ import {
   fileTypeLabel,
   formatBytes,
   formatTime,
+  isTextPath,
   previewKind,
 } from '@/lib/format'
 import { can } from '@/lib/permissions'
@@ -250,6 +251,9 @@ export function StagingPage() {
       ? 'modify'
       : 'add'
     : 'add'
+  const activeRowPreviewKind = activeRow ? previewKind(activeRow.path) : null
+  const activeRowCanPreview =
+    activeRow !== null && (activeRowPreviewKind !== 'other' || isTextPath(activeRow.path))
 
   useEffect(() => {
     setSelectedIds(new Set())
@@ -310,6 +314,8 @@ export function StagingPage() {
       setTitle('')
       setDescription('')
       if (!variables.partial) updateStagingDir('')
+      void queryClient.invalidateQueries({ queryKey: ['org', org] })
+      void queryClient.invalidateQueries({ queryKey: ['repos', org] })
       void queryClient.invalidateQueries({ queryKey: ['repo', org, repo] })
       void queryClient.invalidateQueries({ queryKey: ['tree', org, repo] })
       void queryClient.invalidateQueries({ queryKey: ['submissions', org, repo] })
@@ -337,6 +343,40 @@ export function StagingPage() {
     () => (secondaryDir === null ? null : buildStagingListing(rows, secondaryDir)),
     [rows, secondaryDir],
   )
+
+  if (orgQuery.isLoading || repoQuery.isLoading) {
+    return (
+      <main className="ide-center ws-root staging-root">
+        <div className="ide-editor">
+          <div className="ide-page">
+            <span className="ide-hint">正在加载暂存区…</span>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+  if (orgQuery.isError || repoQuery.isError) {
+    const queryError = orgQuery.error ?? repoQuery.error
+    const notFound = queryError instanceof ApiError && queryError.status === 404
+    const message = notFound
+      ? '仓库不存在，或你没有访问权限'
+      : ((queryError as Error | null)?.message ?? '加载失败')
+    return (
+      <main className="ide-center ws-root staging-root">
+        <div className="ide-editor">
+          <div className="ide-page">
+            <p className="text-sm text-destructive">{message}</p>
+            <p className="ide-hint" style={{ marginTop: 8 }}>
+              <Link to={`/${org}`} style={{ color: 'var(--ide-link)' }}>
+                ← 返回组织首页
+              </Link>
+            </p>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   function handleAddressJump(target: { scope: 'assets' | 'staging'; dir: string }) {
     if (target.scope === 'staging') {
@@ -1292,8 +1332,10 @@ export function StagingPage() {
                 }
                 preview={
                   activeRow ? (
-                    previewKind(activeRow.path) === 'image' ? (
+                    activeRowPreviewKind === 'image' ? (
                       <StagedImagePreview row={activeRow} compact />
+                    ) : activeRowCanPreview ? (
+                      <StagedFilePreview row={activeRow} compact />
                     ) : (
                       <div className="ws-detail-thumb-center">
                         <StagingFileThumb row={activeRow} size={96} />

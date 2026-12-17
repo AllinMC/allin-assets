@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FileUp, FolderOpen, Plus, Upload, X } from 'lucide-react'
 import {
   useEffect,
@@ -57,6 +57,7 @@ export function NewSubmissionDialog({
   onCreated: () => void
 }) {
   const stagingState = useStagingState()
+  const queryClient = useQueryClient()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [dragActive, setDragActive] = useState(false)
@@ -103,6 +104,13 @@ export function NewSubmissionDialog({
       if (activeBatch) staging.removeBatch(activeBatch.id)
       setTitle('')
       setDescription('')
+      void queryClient.invalidateQueries({ queryKey: ['org', org] })
+      void queryClient.invalidateQueries({ queryKey: ['repos', org] })
+      void queryClient.invalidateQueries({ queryKey: ['repo', org, repo] })
+      void queryClient.invalidateQueries({ queryKey: ['tree', org, repo] })
+      void queryClient.invalidateQueries({ queryKey: ['submissions', org, repo] })
+      void queryClient.invalidateQueries({ queryKey: ['commits', org, repo] })
+      void queryClient.invalidateQueries({ queryKey: ['diff', org, repo] })
       onOpenChange(false)
       onCreated()
     },

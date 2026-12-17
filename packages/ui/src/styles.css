@@ -3474,6 +3474,12 @@ body.ws-detail-resizing {
   white-space: pre-wrap;
   word-break: break-word;
 }
+.ws-detail-text-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px;
+}
 .ws-pv-resize {
   position: absolute;
   right: 0;

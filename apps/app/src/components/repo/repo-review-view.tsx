@@ -239,6 +239,8 @@ export function RepoReviewView({
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['submissions', org, repo] }),
       queryClient.invalidateQueries({ queryKey: ['submission', org, repo, submission.id] }),
+      queryClient.invalidateQueries({ queryKey: ['org', org] }),
+      queryClient.invalidateQueries({ queryKey: ['repos', org] }),
       queryClient.invalidateQueries({ queryKey: ['repo', org, repo] }),
       queryClient.invalidateQueries({ queryKey: ['commits', org, repo] }),
       queryClient.invalidateQueries({ queryKey: ['tree', org, repo] }),

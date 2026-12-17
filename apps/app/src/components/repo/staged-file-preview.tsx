@@ -35,7 +35,13 @@ export function StagedImagePreview({
 }
 
 /** 暂存素材窗口预览：优先读取本地 File 对象，支持图片 / 音频 / bbmodel / 文本 */
-export function StagedFilePreview({ row }: { row: StagedAsset }) {
+export function StagedFilePreview({
+  row,
+  compact = false,
+}: {
+  row: StagedAsset
+  compact?: boolean
+}) {
   const [url, setUrl] = useState<string | null>(null)
   const [text, setText] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
@@ -83,7 +89,7 @@ export function StagedFilePreview({ row }: { row: StagedAsset }) {
 
   if (kind === 'image') {
     return url ? (
-      <ZoomableImagePreview src={url} alt={row.path} />
+      <ZoomableImagePreview src={url} alt={row.path} compact={compact} />
     ) : (
       <div className="ide-preview-empty ide-muted">正在加载图片…</div>
     )
@@ -91,9 +97,9 @@ export function StagedFilePreview({ row }: { row: StagedAsset }) {
 
   if (kind === 'audio') {
     return (
-      <div className="ide-audio-block">
+      <div className={compact ? 'ide-pane-audio' : 'ide-audio-block'}>
         <div className="ide-audio-icon">
-          <Music size={26} />
+          <Music size={compact ? 18 : 26} />
         </div>
         {url ? (
           <audio controls src={url} className="ide-audio-player" preload="metadata" />
@@ -108,7 +114,7 @@ export function StagedFilePreview({ row }: { row: StagedAsset }) {
 
   if (kind === 'model') {
     return url ? (
-      <div className="ide-model-block">
+      <div className={compact ? 'ide-pane-model' : 'ide-model-block'}>
         <BbmodelPreview url={url} />
       </div>
     ) : (
@@ -121,7 +127,7 @@ export function StagedFilePreview({ row }: { row: StagedAsset }) {
       return <div className="ide-preview-empty ide-muted">正在读取文本…</div>
     }
     return (
-      <pre className="ws-pv-text-preview">
+      <pre className={compact ? 'ws-pv-text-preview ws-detail-text-preview' : 'ws-pv-text-preview'}>
         {text}
         {truncated ? '\n…（内容较长，仅展示前 500 行）' : ''}
       </pre>
