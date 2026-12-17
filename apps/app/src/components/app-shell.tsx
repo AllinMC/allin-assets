@@ -155,11 +155,14 @@ export function AppShell() {
   const ignorePathMatch = legacyPath || settingsActive
   const rawOverviewMatch = useMatch('/:org/:repo')
   const rawWorkspaceMatch = useMatch('/:org/:repo/assets')
+  const rawStagingMatch = useMatch('/:org/:repo/staging')
   const rawOrgPathMatch = useMatch('/:org')
   const overviewMatch = ignorePathMatch ? null : rawOverviewMatch
   const workspaceMatch = ignorePathMatch ? null : rawWorkspaceMatch
+  const stagingMatch = ignorePathMatch ? null : rawStagingMatch
   const orgPathMatch = ignorePathMatch ? null : rawOrgPathMatch
-  const repoContextMatch = overviewMatch ?? workspaceMatch
+  const explorerContextMatch = workspaceMatch ?? stagingMatch
+  const repoContextMatch = overviewMatch ?? workspaceMatch ?? stagingMatch
   const orgSlug = repoContextMatch?.params.org ?? orgPathMatch?.params.org
   const repoSlug = repoContextMatch?.params.repo
   const authed = !!meQuery.data
@@ -576,7 +579,7 @@ export function AppShell() {
           </Link>
           <Link
             to={railExplorerHref}
-            className={cn('ds-rail-btn', !!workspaceMatch && 'active')}
+            className={cn('ds-rail-btn', !!explorerContextMatch && 'active')}
             aria-label="资源管理器"
             title="资源管理器"
           >
@@ -622,11 +625,13 @@ export function AppShell() {
           aria-label={
             settingsActive
               ? '设置侧边栏'
-              : workspaceMatch
-                ? '资源管理器侧边栏'
-                : overviewMatch
-                  ? '仓库概览侧边栏'
-                  : '首页侧边栏'
+              : stagingMatch
+                ? '暂存区侧边栏'
+                : workspaceMatch
+                  ? '资源管理器侧边栏'
+                  : overviewMatch
+                    ? '仓库概览侧边栏'
+                    : '首页侧边栏'
           }
           style={{ width: sidebarWidth, flexBasis: sidebarWidth }}
         >
@@ -642,13 +647,15 @@ export function AppShell() {
             <span className="ds-side-title">
               {settingsActive
                 ? '设置'
-                : workspaceMatch
-                  ? '资源管理器'
-                  : overviewMatch
-                    ? '仓库概览'
-                    : orgPathMatch
-                      ? (orgQuery.data?.org.name ?? orgSlug ?? '组织首页')
-                      : '首页'}
+                : stagingMatch
+                  ? '暂存区'
+                  : workspaceMatch
+                    ? '资源管理器'
+                    : overviewMatch
+                      ? '仓库概览'
+                      : orgPathMatch
+                        ? (orgQuery.data?.org.name ?? orgSlug ?? '组织首页')
+                        : '首页'}
             </span>
             {overviewMatch ? (
               <div className="ds-side-actions">
@@ -709,7 +716,7 @@ export function AppShell() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-            ) : workspaceMatch ? (
+            ) : workspaceMatch || stagingMatch ? (
               <div className="ds-side-actions">
                 <button
                   type="button"
@@ -763,7 +770,7 @@ export function AppShell() {
 
           {settingsActive ? (
             <SettingsSidebar />
-          ) : workspaceMatch ? (
+          ) : explorerContextMatch ? (
             <RepoExplorerSidebar org={orgSlug ?? ''} repo={repoSlug ?? ''} />
           ) : overviewMatch ? (
             <RepoOverviewSidebar

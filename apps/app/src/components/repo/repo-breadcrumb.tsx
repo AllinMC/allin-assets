@@ -21,7 +21,7 @@ export function RepoBreadcrumb({
   org: string
   repo: string
   repoName?: string
-  destination?: 'overview' | 'workspace'
+  destination?: 'overview' | 'workspace' | 'staging'
 }) {
   const navigate = useNavigate()
   const orgQuery = useQuery({
@@ -70,9 +70,11 @@ export function RepoBreadcrumb({
                 className="repo-crumb-item"
                 onSelect={() =>
                   navigate(
-                    destination === 'workspace'
-                      ? `/${org}/${item.slug}/assets`
-                      : `/${org}/${item.slug}`,
+                    destination === 'staging'
+                      ? `/${org}/${item.slug}/staging`
+                      : destination === 'workspace'
+                        ? `/${org}/${item.slug}/assets`
+                        : `/${org}/${item.slug}`,
                   )
                 }
               >

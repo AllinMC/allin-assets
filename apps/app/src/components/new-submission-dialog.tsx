@@ -9,10 +9,10 @@ import {
   type FormEvent,
 } from 'react'
 import { toast } from 'sonner'
-import { api, sha256Hex, type SubmissionChange } from '@allin-assets/api-client'
 import { ACTION_META, formatBytes } from '@/lib/format'
 import { staging, useStagingState } from '@/lib/staging'
 import { importBrowserFiles } from '@/lib/staging-files'
+import { submitStagedRows, validateStagedRows } from '@/lib/submission'
 import { Badge, Button, cn } from '@allin-assets/ui'
 import {
   Dialog,
@@ -75,7 +75,7 @@ export function NewSubmissionDialog({
 
   // 每次打开上传弹窗时保证至少有一个暂存区
   useEffect(() => {
-    if (open && stagingState.batches.length === 0) staging.createBatch()
+    if (open && stagingState.batches.length === 0) staging.ensureBatch()
   }, [open, org, repo, stagingState.batches.length])
 
   // 拖拽上传进来的文件追加进当前暂存区
@@ -86,41 +86,16 @@ export function NewSubmissionDialog({
   }, [open, initialFiles, onInitialFilesUsed])
 
   const mutation = useMutation({
-    mutationFn: async () => {
-      const prepared = []
-      for (const row of rows) {
-        const path = row.path.trim()
-        const buffer = await row.file.arrayBuffer()
-        const sha256 = await sha256Hex(buffer)
-        prepared.push({ row, path, buffer, sha256 })
-      }
-      const batch = await api.objectsBatch(org, repo, {
-        operation: 'upload',
-        objects: prepared.map((item) => ({ sha256: item.sha256, size: item.buffer.byteLength })),
-      })
-      const needUpload = new Set(
-        batch.objects.filter((item) => item.actions.upload).map((item) => item.sha256),
-      )
-      const changes: SubmissionChange[] = []
-      const uploaded = new Set<string>()
-      for (const item of prepared) {
-        if (needUpload.has(item.sha256) && !uploaded.has(item.sha256)) {
-          uploaded.add(item.sha256)
-          await api.uploadObject(org, repo, item.sha256, new Uint8Array(item.buffer))
-        }
-        changes.push({
-          path: item.path,
-          action: existingPaths.has(item.path) ? 'modify' : 'add',
-          sha256: item.sha256,
-        })
-      }
-      return api.createSubmission(org, repo, {
+    mutationFn: () =>
+      submitStagedRows({
+        org,
+        repo,
         title: title.trim(),
         description: description.trim() || undefined,
-        baseRevision: latestRevision,
-        changes,
-      })
-    },
+        latestRevision,
+        existingPaths,
+        rows,
+      }),
     onSuccess: () => {
       toast.success('已创建审批单，等待评审')
       if (activeBatch) staging.removeBatch(activeBatch.id)
@@ -150,28 +125,10 @@ export function NewSubmissionDialog({
       toast.error('请填写提交说明')
       return false
     }
-    if (rows.length === 0) {
-      toast.error('请先向暂存区添加素材')
+    const pathError = validateStagedRows(rows)
+    if (pathError) {
+      toast.error(pathError)
       return false
-    }
-    const seen = new Set<string>()
-    for (const row of rows) {
-      const path = row.path.trim()
-      if (
-        !path ||
-        path.startsWith('/') ||
-        path.endsWith('/') ||
-        path.includes('..') ||
-        path.includes('\\')
-      ) {
-        toast.error(`非法路径：${row.path || '（空）'}`)
-        return false
-      }
-      if (seen.has(path)) {
-        toast.error(`路径重复：${path}`)
-        return false
-      }
-      seen.add(path)
     }
     return true
   }

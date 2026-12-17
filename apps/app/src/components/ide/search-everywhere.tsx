@@ -90,9 +90,10 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
     location.pathname.startsWith('/settings/') ||
     location.pathname.startsWith('/o/')
   const rawWorkspaceMatch = useMatch('/:org/:repo/assets')
+  const rawStagingMatch = useMatch('/:org/:repo/staging')
   const rawOverviewMatch = useMatch('/:org/:repo')
   const rawOrgMatch = useMatch('/:org')
-  const workspaceMatch = ignoreRouteMatch ? null : rawWorkspaceMatch
+  const workspaceMatch = ignoreRouteMatch ? null : (rawWorkspaceMatch ?? rawStagingMatch)
   const overviewMatch = ignoreRouteMatch ? null : rawOverviewMatch
   const orgMatch = ignoreRouteMatch ? null : rawOrgMatch
   const org = workspaceMatch?.params.org ?? overviewMatch?.params.org ?? orgMatch?.params.org

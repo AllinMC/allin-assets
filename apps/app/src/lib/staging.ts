@@ -56,6 +56,12 @@ function makeBatch(): StagingBatch {
   }
 }
 
+function createBatchInternal(): string {
+  const batch = makeBatch()
+  emit({ batches: [...state.batches, batch], activeBatchId: batch.id })
+  return batch.id
+}
+
 export const staging = {
   subscribe(listener: () => void) {
     listeners.add(listener)
@@ -66,10 +72,18 @@ export const staging = {
   getSnapshot: () => state,
   /** 切换当前暂存区所属仓库（不同仓库之间互相隔离） */
   setScope: activateScope,
-  createBatch: (): string => {
-    const batch = makeBatch()
-    emit({ batches: [...state.batches, batch], activeBatchId: batch.id })
-    return batch.id
+  createBatch: createBatchInternal,
+  /** 幂等保证当前仓库至少存在一个暂存区（StrictMode 重复 effect 不会创建多个） */
+  ensureBatch: (): string => {
+    if (state.activeBatchId && state.batches.some((batch) => batch.id === state.activeBatchId)) {
+      return state.activeBatchId
+    }
+    if (state.batches.length > 0) {
+      const firstId = state.batches[0]!.id
+      emit({ ...state, activeBatchId: firstId })
+      return firstId
+    }
+    return createBatchInternal()
   },
   setActiveBatch: (id: string) => {
     if (!state.batches.some((batch) => batch.id === id)) return
