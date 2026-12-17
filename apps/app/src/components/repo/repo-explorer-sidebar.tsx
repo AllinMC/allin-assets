@@ -14,15 +14,23 @@ import {
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { api, type ChangeAction, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
+import {
+  api,
+  type ChangeAction,
+  type DiffEntry,
+  type SubmissionChange,
+  type TreeEntry,
+} from '@allin-assets/api-client'
 import { cn } from '@allin-assets/ui'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, parseCategory } from '@/lib/repo-explorer'
 import { staging, useStagingState } from '@/lib/staging'
+import { ReviewFileTree } from '@/components/repo/review-file-tree'
 import { WorkspaceTree } from '@/components/repo/workspace-tree'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
 const EMPTY_DIFF: DiffEntry[] = []
 const EMPTY_TREE_ENTRIES: Array<{ path: string }> = []
+const EMPTY_CHANGES: SubmissionChange[] = []
 const EMPTY_STATUS_MAP = new Map<string, ChangeAction>()
 const EMPTY_PATH_SET = new Set<string>()
 
@@ -56,6 +64,11 @@ const FAVORITE_KINDS: FavoriteKind[] = [
 
 function favoriteId(kind: FavoriteKind, value: string): string {
   return `${kind}:${value}`
+}
+
+function parentPathOf(path: string): string {
+  const index = path.lastIndexOf('/')
+  return index < 0 ? '' : path.slice(0, index)
 }
 
 function writeFavoriteDragData(dataTransfer: DataTransfer, payload: FavoriteDragPayload) {
@@ -218,7 +231,8 @@ function SidebarSectionHeading({
 
 /**
  * 仓库资源管理器侧栏（Windows 资源管理器风格）：
- * 主页 + 快速访问收藏 + 此仓库导航（全部素材 / 暂存区 / 版本管理 / 审批）+ 分类 + 可收藏目录树；
+ * 主页 + 快速访问收藏 + 此仓库导航（全部素材 / 暂存区 / 版本管理）+ 分类 +
+ * 目录树（审批页为审批变更文件树，支持全部展开 / 全部收缩）+ 底部审批入口；
  * 收藏可拖拽排序，导航 / 分类 / 目录可拖入快速访问，分组支持展开收缩并本地持久化。
  */
 export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }) {
@@ -245,6 +259,9 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   const reviewActive = isWorkspacePage && viewParam === 'review'
   const browseActive = isWorkspacePage && viewParam !== 'git' && viewParam !== 'review'
   const versionsActive = isWorkspacePage && viewParam === 'git'
+  const reviewSubmissionId = searchParams.get('submission')
+  const reviewFileParam = fileParam
+  const reviewDirParam = dirParam
 
   const stagingState = useStagingState()
   const favoritesKey = `allin:repo-favorites:${org}/${repo}`
@@ -342,11 +359,17 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     queryFn: () => api.submissions(org, repo),
     enabled: !!org && !!repo,
   })
+  const reviewSubmissionQuery = useQuery({
+    queryKey: ['submission', org, repo, reviewSubmissionId ?? ''],
+    queryFn: () => api.submission(org, repo, reviewSubmissionId ?? ''),
+    enabled: reviewActive && !!org && !!repo && !!reviewSubmissionId,
+  })
 
   const entries = treeQuery.data?.entries ?? EMPTY_ENTRIES
   const diffEntries = diffQuery.data?.entries ?? EMPTY_DIFF
   const locks = locksQuery.data?.items ?? []
   const submissions = submissionsQuery.data?.items ?? []
+  const reviewChanges = reviewSubmissionQuery.data?.changes ?? EMPTY_CHANGES
   const pendingReviewCount = submissions.filter((item) => item.status === 'in_review').length
   const statusByPath = useMemo(
     () => new Map(diffEntries.map((entry) => [entry.path, entry.action])),
@@ -445,6 +468,22 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
       commit: null,
       submission: null,
     })
+  const selectReviewDir = (path: string) => {
+    updateParams({
+      view: 'review',
+      submission: reviewSubmissionId,
+      dir: path || null,
+      file: null,
+    })
+  }
+  const selectReviewFile = (path: string) => {
+    updateParams({
+      view: 'review',
+      submission: reviewSubmissionId,
+      dir: parentPathOf(path) || null,
+      file: path,
+    })
+  }
 
   const persistFavorites = (next: RepoFavorite[]) => {
     setFavorites(next)
@@ -671,6 +710,7 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   const repoSectionCollapsed = !!collapsedSections.repo
   const categoriesCollapsed = !!collapsedSections.categories
   const treeCollapsed = !!collapsedSections.tree
+  const reviewTreeCollapsed = !!collapsedSections['review-tree']
 
   return (
     <div className="ds-side-scroll ws-ds-nav">
@@ -789,25 +829,6 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
                   })
                 }
               />
-              <SidebarNavRow
-                icon={<Inbox size={14} className="win-ic" />}
-                label="审批"
-                meta={`${pendingReviewCount} 待审`}
-                active={reviewActive}
-                favorite={favoriteSet.has(favoriteId('reviews', 'reviews'))}
-                onOpen={openReviews}
-                onToggleFavorite={() =>
-                  toggleFavorite({ kind: 'reviews', value: 'reviews', label: '审批' })
-                }
-                draggable
-                onDragStart={(event) =>
-                  startFavoriteDrag(event, {
-                    kind: 'reviews',
-                    value: 'reviews',
-                    label: '审批',
-                  })
-                }
-              />
             </>
           )}
         </section>
@@ -874,38 +895,96 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
           )}
         </section>
 
-        <section className="win-nav-group" aria-label="目录树导航">
-          <SidebarSectionHeading
-            collapsed={treeCollapsed}
-            onToggle={() => toggleSection('tree')}
-            icon={<FolderOpen size={12} />}
-            label={isStagingPage ? '暂存目录' : '目录'}
-            meta={sidebarTreeEntries.length}
-            title="点击展开 / 收起目录树导航"
+        {reviewActive ? (
+          <section className="win-nav-group" aria-label="审批文件树导航">
+            <SidebarSectionHeading
+              collapsed={reviewTreeCollapsed}
+              onToggle={() => toggleSection('review-tree')}
+              icon={<FolderOpen size={12} />}
+              label="审批文件"
+              meta={reviewChanges.length}
+              title="点击展开 / 收起审批变更文件树"
+            />
+            {!reviewTreeCollapsed && (
+              <>
+                <ReviewFileTree
+                  key={reviewSubmissionId ?? 'none'}
+                  changes={reviewChanges}
+                  selectedPath={reviewFileParam}
+                  selectedDir={reviewDirParam}
+                  onSelectFile={selectReviewFile}
+                  onSelectDir={selectReviewDir}
+                  emptyText={
+                    !reviewSubmissionId
+                      ? '请选择审批单查看变更文件'
+                      : reviewSubmissionQuery.isLoading
+                        ? '正在加载审批变更…'
+                        : '当前审批单没有变更文件'
+                  }
+                />
+                <div className="ws-nav-hint">
+                  审批文件树随当前审批单的变更路径生成；点击文件可在右侧预览，支持全部展开 /
+                  全部收缩。
+                </div>
+              </>
+            )}
+          </section>
+        ) : (
+          <section className="win-nav-group" aria-label="目录树导航">
+            <SidebarSectionHeading
+              collapsed={treeCollapsed}
+              onToggle={() => toggleSection('tree')}
+              icon={<FolderOpen size={12} />}
+              label={isStagingPage ? '暂存目录' : '目录'}
+              meta={sidebarTreeEntries.length}
+              title="点击展开 / 收起目录树导航"
+            />
+            {!treeCollapsed && (
+              <>
+                <WorkspaceTree
+                  entries={sidebarTreeEntries}
+                  rootLabel={isStagingPage ? '全部暂存素材' : undefined}
+                  selectedDir={
+                    isStagingPage ? stagingDirParam : browseActive && !catParam ? dirParam : null
+                  }
+                  statusByPath={sidebarStatusByPath}
+                  lockedPaths={sidebarLockedPaths}
+                  favoritePaths={sidebarFavoritePaths}
+                  onSelectDir={selectSidebarDir}
+                  onToggleFavorite={toggleTreeFavorite}
+                  onFavoriteDragStart={startTreeFavoriteDrag}
+                  emptyText={isStagingPage ? '当前修改列表还没有暂存素材' : undefined}
+                />
+                <div className="ws-nav-hint">
+                  {isStagingPage
+                    ? '暂存目录随当前修改列表的目标路径生成；拖拽目录到快速访问可固定。'
+                    : '拖拽导航或目录到快速访问固定；收藏可拖拽排序，折叠状态按仓库保存在本地。'}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        <section className="ws-side-bottom" aria-label="审批入口">
+          <SidebarNavRow
+            icon={<Inbox size={14} className="win-ic" />}
+            label="审批"
+            meta={`${pendingReviewCount} 待审`}
+            active={reviewActive}
+            favorite={favoriteSet.has(favoriteId('reviews', 'reviews'))}
+            onOpen={openReviews}
+            onToggleFavorite={() =>
+              toggleFavorite({ kind: 'reviews', value: 'reviews', label: '审批' })
+            }
+            draggable
+            onDragStart={(event) =>
+              startFavoriteDrag(event, {
+                kind: 'reviews',
+                value: 'reviews',
+                label: '审批',
+              })
+            }
           />
-          {!treeCollapsed && (
-            <>
-              <WorkspaceTree
-                entries={sidebarTreeEntries}
-                rootLabel={isStagingPage ? '全部暂存素材' : undefined}
-                selectedDir={
-                  isStagingPage ? stagingDirParam : browseActive && !catParam ? dirParam : null
-                }
-                statusByPath={sidebarStatusByPath}
-                lockedPaths={sidebarLockedPaths}
-                favoritePaths={sidebarFavoritePaths}
-                onSelectDir={selectSidebarDir}
-                onToggleFavorite={toggleTreeFavorite}
-                onFavoriteDragStart={startTreeFavoriteDrag}
-                emptyText={isStagingPage ? '当前修改列表还没有暂存素材' : undefined}
-              />
-              <div className="ws-nav-hint">
-                {isStagingPage
-                  ? '暂存目录随当前修改列表的目标路径生成；拖拽目录到快速访问可固定。'
-                  : '拖拽导航或目录到快速访问固定；收藏可拖拽排序，折叠状态按仓库保存在本地。'}
-              </div>
-            </>
-          )}
         </section>
       </nav>
     </div>

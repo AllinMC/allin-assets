@@ -102,20 +102,29 @@ export function RepoReviewView({
   detail,
   canReview,
   memberNames,
+  filePath,
+  dirPath,
+  onLocationChange,
 }: {
   org: string
   repo: string
   detail: SubmissionDetail
   canReview: boolean
   memberNames: Map<string, string>
+  filePath?: string | null
+  dirPath?: string | null
+  onLocationChange?: (dir: string, file: string | null) => void
 }) {
   const queryClient = useQueryClient()
   const previewWindows = usePreviewWindows()
   const [comment, setComment] = useState('')
-  const [currentDir, setCurrentDir] = useState('')
-  const [selectedPath, setSelectedPath] = useState<string | null>(
+  const [localDir, setLocalDir] = useState('')
+  const [localFile, setLocalFile] = useState<string | null>(
     () => detail.changes.find((change) => !change.path.includes('/'))?.path ?? null,
   )
+  const controlledLocation = onLocationChange !== undefined
+  const currentDir = controlledLocation ? (dirPath ?? '') : localDir
+  const selectedPath = controlledLocation ? (filePath ?? null) : localFile
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list')
   const [detailsOpen, setDetailsOpen] = useState(true)
   const { submission, changes, reviews } = detail
@@ -190,10 +199,20 @@ export function RepoReviewView({
     return result
   }, [changes])
 
+  const selectLocation = (dir: string, file: string | null) => {
+    if (onLocationChange) {
+      onLocationChange(dir, file)
+      return
+    }
+    setLocalDir(dir)
+    setLocalFile(file)
+  }
+
+  const selectFile = (path: string | null) => selectLocation(currentDir, path)
+
   const openDir = (path: string) => {
-    setCurrentDir(path)
     const firstFile = items.find((item) => dirnameOf(item.change.path) === path)
-    setSelectedPath(firstFile?.change.path ?? null)
+    selectLocation(path, firstFile?.change.path ?? null)
   }
 
   const openPreviewWindow = (item: ReviewChangeItem) => {
@@ -209,7 +228,7 @@ export function RepoReviewView({
   const handleItemKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>, item: ReviewChangeItem) => {
     if (event.key === 'Enter') {
       event.preventDefault()
-      setSelectedPath(item.change.path)
+      selectFile(item.change.path)
     } else if (event.key === ' ') {
       event.preventDefault()
       openPreviewWindow(item)
@@ -520,7 +539,7 @@ export function RepoReviewView({
                       aria-selected={active}
                       tabIndex={0}
                       className={cn('staging-file-card', active && 'active')}
-                      onClick={() => setSelectedPath(item.change.path)}
+                      onClick={() => selectFile(item.change.path)}
                       onDoubleClick={(event) => {
                         event.preventDefault()
                         openPreviewWindow(item)
@@ -587,7 +606,7 @@ export function RepoReviewView({
                         aria-selected={active}
                         tabIndex={0}
                         className={cn('staging-list-row', active && 'active')}
-                        onClick={() => setSelectedPath(item.change.path)}
+                        onClick={() => selectFile(item.change.path)}
                         onDoubleClick={(event) => {
                           event.preventDefault()
                           openPreviewWindow(item)

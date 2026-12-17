@@ -404,7 +404,7 @@ export function RepoWorkspace() {
   const directoryTabs = useDirectoryTabs({
     storageKey: `allin:dir-tabs:${orgSlug}/${repoSlug}:workspace`,
     currentDir: catParam ? null : dirParam,
-    enabled: !isVersionPage,
+    enabled: !isVersionPage && !isReviewPage,
     onNavigatePrimary: (path) => {
       updateParams({ cat: null, dir: path || null, file: null })
       setSearchQuery('')
@@ -1004,6 +1004,16 @@ export function RepoWorkspace() {
                   : null
               }
               canReview={canReview}
+              filePath={fileParam}
+              dirPath={dirParam}
+              onLocationChange={(dir, file) =>
+                updateParams({
+                  view: 'review',
+                  submission: reviewParam,
+                  dir: dir || null,
+                  file: file || null,
+                })
+              }
               onSelect={openReview}
               onRefresh={() => {
                 void submissionsQuery.refetch()

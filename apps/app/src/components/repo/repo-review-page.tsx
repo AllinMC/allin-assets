@@ -15,6 +15,9 @@ export function RepoReviewPage({
   loading,
   error,
   canReview,
+  filePath,
+  dirPath,
+  onLocationChange,
   onSelect,
   onRefresh,
 }: {
@@ -27,6 +30,9 @@ export function RepoReviewPage({
   loading: boolean
   error: string | null
   canReview: boolean
+  filePath?: string | null
+  dirPath?: string | null
+  onLocationChange?: (dir: string, file: string | null) => void
   onSelect: (id: string) => void
   onRefresh: () => void
 }) {
@@ -91,6 +97,9 @@ export function RepoReviewPage({
               detail={detail}
               canReview={canReview}
               memberNames={authorNames}
+              filePath={filePath}
+              dirPath={dirPath}
+              onLocationChange={onLocationChange}
             />
           ) : (
             <div className="ws-vp-state">
