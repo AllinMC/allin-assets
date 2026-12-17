@@ -4,23 +4,20 @@ import {
   Boxes,
   ChevronDown,
   ChevronRight,
-  FileUp,
   FolderOpen,
   GitBranch,
+  Home,
+  Inbox,
   LayoutGrid,
-  Plus,
   Star,
-  Upload,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, type ChangeAction, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
 import { cn } from '@allin-assets/ui'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, parseCategory } from '@/lib/repo-explorer'
-import { can } from '@/lib/permissions'
 import { staging, useStagingState } from '@/lib/staging'
-import { importBrowserFiles } from '@/lib/staging-files'
 import { WorkspaceTree } from '@/components/repo/workspace-tree'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
@@ -29,7 +26,7 @@ const EMPTY_TREE_ENTRIES: Array<{ path: string }> = []
 const EMPTY_STATUS_MAP = new Map<string, ChangeAction>()
 const EMPTY_PATH_SET = new Set<string>()
 
-type FavoriteKind = 'dir' | 'staging-dir' | 'category' | 'staging' | 'versions'
+type FavoriteKind = 'dir' | 'staging-dir' | 'category' | 'staging' | 'versions' | 'reviews'
 type CategoryValue = 'all' | (typeof CATEGORY_KEYS)[number]
 
 interface RepoFavorite {
@@ -48,7 +45,14 @@ type FavoriteDragPayload = { kind: FavoriteKind; value: string; label: string }
 
 const FAVORITE_MIME = 'application/x-allin-favorite'
 const FAVORITE_REORDER_MIME = 'application/x-allin-favorite-reorder'
-const FAVORITE_KINDS: FavoriteKind[] = ['dir', 'staging-dir', 'category', 'staging', 'versions']
+const FAVORITE_KINDS: FavoriteKind[] = [
+  'dir',
+  'staging-dir',
+  'category',
+  'staging',
+  'versions',
+  'reviews',
+]
 
 function favoriteId(kind: FavoriteKind, value: string): string {
   return `${kind}:${value}`
@@ -96,6 +100,7 @@ function favoriteIcon(kind: FavoriteKind): ReactNode {
     return <FolderOpen size={14} className="win-ic folder" />
   if (kind === 'category') return <LayoutGrid size={14} className="win-ic" />
   if (kind === 'staging') return <Archive size={14} className="ws-fold-ic" />
+  if (kind === 'reviews') return <Inbox size={14} className="win-ic" />
   return <GitBranch size={14} className="win-ic model" />
 }
 
@@ -201,19 +206,19 @@ function SidebarSectionHeading({
       onClick={onToggle}
       title={title ?? (collapsed ? '展开' : '收起')}
     >
-      <span className="ws-section-chev">
-        {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
-      </span>
       {icon}
       <span className="ws-section-title">{label}</span>
       {meta !== undefined && <span className="win-nav-heading-meta">{meta}</span>}
+      <span className="ws-section-chev" aria-hidden="true">
+        {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+      </span>
     </button>
   )
 }
 
 /**
  * 仓库资源管理器侧栏（Windows 资源管理器风格）：
- * 暂存快捷操作 + 快速访问收藏 + 此仓库导航（全部素材 / 暂存区 / 版本管理）+ 分类 + 可收藏目录树；
+ * 主页 + 快速访问收藏 + 此仓库导航（全部素材 / 暂存区 / 版本管理 / 审批）+ 分类 + 可收藏目录树；
  * 收藏可拖拽排序，导航 / 分类 / 目录可拖入快速访问，分组支持展开收缩并本地持久化。
  */
 export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }) {
@@ -237,13 +242,11 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   const viewParam = searchParams.get('view')
   const isStagingPage = location.pathname.endsWith('/staging')
   const isWorkspacePage = location.pathname.endsWith('/assets')
-  const browseActive = isWorkspacePage && viewParam !== 'git'
+  const reviewActive = isWorkspacePage && viewParam === 'review'
+  const browseActive = isWorkspacePage && viewParam !== 'git' && viewParam !== 'review'
   const versionsActive = isWorkspacePage && viewParam === 'git'
 
   const stagingState = useStagingState()
-  const fileInput = useRef<HTMLInputElement>(null)
-  const folderInput = useRef<HTMLInputElement>(null)
-  const zipInput = useRef<HTMLInputElement>(null)
   const favoritesKey = `allin:repo-favorites:${org}/${repo}`
   const sectionsKey = `allin:repo-sidebar-sections:${org}/${repo}`
   const [favorites, setFavorites] = useState<RepoFavorite[]>(DEFAULT_FAVORITES)
@@ -308,11 +311,6 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     staging.setScope(`${org}/${repo}`)
   }, [org, repo])
 
-  const orgQuery = useQuery({
-    queryKey: ['org', org],
-    queryFn: () => api.org(org),
-    enabled: !!org,
-  })
   const repoQuery = useQuery({
     queryKey: ['repo', org, repo],
     queryFn: () => api.repo(org, repo),
@@ -321,9 +319,6 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   const latest = repoQuery.data?.repo.latestRevision ?? 0
   const revCandidate = revParam ?? commitParam
   const viewRev = revCandidate && revCandidate > 0 && revCandidate <= latest ? revCandidate : latest
-  const historical = viewRev !== latest
-  const canWrite = !!orgQuery.data && can(orgQuery.data.role, 'repo.write')
-  const allowUploads = canWrite && !historical
   const repoName = repoQuery.data?.repo.name ?? repo
 
   const treeQuery = useQuery({
@@ -342,10 +337,17 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     queryFn: () => api.locks(org, repo),
     enabled: !!org && !!repo,
   })
+  const submissionsQuery = useQuery({
+    queryKey: ['submissions', org, repo],
+    queryFn: () => api.submissions(org, repo),
+    enabled: !!org && !!repo,
+  })
 
   const entries = treeQuery.data?.entries ?? EMPTY_ENTRIES
   const diffEntries = diffQuery.data?.entries ?? EMPTY_DIFF
   const locks = locksQuery.data?.items ?? []
+  const submissions = submissionsQuery.data?.items ?? []
+  const pendingReviewCount = submissions.filter((item) => item.status === 'in_review').length
   const statusByPath = useMemo(
     () => new Map(diffEntries.map((entry) => [entry.path, entry.action])),
     [diffEntries],
@@ -427,10 +429,22 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     navigate(`/${org}/${repo}/staging${dir ? `?dir=${encodeURIComponent(dir)}` : ''}`)
   }
 
-  const openAll = () => openWorkspace({ cat: null, dir: null, file: null, view: null })
+  const openAll = () =>
+    openWorkspace({ cat: null, dir: null, file: null, view: null, submission: null })
   const openCategory = (cat: CategoryValue) =>
-    openWorkspace({ cat, dir: null, file: null, view: null })
-  const openVersions = () => openWorkspace({ view: 'git', dir: null, cat: null, file: null })
+    openWorkspace({ cat, dir: null, file: null, view: null, submission: null })
+  const openVersions = () =>
+    openWorkspace({ view: 'git', dir: null, cat: null, file: null, submission: null })
+  const openReviews = () =>
+    openWorkspace({
+      view: 'review',
+      dir: null,
+      cat: null,
+      file: null,
+      rev: null,
+      commit: null,
+      submission: null,
+    })
 
   const persistFavorites = (next: RepoFavorite[]) => {
     setFavorites(next)
@@ -515,6 +529,7 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     }
     if (item.kind === 'category') return browseActive && catParam === item.value
     if (item.kind === 'staging') return isStagingPage
+    if (item.kind === 'reviews') return reviewActive
     return versionsActive
   }
 
@@ -531,6 +546,8 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
       openCategory(item.value as CategoryValue)
     } else if (item.kind === 'staging') {
       openStaging()
+    } else if (item.kind === 'reviews') {
+      openReviews()
     } else {
       openVersions()
     }
@@ -620,18 +637,6 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
     setDraggingFavoriteId(null)
   }
 
-  async function addQuickFiles(fileList: FileList | null, input: HTMLInputElement) {
-    if (!fileList || fileList.length === 0) return
-    const baseDir = isStagingPage ? stagingDirParam : isWorkspacePage && !catParam ? dirParam : ''
-    const { added, failed } = await importBrowserFiles(Array.from(fileList), { baseDir })
-    input.value = ''
-    if (failed.length > 0) toast.error(`ZIP 解压失败：${failed.join('、')}`)
-    if (added > 0) {
-      toast.success(`已加入暂存目录：${added} 个素材`)
-      openStaging(baseDir)
-    }
-  }
-
   const selectSidebarDir = (path: string) => {
     if (isStagingPage) {
       updateParams({ dir: path || null })
@@ -669,83 +674,17 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
 
   return (
     <div className="ds-side-scroll ws-ds-nav">
-      {allowUploads && (
-        <div className="ws-quick-actions" aria-label="快捷操作">
-          <div className="ws-quick-head">
-            <span>暂存快捷操作</span>
-            <span className="ws-quick-meta">{stagingState.batches.length} 个修改列表</span>
-          </div>
-          <button type="button" className="ws-quick-open" onClick={() => openStaging()}>
-            <Archive size={13} />
-            <span>打开暂存目录</span>
-            <span className="ws-quick-badge">{stagedCount}</span>
-          </button>
-          <div className="ws-quick-grid">
-            <button
-              type="button"
-              className="ws-quick-btn"
-              onClick={() => {
-                staging.createBatch()
-                openStaging()
-              }}
-            >
-              <Plus size={13} /> 新建修改列表
-            </button>
-            <button
-              type="button"
-              className="ws-quick-btn"
-              onClick={() => fileInput.current?.click()}
-            >
-              <FileUp size={13} /> 多选文件
-            </button>
-            <button
-              type="button"
-              className="ws-quick-btn"
-              onClick={() => folderInput.current?.click()}
-            >
-              <FolderOpen size={13} /> 整文件夹
-            </button>
-            <button
-              type="button"
-              className="ws-quick-btn"
-              title="上传 ZIP 并自动解压到暂存区"
-              onClick={() => zipInput.current?.click()}
-            >
-              <Upload size={13} /> 上传 ZIP
-            </button>
-          </div>
-          <input
-            ref={fileInput}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={(event) => {
-              if (event.target) void addQuickFiles(event.target.files, event.target)
-            }}
-          />
-          <input
-            ref={folderInput}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={(event) => {
-              if (event.target) void addQuickFiles(event.target.files, event.target)
-            }}
-            {...{ webkitdirectory: '', directory: '' }}
-          />
-          <input
-            ref={zipInput}
-            type="file"
-            accept=".zip,application/zip"
-            className="hidden"
-            onChange={(event) => {
-              if (event.target) void addQuickFiles(event.target.files, event.target)
-            }}
-          />
-        </div>
-      )}
-
       <nav className="win-nav ws-sidebar-nav" aria-label="资源管理器导航">
+        <button
+          type="button"
+          className="ws-side-home"
+          onClick={() => navigate(`/${org}/${repo}?tab=overview`)}
+          title="打开仓库概览"
+        >
+          <Home size={15} />
+          <span className="ws-side-home-label">主页</span>
+          <span className="ws-side-home-meta">仓库概览</span>
+        </button>
         <section
           className={cn('win-nav-group', 'ws-fav-section', favoriteDropActive && 'drag-over')}
           aria-label="快速访问收藏"
@@ -850,6 +789,25 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
                   })
                 }
               />
+              <SidebarNavRow
+                icon={<Inbox size={14} className="win-ic" />}
+                label="审批"
+                meta={`${pendingReviewCount} 待审`}
+                active={reviewActive}
+                favorite={favoriteSet.has(favoriteId('reviews', 'reviews'))}
+                onOpen={openReviews}
+                onToggleFavorite={() =>
+                  toggleFavorite({ kind: 'reviews', value: 'reviews', label: '审批' })
+                }
+                draggable
+                onDragStart={(event) =>
+                  startFavoriteDrag(event, {
+                    kind: 'reviews',
+                    value: 'reviews',
+                    label: '审批',
+                  })
+                }
+              />
             </>
           )}
         </section>
@@ -943,8 +901,8 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
               />
               <div className="ws-nav-hint">
                 {isStagingPage
-                  ? '暂存目录按当前修改列表的目标路径生成；选择目录会联动右侧文件区，拖拽目录到快速访问可固定暂存目录。'
-                  : '拖拽导航或目录到快速访问可固定；收藏项可直接拖拽排序。收藏与折叠状态按仓库保存在本地。'}
+                  ? '暂存目录随当前修改列表的目标路径生成；拖拽目录到快速访问可固定。'
+                  : '拖拽导航或目录到快速访问固定；收藏可拖拽排序，折叠状态按仓库保存在本地。'}
               </div>
             </>
           )}
