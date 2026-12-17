@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
+  ArrowDown,
   ArrowRight,
   ArrowUp,
   Check,
@@ -16,6 +17,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Plus,
+  Search,
   Upload,
   X,
 } from 'lucide-react'
@@ -131,6 +133,31 @@ function buildStagingListing(
   }
 }
 
+type StagingSortKey = 'name' | 'path' | 'size' | 'action'
+
+/** 按名称 / 路径 / 大小 / 提交动作排序暂存素材 */
+function sortStagingFiles(
+  files: StagedAsset[],
+  sortKey: StagingSortKey,
+  sortDir: 'asc' | 'desc',
+  existingPaths: Set<string>,
+): StagedAsset[] {
+  const factor = sortDir === 'asc' ? 1 : -1
+  return [...files].sort((a, b) => {
+    let result: number
+    if (sortKey === 'name') result = a.file.name.localeCompare(b.file.name)
+    else if (sortKey === 'path') result = a.path.localeCompare(b.path)
+    else if (sortKey === 'size') result = a.file.size - b.file.size
+    else {
+      const aModify = existingPaths.has(a.path.trim()) ? 1 : 0
+      const bModify = existingPaths.has(b.path.trim()) ? 1 : 0
+      result = aModify - bModify
+    }
+    if (result === 0) result = a.path.localeCompare(b.path)
+    return result * factor
+  })
+}
+
 /**
  * 暂存区资源管理器：把暂存区当作仓库下的一个目录浏览，修改列表（changelist）作为 Git 风格分组，
  * 支持图标 / 列表视图、右侧详情与目标路径编辑、选中素材移动修改列表以及提交审批弹窗。
@@ -146,6 +173,9 @@ export function StagingPage() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [dragActive, setDragActive] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [sortKey, setSortKey] = useState<StagingSortKey>('name')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [moveTarget, setMoveTarget] = useState('__new__')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
@@ -230,9 +260,21 @@ export function StagingPage() {
     batches.find((batch) => batch.id === stagingState.activeBatchId) ?? batches[0] ?? null
   const activeBatchId = activeBatch?.id ?? null
   const rows = activeBatch?.rows ?? EMPTY_STAGED_ROWS
-  const listing = useMemo(() => buildStagingListing(rows, currentDir), [rows, currentDir])
+  const searchActive = searchQuery.trim().length > 0
+  const filteredRows = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase()
+    if (!query) return rows
+    return rows.filter((row) => row.path.toLowerCase().includes(query))
+  }, [rows, searchQuery])
+  const listing = useMemo(
+    () => buildStagingListing(filteredRows, currentDir),
+    [filteredRows, currentDir],
+  )
   const folders = listing.folders
-  const visibleFiles = listing.files
+  const visibleFiles = useMemo(
+    () => sortStagingFiles(listing.files, sortKey, sortDir, existingPaths),
+    [listing.files, sortKey, sortDir, existingPaths],
+  )
   const visibleSize = visibleFiles.reduce((sum, row) => sum + row.file.size, 0)
   const totalSize = rows.reduce((sum, row) => sum + row.file.size, 0)
   const totalStaged = batches.reduce((sum, batch) => sum + batch.rows.length, 0)
@@ -340,8 +382,8 @@ export function StagingPage() {
   const splitActive = directoryTabs.split
   const secondaryDir = splitActive ? (directoryTabs.secondaryTab?.path ?? '') : null
   const secondaryListing = useMemo(
-    () => (secondaryDir === null ? null : buildStagingListing(rows, secondaryDir)),
-    [rows, secondaryDir],
+    () => (secondaryDir === null ? null : buildStagingListing(filteredRows, secondaryDir)),
+    [filteredRows, secondaryDir],
   )
 
   if (orgQuery.isLoading || repoQuery.isLoading) {
@@ -538,7 +580,7 @@ export function StagingPage() {
       else directoryTabs.navigateSecondary(next)
     }
     const paneFolders = paneListing.folders
-    const paneFiles = paneListing.files
+    const paneFiles = sortStagingFiles(paneListing.files, sortKey, sortDir, existingPaths)
     return (
       <section
         key={pane}
@@ -931,6 +973,32 @@ export function StagingPage() {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="staging-add-trigger"
+                  aria-label="添加素材"
+                  disabled={!canWrite}
+                >
+                  <FileUp size={14} /> <span className="staging-add-label">添加素材</span>
+                  <ChevronDown size={12} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
+                  <FileUp size={13} /> 多选文件
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => folderInput.current?.click()}>
+                  <FolderOpen size={13} /> 整文件夹
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => zipInput.current?.click()}>
+                  <Upload size={13} /> 上传 ZIP
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               type="button"
               size="sm"
@@ -964,37 +1032,53 @@ export function StagingPage() {
               className="hidden"
               onChange={handleInputChange}
             />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!canWrite}
-              onClick={() => fileInput.current?.click()}
-            >
-              <FileUp size={13} /> 多选文件
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!canWrite}
-              onClick={() => folderInput.current?.click()}
-            >
-              <FolderOpen size={13} /> 整文件夹
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!canWrite}
-              onClick={() => zipInput.current?.click()}
-            >
-              <Upload size={13} /> 上传 ZIP
-            </Button>
+            <div className="staging-search">
+              <Search size={13} />
+              <input
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="搜索暂存素材…"
+                aria-label="搜索暂存素材"
+              />
+              {searchActive && (
+                <button
+                  type="button"
+                  className="staging-search-clear"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="清除搜索"
+                  title="清除搜索"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
             <span className="staging-total">
-              {folders.length} 个文件夹 · {visibleFiles.length} 项 · {formatBytes(visibleSize)}
+              {searchActive
+                ? `匹配 ${visibleFiles.length} 项 · ${formatBytes(visibleSize)}`
+                : `${folders.length} 个文件夹 · ${visibleFiles.length} 项 · ${formatBytes(visibleSize)}`}
             </span>
             <span className="ide-grow" />
+            <select
+              className="staging-move-select staging-sort-select"
+              value={sortKey}
+              onChange={(event) => setSortKey(event.target.value as StagingSortKey)}
+              aria-label="暂存素材排序"
+            >
+              <option value="name">按名称</option>
+              <option value="path">按路径</option>
+              <option value="size">按大小</option>
+              <option value="action">按操作</option>
+            </select>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'))}
+              aria-label={sortDir === 'asc' ? '当前升序，点击切换降序' : '当前降序，点击切换升序'}
+              title={sortDir === 'asc' ? '当前升序，点击切换降序' : '当前降序，点击切换升序'}
+            >
+              {sortDir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+            </Button>
             <div className="ws-view-toggle" role="group" aria-label="暂存区视图切换">
               <button
                 type="button"
@@ -1087,6 +1171,14 @@ export function StagingPage() {
               </div>
             )}
 
+            {dragActive && (
+              <div className="staging-drag-overlay" aria-hidden="true">
+                <FileUp size={28} />
+                <b>松开加入暂存区</b>
+                <span>文件、整文件夹或 ZIP 会自动解压并加入当前修改列表</span>
+              </div>
+            )}
+
             <div
               className={cn(
                 'staging-drop',
@@ -1118,20 +1210,64 @@ export function StagingPage() {
                   <span>
                     支持多选文件、整文件夹与 ZIP 自动解压，也可以把文件或压缩包直接拖到这里。
                   </span>
+                  <div className="staging-empty-actions">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!canWrite}
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      <FileUp size={13} /> 多选文件
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!canWrite}
+                      onClick={() => folderInput.current?.click()}
+                    >
+                      <FolderOpen size={13} /> 整文件夹
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={!canWrite}
+                      onClick={() => zipInput.current?.click()}
+                    >
+                      <Upload size={13} /> 上传 ZIP
+                    </Button>
+                  </div>
                 </div>
               ) : folders.length === 0 && visibleFiles.length === 0 ? (
                 <div className="staging-empty staging-page-empty">
-                  <FolderOpen size={24} />
-                  <b>当前暂存目录为空</b>
-                  <span>这个暂存目录下还没有素材，请返回根目录或上传新的文件。</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => updateStagingDir('')}
-                  >
-                    返回暂存区根目录
-                  </Button>
+                  {searchActive ? <Search size={24} /> : <FolderOpen size={24} />}
+                  <b>{searchActive ? '没有匹配的暂存素材' : '当前暂存目录为空'}</b>
+                  <span>
+                    {searchActive
+                      ? `没有找到包含“${searchQuery.trim()}”的文件，试试其他关键词或清除搜索。`
+                      : '这个暂存目录下还没有素材，请返回根目录或上传新的文件。'}
+                  </span>
+                  {searchActive ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSearchQuery('')}
+                    >
+                      清除搜索
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => updateStagingDir('')}
+                    >
+                      返回暂存区根目录
+                    </Button>
+                  )}
                 </div>
               ) : viewMode === 'grid' ? (
                 <div
