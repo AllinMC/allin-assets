@@ -10968,18 +10968,7 @@ body.ds-resizing * {
 }
 
 /* 侧栏审批入口置底与审批文件树导航 */
-.ds-side-scroll.ws-ds-nav > .ws-sidebar-nav {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.ws-side-bottom {
-  margin-top: auto;
-  padding-top: 6px;
-  border-top: 1px solid var(--ide-border);
-}
-.ws-side-bottom .ws-nav-line {
-  margin: 0;
-}
+/* 侧栏变更列表文件树导航 */
 .ws-review-file-tree {
   display: flex;
   flex-direction: column;

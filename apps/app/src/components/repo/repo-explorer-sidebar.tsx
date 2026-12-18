@@ -231,9 +231,9 @@ function SidebarSectionHeading({
 
 /**
  * 仓库资源管理器侧栏（Windows 资源管理器风格）：
- * 主页 + 快速访问收藏 + 此仓库导航（全部素材 / 暂存区 / 版本管理）+ 分类 +
- * 目录树（审批页为审批变更文件树，支持全部展开 / 全部收缩）+ 底部审批入口；
- * 收藏可拖拽排序，导航 / 分类 / 目录可拖入快速访问，分组支持展开收缩并本地持久化。
+ * 主页 + 快速访问收藏 + 此仓库导航（全部素材 / 暂存区 / 版本管理 / 审批）+ 分类 +
+ * 目录树（审批页自动替换为当前审批单的变更列表）+ 收藏可拖拽排序，
+ * 导航 / 分类 / 目录可拖入快速访问，分组支持展开收缩并本地持久化。
  */
 export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -829,6 +829,25 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
                   })
                 }
               />
+              <SidebarNavRow
+                icon={<Inbox size={14} className="win-ic" />}
+                label="审批"
+                meta={`${pendingReviewCount} 待审`}
+                active={reviewActive}
+                favorite={favoriteSet.has(favoriteId('reviews', 'reviews'))}
+                onOpen={openReviews}
+                onToggleFavorite={() =>
+                  toggleFavorite({ kind: 'reviews', value: 'reviews', label: '审批' })
+                }
+                draggable
+                onDragStart={(event) =>
+                  startFavoriteDrag(event, {
+                    kind: 'reviews',
+                    value: 'reviews',
+                    label: '审批',
+                  })
+                }
+              />
             </>
           )}
         </section>
@@ -896,14 +915,14 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
         </section>
 
         {reviewActive ? (
-          <section className="win-nav-group" aria-label="审批文件树导航">
+          <section className="win-nav-group" aria-label="变更列表导航">
             <SidebarSectionHeading
               collapsed={reviewTreeCollapsed}
               onToggle={() => toggleSection('review-tree')}
               icon={<FolderOpen size={12} />}
-              label="审批文件"
+              label="变更列表"
               meta={reviewChanges.length}
-              title="点击展开 / 收起审批变更文件树"
+              title="点击展开 / 收起变更列表导航"
             />
             {!reviewTreeCollapsed && (
               <>
@@ -916,14 +935,14 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
                   onSelectDir={selectReviewDir}
                   emptyText={
                     !reviewSubmissionId
-                      ? '请选择审批单查看变更文件'
+                      ? '请选择审批单查看变更列表'
                       : reviewSubmissionQuery.isLoading
-                        ? '正在加载审批变更…'
+                        ? '正在加载变更列表…'
                         : '当前审批单没有变更文件'
                   }
                 />
                 <div className="ws-nav-hint">
-                  审批文件树随当前审批单的变更路径生成；点击文件可在右侧预览，支持全部展开 /
+                  变更列表随当前审批单的变更路径生成；点击文件可在右侧预览，支持全部展开 /
                   全部收缩。
                 </div>
               </>
@@ -964,28 +983,6 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
             )}
           </section>
         )}
-
-        <section className="ws-side-bottom" aria-label="审批入口">
-          <SidebarNavRow
-            icon={<Inbox size={14} className="win-ic" />}
-            label="审批"
-            meta={`${pendingReviewCount} 待审`}
-            active={reviewActive}
-            favorite={favoriteSet.has(favoriteId('reviews', 'reviews'))}
-            onOpen={openReviews}
-            onToggleFavorite={() =>
-              toggleFavorite({ kind: 'reviews', value: 'reviews', label: '审批' })
-            }
-            draggable
-            onDragStart={(event) =>
-              startFavoriteDrag(event, {
-                kind: 'reviews',
-                value: 'reviews',
-                label: '审批',
-              })
-            }
-          />
-        </section>
       </nav>
     </div>
   )
