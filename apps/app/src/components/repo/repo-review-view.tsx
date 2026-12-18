@@ -8,8 +8,10 @@ import {
   Info,
   LayoutGrid,
   List,
+  PanelRight,
   PanelRightClose,
   PanelRightOpen,
+  RefreshCw,
   X,
 } from 'lucide-react'
 import { useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
@@ -105,6 +107,7 @@ export function RepoReviewView({
   filePath,
   dirPath,
   onLocationChange,
+  onRefresh,
 }: {
   org: string
   repo: string
@@ -114,6 +117,7 @@ export function RepoReviewView({
   filePath?: string | null
   dirPath?: string | null
   onLocationChange?: (dir: string, file: string | null) => void
+  onRefresh?: () => void
 }) {
   const queryClient = useQueryClient()
   const previewWindows = usePreviewWindows()
@@ -190,6 +194,7 @@ export function RepoReviewView({
   )
 
   const listing = useMemo(() => buildReviewListing(items, currentDir), [items, currentDir])
+  const visibleSize = listing.files.reduce((sum, item) => sum + (item.size ?? 0), 0)
   const itemsByPath = useMemo(() => new Map(items.map((item) => [item.change.path, item])), [items])
   const selectedItem = selectedPath ? (itemsByPath.get(selectedPath) ?? null) : null
   const dirSegments = currentDir ? currentDir.split('/').filter(Boolean) : []
@@ -418,46 +423,54 @@ export function RepoReviewView({
         </div>
       )}
 
-      <div className="ws-review-browser">
-        <div className="ws-review-browser-main">
-          <div className="ws-review-toolbar">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              disabled={!currentDir}
-              onClick={() => openDir(dirnameOf(currentDir))}
-              aria-label="上一级目录"
-              title="上一级目录"
-            >
-              <ArrowUp size={14} />
-            </Button>
-            <div className="ws-review-crumb ide-crumbs win-crumbs">
-              <button
+      <div className="staging-workspace ws-review-browser">
+        <div className="staging-workspace-main ws-review-browser-main">
+          <div className="ws-topbar staging-topbar ws-review-topbar">
+            <div className="win-nav-btns">
+              <Button
                 type="button"
-                className={cn('win-crumb', !currentDir && 'ws-crumb-current')}
-                onClick={() => openDir('')}
+                variant="ghost"
+                size="icon-xs"
+                disabled={!currentDir}
+                onClick={() => openDir(dirnameOf(currentDir))}
+                aria-label="上一级目录"
+                title="上一级目录"
               >
-                变更目录
-              </button>
-              {dirSegments.map((segment, index) => {
-                const partial = dirSegments.slice(0, index + 1).join('/')
-                const last = index === dirSegments.length - 1
-                return (
-                  <span key={partial} style={{ display: 'contents' }}>
-                    <span className="csep">›</span>
-                    <button
-                      type="button"
-                      className={cn('win-crumb', last && 'ws-crumb-current')}
-                      onClick={() => openDir(partial)}
-                    >
-                      {segment}
-                    </button>
-                  </span>
-                )
-              })}
+                <ArrowUp size={14} />
+              </Button>
             </div>
-            <span className="ide-grow" />
+            <div className="win-address ws-address ws-review-address">
+              <div className="ws-address-display">
+                <div className="ide-crumbs win-crumbs">
+                  <button
+                    type="button"
+                    className={cn('win-crumb', !currentDir && 'ws-crumb-current')}
+                    onClick={() => openDir('')}
+                  >
+                    变更目录
+                  </button>
+                  {dirSegments.map((segment, index) => {
+                    const partial = dirSegments.slice(0, index + 1).join('/')
+                    const last = index === dirSegments.length - 1
+                    return (
+                      <span key={partial} style={{ display: 'contents' }}>
+                        <span className="csep">›</span>
+                        <button
+                          type="button"
+                          className={cn('win-crumb', last && 'ws-crumb-current')}
+                          onClick={() => openDir(partial)}
+                        >
+                          {segment}
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="ws-subbar staging-subbar ws-review-subbar">
             <div className="ws-review-summary">
               <span className="ws-change-stat add">
                 <i /> 新增 {counts.add}
@@ -469,31 +482,59 @@ export function RepoReviewView({
                 <i /> 删除 {counts.delete}
               </span>
             </div>
-            <div className="ws-review-view-toggle">
+            <span className="staging-total">
+              {listing.folders.length} 个文件夹 · {listing.files.length} 项 ·{' '}
+              {formatBytes(visibleSize)}
+            </span>
+            <span className="ide-grow" />
+            {onRefresh && (
               <Button
                 type="button"
-                variant={viewMode === 'grid' ? 'default' : 'ghost'}
+                variant="ghost"
                 size="icon-xs"
-                onClick={() => setViewMode('grid')}
+                onClick={onRefresh}
+                aria-label="刷新审批单"
+                title="刷新审批单"
+              >
+                <RefreshCw size={13} />
+              </Button>
+            )}
+            <div className="ws-view-toggle" role="group" aria-label="审批变更视图切换">
+              <button
+                type="button"
+                className={cn(viewMode === 'grid' && 'on')}
                 aria-label="大图标视图"
+                aria-pressed={viewMode === 'grid'}
                 title="大图标视图"
+                onClick={() => setViewMode('grid')}
               >
                 <LayoutGrid size={13} />
-              </Button>
-              <Button
+              </button>
+              <button
                 type="button"
-                variant={viewMode === 'list' ? 'default' : 'ghost'}
-                size="icon-xs"
-                onClick={() => setViewMode('list')}
+                className={cn(viewMode === 'list' && 'on')}
                 aria-label="列表视图"
+                aria-pressed={viewMode === 'list'}
                 title="列表视图"
+                onClick={() => setViewMode('list')}
               >
                 <List size={13} />
-              </Button>
+              </button>
             </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setDetailsOpen((open) => !open)}
+              aria-label={detailsOpen ? '收起预览面板' : '展开预览面板'}
+              aria-pressed={detailsOpen}
+              title={detailsOpen ? '收起预览面板' : '展开预览面板'}
+            >
+              {detailsOpen ? <PanelRightClose size={15} /> : <PanelRight size={15} />}
+            </Button>
           </div>
 
-          <div className="ws-review-dir-content">
+          <div className="staging-explorer-content ws-review-dir-content">
             {items.length === 0 ? (
               <div className="staging-empty staging-page-empty">
                 <FolderOpen size={24} />
@@ -643,7 +684,7 @@ export function RepoReviewView({
           <ResizableDetailDock storageKey={`allin:detail-width:review:${org}/${repo}`}>
             <ToolWindow
               side="right"
-              title="预览"
+              title="详情"
               actions={
                 <Button
                   type="button"

@@ -1,4 +1,4 @@
-import { Inbox, RefreshCw } from 'lucide-react'
+import { Inbox } from 'lucide-react'
 import type { SubmissionDetail } from '@allin-assets/api-client'
 import { Button } from '@allin-assets/ui'
 import { RepoReviewView } from '@/components/repo/repo-review-view'
@@ -32,24 +32,6 @@ export function RepoReviewPage({
   return (
     <div className="ws-version-page ws-review-page">
       <section className="ws-vp-detail">
-        <div className="ws-vp-detail-bar">
-          <div className="ws-vp-crumb">
-            <span>审批中心</span>
-            <span className="csep">›</span>
-            <b>{detail ? `#${detail.submission.id.slice(0, 8)}` : '审批单'}</b>
-          </div>
-          <span className="ide-grow" />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={onRefresh}
-            aria-label="刷新审批单"
-            title="刷新审批单"
-          >
-            <RefreshCw size={13} />
-          </Button>
-        </div>
         <div className="ws-review-detail-scroll">
           {loading ? (
             <div className="ws-vp-state">正在加载审批单…</div>
@@ -71,6 +53,7 @@ export function RepoReviewPage({
               filePath={filePath}
               dirPath={dirPath}
               onLocationChange={onLocationChange}
+              onRefresh={onRefresh}
             />
           ) : (
             <div className="ws-vp-state">
