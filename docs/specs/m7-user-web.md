@@ -32,7 +32,7 @@
   - 拖拽上传与对象协商：从操作系统文件管理器把文件拖入仓库工作台，自动打开「上传并提交」弹窗并预填文件；弹窗内也可选择 / 拖入文件，提交时在浏览器内计算 sha256，先经 `POST /objects/batch` 协商（已存在对象跳过上传，新对象做配额预检后逐个 `PUT`），再创建审批单。
   - 用户菜单「访问令牌」弹窗：CLI 个人访问令牌列表、创建（明文仅显示一次、可复制）与撤销——对应 `GET/POST/DELETE /auth/tokens`。
   - `/settings` 与 `/settings/:section`：个人与产品设置页（组织设置已迁移到组织首页内）——设置侧栏含「设置」标题 + 右侧返回组织首页按钮、设置搜索框（`/` 聚焦并实时过滤设置项）以及个人 / 产品分组路由；主区顶部「设置」栏，落地页显示用户名称 +「个人偏好和设置」与个人 / 产品设置卡片行。分页包含：偏好设置（浅色 / 深色 / 跟随系统）、键盘快捷键、通知、连接（访问令牌）、我的分析；产品资产浏览、提交与审批、版本控制、文件锁、Search Everywhere、CLI 与接口；访问令牌弹窗复用。旧组织设置地址 `/settings/org-general|org-members|org-quota|org-tokens|org-limits` 自动跳到组织首页 `?tab=settings`。
-- 预览 MIME：对象下载接口统一 `application/octet-stream`，前端按扩展名构造 Blob（`mimeForPath`）+ `URL.createObjectURL` 预览图片 / 音频；文本文件拉取对象内容按行展示；HTML 文件（`isHtmlPath`）构造 `text/html` Blob，在不带 `allow-same-origin` 的沙箱 iframe（`allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock` + `referrerPolicy="no-referrer"`）中渲染网页，页面脚本无法读取宿主会话，工具栏可切换「网页 / 源码」（`HtmlWebPreview`），暂存区本地文件预览同样支持网页渲染。
+- 预览 MIME：对象下载接口统一 `application/octet-stream`，前端按扩展名构造 Blob（`mimeForPath`）+ `URL.createObjectURL` 预览图片 / 音频；文本文件拉取对象内容按行展示；HTML 文件（`isHtmlPath`）构造 `text/html` Blob，在不带 `allow-same-origin` 的沙箱 iframe（`allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock` + `referrerPolicy="no-referrer"`）中渲染网页，页面脚本无法读取宿主会话；网页以 1280px 参考视口渲染并用 `transform` 等比缩放到容器尺寸（`html-sandbox-frame.tsx`，ResizeObserver 跟随预览窗口拖拽 / 详情面板调宽），效果与图片缩放预览一致——窗口越大内容越大、宽度始终填满不留白；工具栏可切换「网页 / 源码」（`HtmlWebPreview`），暂存区本地文件预览同样支持网页渲染。
 - 移动端适配：≤820px 使用 `use-media-query` 切换单列布局——隐藏目录树与详细信息面板（改用全屏查看器）；标题栏收紧为品牌 / 搜索 / 用户菜单；`/`、`/:org`、`/:org/:repo`、`/:org/:repo/assets` 与 `/settings` 在 390×844 下无横向溢出（手机端暂时保留旧外壳 / 旧仓库布局）。
 - 运行方式：`bun run dev:server` + `cd apps/app && bun run dev`（Vite 代理 `/api` → `http://localhost:3000`）；生产构建 `bun run build`（产物 `apps/app/dist`）。
 
@@ -130,6 +130,7 @@
 - [x] 审批页整体资源管理器化（本轮）：主窗口改为完整资源管理器结构——顶部审批页签（标题 / 状态 / 编号）、`ws-topbar staging-topbar` 工具栏（上一级 / 变更目录地址栏 / 刷新 / 详情收起 / 拒绝 / 通过 / 合并到主线 / 打开全部素材）、`ws-subbar staging-subbar` 搜索 / 排序 / 视图切换与新增修改删除统计、文件夹与项数摘要；文件区取消虚线容器，列表使用 `win-table` 资源管理器列（名称 / 位置 / 类型 / 操作 / 大小）；原审批标题、评审记录与状态提示收敛到右侧「详情」面板的审批信息卡，评审意见改为通过 / 拒绝确认弹窗填写；保留侧栏变更列表、底部审批面板、未合并提示与合并到主线入口。
 - [x] 审批入口归位与变更列表自动替换目录（本轮）：审批入口从侧栏底部移回「此仓库」分组（全部素材 / 暂存区 / 版本管理 / 审批）；点击审批进入 `?view=review` 时，侧栏目录区自动替换为当前审批单的「变更列表」文件树（全部展开 / 全部收缩、目录 / 文件与新增 / 修改 / 删除标记、点击联动地址栏与右侧预览）；返回全部素材或其他页面时自动恢复「目录」树；中间审批窗口保持资源管理器样式。
 - [x] 审批页预览布局修复与 HTML 沙箱网页预览（本轮）：修复审批页双击文件后浮动预览窗口与预览坞作为横向 flex 子项把内容挤向左侧的问题——审批页根容器改为纵向 flex，预览窗口层与底部预览坞不再参与横向排布，实测双击后预览坞位于底部、浮动窗口居中覆盖且主区宽度不变；HTML 文件预览从纯文本升级为 `HtmlWebPreview`——默认在沙箱 iframe 中渲染真实网页（`text/html` Blob，无 `allow-same-origin` + `no-referrer`），工具栏可切换「网页 / 源码」，暂存区本地文件预览同步支持；浏览器实测审批单 HTML 变更的窗口预览 / 详情面板紧凑预览渲染 Minecraft Ore UI 页面正常、双模式切换正常，图片窗口预览回归正常；`format.test.ts` 覆盖 `isHtmlPath` 识别。
+- [x] HTML 预览等比缩放与审批页页签精简（本轮）：HTML 网页预览改为按 1280px 参考视口渲染后用 `transform` 等比缩放，浏览器实测拖拽预览窗口时缩放比实时跟随（窗口 530px 时 scale 0.398、放大到 830px 时 scale 0.633、缩到 400px 时 scale 0.297），宽度始终填满、内容随窗口等比放大缩小；详情面板紧凑预览同样等比缩放；沙箱 iframe 抽为独立 `html-sandbox-frame.tsx` 消除循环依赖；审批页删除与右侧详情审批信息卡重复的变更页签栏（标题 / 状态 / 编号信息不丢失），主浏览区上移约 36px。
 ## 5. 验收标准
 
 - `bun run typecheck` / `bun run lint` / `bun run format:check` / `bun run build`（apps/app）全绿；后端 `bun test` 通过（44 pass）。
