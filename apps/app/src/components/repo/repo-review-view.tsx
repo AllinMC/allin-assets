@@ -399,600 +399,602 @@ export function RepoReviewView({
     : []
 
   return (
-    <div className="staging-workspace ws-review-browser ws-review-view">
-      <div className="staging-workspace-main ws-review-browser-main">
-        <div className="ws-dir-tabs-bar ws-review-tabs">
-          <div className="ws-dir-tabs-scroll" role="tablist" aria-label="审批变更页签">
-            <div className="ws-dir-tab on">
-              <button
-                type="button"
-                role="tab"
-                aria-selected="true"
-                className="ws-dir-tab-main"
-                title={`${submission.title} · ${STATUS_META[status].label} · #${submission.id}`}
-              >
-                <Inbox size={13} />
-                <span className="ws-review-tab-title">{submission.title || '审批单'}</span>
-                <Badge variant="outline" className={STATUS_META[status].className}>
-                  {STATUS_META[status].label}
-                </Badge>
-              </button>
-            </div>
-          </div>
-          <div className="ws-dir-tabs-actions">
-            <span className="ws-review-tab-id">#{submission.id.slice(0, 10)}</span>
-          </div>
-        </div>
-
-        <div className="ws-topbar staging-topbar ws-review-topbar">
-          <div className="win-nav-btns">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              disabled={!currentDir}
-              onClick={() => openDir(dirnameOf(currentDir))}
-              aria-label="上一级目录"
-              title="上一级目录"
-            >
-              <ArrowUp size={14} />
-            </Button>
-          </div>
-          <div className="win-address ws-address ws-review-address">
-            <div className="ws-address-display">
-              <div className="ide-crumbs win-crumbs">
+    <div className="ws-review-view">
+      <div className="staging-workspace ws-review-browser">
+        <div className="staging-workspace-main ws-review-browser-main">
+          <div className="ws-dir-tabs-bar ws-review-tabs">
+            <div className="ws-dir-tabs-scroll" role="tablist" aria-label="审批变更页签">
+              <div className="ws-dir-tab on">
                 <button
                   type="button"
-                  className={cn('win-crumb', !currentDir && 'ws-crumb-current')}
-                  onClick={() => openDir('')}
+                  role="tab"
+                  aria-selected="true"
+                  className="ws-dir-tab-main"
+                  title={`${submission.title} · ${STATUS_META[status].label} · #${submission.id}`}
                 >
-                  变更目录
+                  <Inbox size={13} />
+                  <span className="ws-review-tab-title">{submission.title || '审批单'}</span>
+                  <Badge variant="outline" className={STATUS_META[status].className}>
+                    {STATUS_META[status].label}
+                  </Badge>
                 </button>
-                {dirSegments.map((segment, index) => {
-                  const partial = dirSegments.slice(0, index + 1).join('/')
-                  const last = index === dirSegments.length - 1
-                  return (
-                    <span key={partial} style={{ display: 'contents' }}>
-                      <span className="csep">›</span>
-                      <button
-                        type="button"
-                        className={cn('win-crumb', last && 'ws-crumb-current')}
-                        onClick={() => openDir(partial)}
-                      >
-                        {segment}
-                      </button>
-                    </span>
-                  )
-                })}
               </div>
             </div>
+            <div className="ws-dir-tabs-actions">
+              <span className="ws-review-tab-id">#{submission.id.slice(0, 10)}</span>
+            </div>
           </div>
-          <span className="ide-grow" />
-          {onRefresh && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={onRefresh}
-              aria-label="刷新审批单"
-              title="刷新审批单"
-            >
-              <RefreshCw size={14} />
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => setDetailsOpen((open) => !open)}
-            aria-label={detailsOpen ? '收起预览面板' : '展开预览面板'}
-            aria-pressed={detailsOpen}
-            title={detailsOpen ? '收起预览面板' : '展开预览面板'}
-          >
-            {detailsOpen ? <PanelRightClose size={15} /> : <PanelRight size={15} />}
-          </Button>
-          {canReview && status === 'in_review' && (
-            <>
+
+          <div className="ws-topbar staging-topbar ws-review-topbar">
+            <div className="win-nav-btns">
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
-                disabled={pending}
-                onClick={() => setReviewVerdict('reject')}
+                variant="ghost"
+                size="icon-xs"
+                disabled={!currentDir}
+                onClick={() => openDir(dirnameOf(currentDir))}
+                aria-label="上一级目录"
+                title="上一级目录"
               >
-                <X size={12} /> 拒绝
+                <ArrowUp size={14} />
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={pending}
-                onClick={() => setReviewVerdict('approve')}
-              >
-                <Check size={12} /> 通过
-              </Button>
-            </>
-          )}
-          {status === 'approved' && canReview && (
-            <Button type="button" size="sm" disabled={pending} onClick={() => merge.mutate()}>
-              <GitMerge size={12} /> 合并到主线
-            </Button>
-          )}
-          {status === 'merged' && (
-            <Button asChild size="sm" variant="outline">
-              <Link to={`/${org}/${repo}/assets`}>打开全部素材</Link>
-            </Button>
-          )}
-        </div>
-
-        <div className="ws-subbar staging-subbar ws-review-subbar">
-          <SearchField
-            className="ws-search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="搜索变更文件…"
-            aria-label="搜索变更文件"
-          />
-          <div className="ws-review-summary">
-            <span className="ws-change-stat add">
-              <i /> 新增 {counts.add}
-            </span>
-            <span className="ws-change-stat modify">
-              <i /> 修改 {counts.modify}
-            </span>
-            <span className="ws-change-stat delete">
-              <i /> 删除 {counts.delete}
-            </span>
-          </div>
-          <span className="staging-total">
-            {visibleListing.folders.length} 个文件夹 · {visibleListing.files.length} 项 ·{' '}
-            {formatBytes(visibleSize)}
-          </span>
-          <span className="ide-grow" />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" aria-label="排序">
-                <ArrowUpDown size={13} /> <span>排序</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuLabel>排序依据</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={sortKey}
-                onValueChange={(value) => setSortKey(value as ReviewSortKey)}
-              >
-                <DropdownMenuRadioItem value="name">名称</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="location">位置</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="type">类型</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="action">操作</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="size">大小</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>排序方向</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={sortDir}
-                onValueChange={(value) => setSortDir(value as 'asc' | 'desc')}
-              >
-                <DropdownMenuRadioItem value="asc">升序</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="desc">降序</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <div className="ws-view-toggle" role="group" aria-label="审批变更视图切换">
-            <button
-              type="button"
-              className={cn(viewMode === 'grid' && 'on')}
-              aria-label="大图标视图"
-              aria-pressed={viewMode === 'grid'}
-              title="大图标视图"
-              onClick={() => setViewMode('grid')}
-            >
-              <LayoutGrid size={13} />
-            </button>
-            <button
-              type="button"
-              className={cn(viewMode === 'list' && 'on')}
-              aria-label="列表视图"
-              aria-pressed={viewMode === 'list'}
-              title="列表视图"
-              onClick={() => setViewMode('list')}
-            >
-              <List size={13} />
-            </button>
-          </div>
-        </div>
-
-        <div className="staging-explorer-content ws-review-dir-content">
-          {items.length === 0 ? (
-            <div className="staging-empty staging-page-empty">
-              <FolderOpen size={24} />
-              <b>该审批单没有变更文件</b>
-              <span>等待提交人补充变更内容。</span>
             </div>
-          ) : visibleListing.folders.length === 0 && visibleListing.files.length === 0 ? (
-            <div className="staging-empty staging-page-empty">
-              <FolderOpen size={24} />
-              <b>{searchQuery.trim() ? '没有匹配的变更文件' : '当前变更目录为空'}</b>
-              <span>
-                {searchQuery.trim()
-                  ? '尝试修改搜索关键词。'
-                  : '这个目录下没有变更文件，请返回变更目录根目录。'}
-              </span>
-              {searchQuery.trim() ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSearchQuery('')}
-                >
-                  清除搜索
-                </Button>
-              ) : (
-                <Button type="button" variant="outline" size="sm" onClick={() => openDir('')}>
-                  返回变更目录根目录
-                </Button>
-              )}
-            </div>
-          ) : viewMode === 'grid' ? (
-            <div
-              className="staging-card-grid ws-review-card-grid"
-              role="listbox"
-              aria-label="审批变更目录"
-            >
-              {visibleListing.folders.map((folder) => (
-                <button
-                  key={`folder:${folder.path}`}
-                  type="button"
-                  className="staging-folder-card"
-                  onClick={() => openDir(folder.path)}
-                  title={folder.path}
-                  aria-label={`进入变更目录 ${folder.path}`}
-                >
-                  <div className="staging-card-thumb staging-card-folder">
-                    <FolderOpen size={34} />
-                  </div>
-                  <div className="staging-card-name">{folder.name}</div>
-                  <div className="staging-card-meta">{folder.fileCount} 项变更</div>
-                </button>
-              ))}
-              {visibleListing.files.map((item) => {
-                const active = item.change.path === selectedPath
-                const meta = ACTION_META[item.change.action]
-                return (
-                  <div
-                    key={item.change.path}
-                    role="option"
-                    aria-selected={active}
-                    tabIndex={0}
-                    className={cn('staging-file-card', active && 'active')}
-                    onClick={() => selectFile(item.change.path)}
-                    onDoubleClick={(event) => {
-                      event.preventDefault()
-                      openPreviewWindow(item)
-                    }}
-                    onKeyDown={(event) => handleItemKeyDown(event, item)}
-                    title={`${item.change.path}\n${meta.label}${item.size !== null ? ` · ${formatBytes(item.size)}` : ''}`}
-                  >
-                    <div className="staging-card-thumb">
-                      <FileTypeIcon path={item.change.path} size={42} />
-                    </div>
-                    <div className="staging-card-name">{basenameOf(item.change.path)}</div>
-                    <div className="staging-card-meta">
-                      <Badge variant="outline" className={meta.className}>
-                        {meta.letter}
-                      </Badge>
-                      <span>
-                        {meta.label}
-                        {item.size !== null ? ` · ${formatBytes(item.size)}` : ''}
-                      </span>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="win-table-wrap">
-              <div className="win-table ws-review-table" role="table" aria-label="审批变更列表">
-                <div className="win-thead">
+            <div className="win-address ws-address ws-review-address">
+              <div className="ws-address-display">
+                <div className="ide-crumbs win-crumbs">
                   <button
                     type="button"
-                    className="win-th win-col-name"
-                    onClick={() => handleSort('name')}
-                    aria-label="按名称排序"
+                    className={cn('win-crumb', !currentDir && 'ws-crumb-current')}
+                    onClick={() => openDir('')}
                   >
-                    <span>名称</span>
-                    {sortKey === 'name' &&
-                      (sortDir === 'asc' ? (
-                        <ArrowUp size={11} className="win-sort-ic" />
-                      ) : (
-                        <ArrowDown size={11} className="win-sort-ic" />
-                      ))}
+                    变更目录
                   </button>
-                  <button
-                    type="button"
-                    className="win-th win-col-location"
-                    onClick={() => handleSort('location')}
-                    aria-label="按位置排序"
-                  >
-                    <span>位置</span>
-                    {sortKey === 'location' &&
-                      (sortDir === 'asc' ? (
-                        <ArrowUp size={11} className="win-sort-ic" />
-                      ) : (
-                        <ArrowDown size={11} className="win-sort-ic" />
-                      ))}
-                  </button>
-                  <button
-                    type="button"
-                    className="win-th win-col-type"
-                    onClick={() => handleSort('type')}
-                    aria-label="按类型排序"
-                  >
-                    <span>类型</span>
-                    {sortKey === 'type' &&
-                      (sortDir === 'asc' ? (
-                        <ArrowUp size={11} className="win-sort-ic" />
-                      ) : (
-                        <ArrowDown size={11} className="win-sort-ic" />
-                      ))}
-                  </button>
-                  <button
-                    type="button"
-                    className="win-th win-col-action"
-                    onClick={() => handleSort('action')}
-                    aria-label="按操作排序"
-                  >
-                    <span>操作</span>
-                    {sortKey === 'action' &&
-                      (sortDir === 'asc' ? (
-                        <ArrowUp size={11} className="win-sort-ic" />
-                      ) : (
-                        <ArrowDown size={11} className="win-sort-ic" />
-                      ))}
-                  </button>
-                  <button
-                    type="button"
-                    className="win-th win-col-size"
-                    onClick={() => handleSort('size')}
-                    aria-label="按大小排序"
-                  >
-                    <span>大小</span>
-                    {sortKey === 'size' &&
-                      (sortDir === 'asc' ? (
-                        <ArrowUp size={11} className="win-sort-ic" />
-                      ) : (
-                        <ArrowDown size={11} className="win-sort-ic" />
-                      ))}
-                  </button>
-                </div>
-                <div className="win-tbody" role="listbox" aria-label="审批变更目录列表">
-                  {visibleListing.folders.map((folder) => (
-                    <button
-                      key={`folder:${folder.path}`}
-                      type="button"
-                      className="win-row folder"
-                      onClick={() => openDir(folder.path)}
-                      title={folder.path}
-                    >
-                      <span className="win-cell win-col-name">
-                        <FileTypeIcon folder size={16} />
-                        <span className="win-name-text">{folder.name}</span>
-                      </span>
-                      <span className="win-cell win-col-location">
-                        {dirnameOf(folder.path) || '根目录'}
-                      </span>
-                      <span className="win-cell win-col-type">文件夹</span>
-                      <span className="win-cell win-col-action">{folder.fileCount} 项变更</span>
-                      <span className="win-cell win-col-size" />
-                    </button>
-                  ))}
-                  {visibleListing.files.map((item) => {
-                    const active = item.change.path === selectedPath
-                    const meta = ACTION_META[item.change.action]
+                  {dirSegments.map((segment, index) => {
+                    const partial = dirSegments.slice(0, index + 1).join('/')
+                    const last = index === dirSegments.length - 1
                     return (
-                      <button
-                        key={item.change.path}
-                        type="button"
-                        role="option"
-                        aria-selected={active}
-                        className={cn('win-row', active && 'sel')}
-                        onClick={() => selectFile(item.change.path)}
-                        onDoubleClick={(event) => {
-                          event.preventDefault()
-                          openPreviewWindow(item)
-                        }}
-                        title={item.change.path}
-                      >
-                        <span className="win-cell win-col-name">
-                          <FileTypeIcon path={item.change.path} size={16} />
-                          <span className="win-name-text">{basenameOf(item.change.path)}</span>
-                          <Badge variant="outline" className={meta.className}>
-                            {meta.letter}
-                          </Badge>
-                        </span>
-                        <span className="win-cell win-col-location">
-                          {dirnameOf(item.change.path) || '根目录'}
-                        </span>
-                        <span className="win-cell win-col-type">
-                          {fileTypeLabel(item.change.path)}
-                        </span>
-                        <span className="win-cell win-col-action">
-                          <Badge variant="outline" className={meta.className}>
-                            {meta.label}
-                          </Badge>
-                        </span>
-                        <span className="win-cell win-col-size">
-                          {item.size !== null ? formatBytes(item.size) : '—'}
-                        </span>
-                      </button>
+                      <span key={partial} style={{ display: 'contents' }}>
+                        <span className="csep">›</span>
+                        <button
+                          type="button"
+                          className={cn('win-crumb', last && 'ws-crumb-current')}
+                          onClick={() => openDir(partial)}
+                        >
+                          {segment}
+                        </button>
+                      </span>
                     )
                   })}
                 </div>
               </div>
             </div>
-          )}
-        </div>
-      </div>
-
-      {detailsOpen ? (
-        <ResizableDetailDock storageKey={`allin:detail-width:review:${org}/${repo}`}>
-          <ToolWindow
-            side="right"
-            title="详情"
-            actions={
+            <span className="ide-grow" />
+            {onRefresh && (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-xs"
-                onClick={() => setDetailsOpen(false)}
-                aria-label="收起预览面板"
-                title="收起预览面板"
+                size="icon-sm"
+                onClick={onRefresh}
+                aria-label="刷新审批单"
+                title="刷新审批单"
               >
-                <PanelRightClose size={14} />
+                <RefreshCw size={14} />
               </Button>
-            }
-          >
-            <div className="ws-review-dock">
-              <section className="ws-review-meta-panel" aria-label="审批信息">
-                <div className="ws-review-meta-head">
-                  <span className="ws-review-meta-kicker">审批单</span>
-                  <Badge variant="outline" className={STATUS_META[status].className}>
-                    {STATUS_META[status].label}
-                  </Badge>
-                  <span className="ws-review-meta-id">#{submission.id.slice(0, 10)}</span>
-                </div>
-                <div className="ws-review-meta-title">{submission.title}</div>
-                <div className="ws-review-meta-line">
-                  提交人 {authorName} · 基线 r{submission.baseRevision} ·{' '}
-                  {formatTime(submission.createdAt)}
-                </div>
-                {submission.description && (
-                  <p className="ws-review-meta-desc">{submission.description}</p>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setDetailsOpen((open) => !open)}
+              aria-label={detailsOpen ? '收起预览面板' : '展开预览面板'}
+              aria-pressed={detailsOpen}
+              title={detailsOpen ? '收起预览面板' : '展开预览面板'}
+            >
+              {detailsOpen ? <PanelRightClose size={15} /> : <PanelRight size={15} />}
+            </Button>
+            {canReview && status === 'in_review' && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => setReviewVerdict('reject')}
+                >
+                  <X size={12} /> 拒绝
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => setReviewVerdict('approve')}
+                >
+                  <Check size={12} /> 通过
+                </Button>
+              </>
+            )}
+            {status === 'approved' && canReview && (
+              <Button type="button" size="sm" disabled={pending} onClick={() => merge.mutate()}>
+                <GitMerge size={12} /> 合并到主线
+              </Button>
+            )}
+            {status === 'merged' && (
+              <Button asChild size="sm" variant="outline">
+                <Link to={`/${org}/${repo}/assets`}>打开全部素材</Link>
+              </Button>
+            )}
+          </div>
+
+          <div className="ws-subbar staging-subbar ws-review-subbar">
+            <SearchField
+              className="ws-search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="搜索变更文件…"
+              aria-label="搜索变更文件"
+            />
+            <div className="ws-review-summary">
+              <span className="ws-change-stat add">
+                <i /> 新增 {counts.add}
+              </span>
+              <span className="ws-change-stat modify">
+                <i /> 修改 {counts.modify}
+              </span>
+              <span className="ws-change-stat delete">
+                <i /> 删除 {counts.delete}
+              </span>
+            </div>
+            <span className="staging-total">
+              {visibleListing.folders.length} 个文件夹 · {visibleListing.files.length} 项 ·{' '}
+              {formatBytes(visibleSize)}
+            </span>
+            <span className="ide-grow" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" aria-label="排序">
+                  <ArrowUpDown size={13} /> <span>排序</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuLabel>排序依据</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={sortKey}
+                  onValueChange={(value) => setSortKey(value as ReviewSortKey)}
+                >
+                  <DropdownMenuRadioItem value="name">名称</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="location">位置</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="type">类型</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="action">操作</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="size">大小</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>排序方向</DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={sortDir}
+                  onValueChange={(value) => setSortDir(value as 'asc' | 'desc')}
+                >
+                  <DropdownMenuRadioItem value="asc">升序</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="desc">降序</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <div className="ws-view-toggle" role="group" aria-label="审批变更视图切换">
+              <button
+                type="button"
+                className={cn(viewMode === 'grid' && 'on')}
+                aria-label="大图标视图"
+                aria-pressed={viewMode === 'grid'}
+                title="大图标视图"
+                onClick={() => setViewMode('grid')}
+              >
+                <LayoutGrid size={13} />
+              </button>
+              <button
+                type="button"
+                className={cn(viewMode === 'list' && 'on')}
+                aria-label="列表视图"
+                aria-pressed={viewMode === 'list'}
+                title="列表视图"
+                onClick={() => setViewMode('list')}
+              >
+                <List size={13} />
+              </button>
+            </div>
+          </div>
+
+          <div className="staging-explorer-content ws-review-dir-content">
+            {items.length === 0 ? (
+              <div className="staging-empty staging-page-empty">
+                <FolderOpen size={24} />
+                <b>该审批单没有变更文件</b>
+                <span>等待提交人补充变更内容。</span>
+              </div>
+            ) : visibleListing.folders.length === 0 && visibleListing.files.length === 0 ? (
+              <div className="staging-empty staging-page-empty">
+                <FolderOpen size={24} />
+                <b>{searchQuery.trim() ? '没有匹配的变更文件' : '当前变更目录为空'}</b>
+                <span>
+                  {searchQuery.trim()
+                    ? '尝试修改搜索关键词。'
+                    : '这个目录下没有变更文件，请返回变更目录根目录。'}
+                </span>
+                {searchQuery.trim() ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSearchQuery('')}
+                  >
+                    清除搜索
+                  </Button>
+                ) : (
+                  <Button type="button" variant="outline" size="sm" onClick={() => openDir('')}>
+                    返回变更目录根目录
+                  </Button>
                 )}
-                <div className="ws-review-history">
-                  <span className="ws-review-history-title">
-                    评审记录 <span className="cnt">{reviews.length}</span>
-                  </span>
-                  {reviews.length === 0 ? (
-                    <span className="ide-hint">还没有评审记录，等待评审。</span>
-                  ) : (
-                    reviews.map((item) => (
-                      <div key={item.id} className="ide-review-note">
-                        <Badge
-                          variant="outline"
-                          className={
-                            item.verdict === 'approve' ? 'ide-chip approved' : 'ide-chip rejected'
-                          }
-                        >
-                          {item.verdict === 'approve' ? '通过' : '拒绝'}
-                        </Badge>
-                        <span style={{ fontWeight: 600 }}>
-                          {memberNames.get(item.reviewerId) ?? item.reviewerId.slice(0, 8)}
-                        </span>
-                        <span className="ide-muted">{formatTime(item.createdAt)}</span>
-                        {item.comment && <span className="ide-muted">· {item.comment}</span>}
+              </div>
+            ) : viewMode === 'grid' ? (
+              <div
+                className="staging-card-grid ws-review-card-grid"
+                role="listbox"
+                aria-label="审批变更目录"
+              >
+                {visibleListing.folders.map((folder) => (
+                  <button
+                    key={`folder:${folder.path}`}
+                    type="button"
+                    className="staging-folder-card"
+                    onClick={() => openDir(folder.path)}
+                    title={folder.path}
+                    aria-label={`进入变更目录 ${folder.path}`}
+                  >
+                    <div className="staging-card-thumb staging-card-folder">
+                      <FolderOpen size={34} />
+                    </div>
+                    <div className="staging-card-name">{folder.name}</div>
+                    <div className="staging-card-meta">{folder.fileCount} 项变更</div>
+                  </button>
+                ))}
+                {visibleListing.files.map((item) => {
+                  const active = item.change.path === selectedPath
+                  const meta = ACTION_META[item.change.action]
+                  return (
+                    <div
+                      key={item.change.path}
+                      role="option"
+                      aria-selected={active}
+                      tabIndex={0}
+                      className={cn('staging-file-card', active && 'active')}
+                      onClick={() => selectFile(item.change.path)}
+                      onDoubleClick={(event) => {
+                        event.preventDefault()
+                        openPreviewWindow(item)
+                      }}
+                      onKeyDown={(event) => handleItemKeyDown(event, item)}
+                      title={`${item.change.path}\n${meta.label}${item.size !== null ? ` · ${formatBytes(item.size)}` : ''}`}
+                    >
+                      <div className="staging-card-thumb">
+                        <FileTypeIcon path={item.change.path} size={42} />
                       </div>
-                    ))
-                  )}
+                      <div className="staging-card-name">{basenameOf(item.change.path)}</div>
+                      <div className="staging-card-meta">
+                        <Badge variant="outline" className={meta.className}>
+                          {meta.letter}
+                        </Badge>
+                        <span>
+                          {meta.label}
+                          {item.size !== null ? ` · ${formatBytes(item.size)}` : ''}
+                        </span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="win-table-wrap">
+                <div className="win-table ws-review-table" role="table" aria-label="审批变更列表">
+                  <div className="win-thead">
+                    <button
+                      type="button"
+                      className="win-th win-col-name"
+                      onClick={() => handleSort('name')}
+                      aria-label="按名称排序"
+                    >
+                      <span>名称</span>
+                      {sortKey === 'name' &&
+                        (sortDir === 'asc' ? (
+                          <ArrowUp size={11} className="win-sort-ic" />
+                        ) : (
+                          <ArrowDown size={11} className="win-sort-ic" />
+                        ))}
+                    </button>
+                    <button
+                      type="button"
+                      className="win-th win-col-location"
+                      onClick={() => handleSort('location')}
+                      aria-label="按位置排序"
+                    >
+                      <span>位置</span>
+                      {sortKey === 'location' &&
+                        (sortDir === 'asc' ? (
+                          <ArrowUp size={11} className="win-sort-ic" />
+                        ) : (
+                          <ArrowDown size={11} className="win-sort-ic" />
+                        ))}
+                    </button>
+                    <button
+                      type="button"
+                      className="win-th win-col-type"
+                      onClick={() => handleSort('type')}
+                      aria-label="按类型排序"
+                    >
+                      <span>类型</span>
+                      {sortKey === 'type' &&
+                        (sortDir === 'asc' ? (
+                          <ArrowUp size={11} className="win-sort-ic" />
+                        ) : (
+                          <ArrowDown size={11} className="win-sort-ic" />
+                        ))}
+                    </button>
+                    <button
+                      type="button"
+                      className="win-th win-col-action"
+                      onClick={() => handleSort('action')}
+                      aria-label="按操作排序"
+                    >
+                      <span>操作</span>
+                      {sortKey === 'action' &&
+                        (sortDir === 'asc' ? (
+                          <ArrowUp size={11} className="win-sort-ic" />
+                        ) : (
+                          <ArrowDown size={11} className="win-sort-ic" />
+                        ))}
+                    </button>
+                    <button
+                      type="button"
+                      className="win-th win-col-size"
+                      onClick={() => handleSort('size')}
+                      aria-label="按大小排序"
+                    >
+                      <span>大小</span>
+                      {sortKey === 'size' &&
+                        (sortDir === 'asc' ? (
+                          <ArrowUp size={11} className="win-sort-ic" />
+                        ) : (
+                          <ArrowDown size={11} className="win-sort-ic" />
+                        ))}
+                    </button>
+                  </div>
+                  <div className="win-tbody" role="listbox" aria-label="审批变更目录列表">
+                    {visibleListing.folders.map((folder) => (
+                      <button
+                        key={`folder:${folder.path}`}
+                        type="button"
+                        className="win-row folder"
+                        onClick={() => openDir(folder.path)}
+                        title={folder.path}
+                      >
+                        <span className="win-cell win-col-name">
+                          <FileTypeIcon folder size={16} />
+                          <span className="win-name-text">{folder.name}</span>
+                        </span>
+                        <span className="win-cell win-col-location">
+                          {dirnameOf(folder.path) || '根目录'}
+                        </span>
+                        <span className="win-cell win-col-type">文件夹</span>
+                        <span className="win-cell win-col-action">{folder.fileCount} 项变更</span>
+                        <span className="win-cell win-col-size" />
+                      </button>
+                    ))}
+                    {visibleListing.files.map((item) => {
+                      const active = item.change.path === selectedPath
+                      const meta = ACTION_META[item.change.action]
+                      return (
+                        <button
+                          key={item.change.path}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          className={cn('win-row', active && 'sel')}
+                          onClick={() => selectFile(item.change.path)}
+                          onDoubleClick={(event) => {
+                            event.preventDefault()
+                            openPreviewWindow(item)
+                          }}
+                          title={item.change.path}
+                        >
+                          <span className="win-cell win-col-name">
+                            <FileTypeIcon path={item.change.path} size={16} />
+                            <span className="win-name-text">{basenameOf(item.change.path)}</span>
+                            <Badge variant="outline" className={meta.className}>
+                              {meta.letter}
+                            </Badge>
+                          </span>
+                          <span className="win-cell win-col-location">
+                            {dirnameOf(item.change.path) || '根目录'}
+                          </span>
+                          <span className="win-cell win-col-type">
+                            {fileTypeLabel(item.change.path)}
+                          </span>
+                          <span className="win-cell win-col-action">
+                            <Badge variant="outline" className={meta.className}>
+                              {meta.label}
+                            </Badge>
+                          </span>
+                          <span className="win-cell win-col-size">
+                            {item.size !== null ? formatBytes(item.size) : '—'}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
-                {status === 'approved' && (
-                  <div className="ws-review-banner approved">
-                    <Info size={13} />
-                    <span>审批已通过，但尚未合并到主线；合并后文件才会出现在「全部素材」。</span>
-                    {!canReview && (
-                      <span className="ide-hint">等待有评审权限的成员合并到主线。</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {detailsOpen ? (
+          <ResizableDetailDock storageKey={`allin:detail-width:review:${org}/${repo}`}>
+            <ToolWindow
+              side="right"
+              title="详情"
+              actions={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setDetailsOpen(false)}
+                  aria-label="收起预览面板"
+                  title="收起预览面板"
+                >
+                  <PanelRightClose size={14} />
+                </Button>
+              }
+            >
+              <div className="ws-review-dock">
+                <section className="ws-review-meta-panel" aria-label="审批信息">
+                  <div className="ws-review-meta-head">
+                    <span className="ws-review-meta-kicker">审批单</span>
+                    <Badge variant="outline" className={STATUS_META[status].className}>
+                      {STATUS_META[status].label}
+                    </Badge>
+                    <span className="ws-review-meta-id">#{submission.id.slice(0, 10)}</span>
+                  </div>
+                  <div className="ws-review-meta-title">{submission.title}</div>
+                  <div className="ws-review-meta-line">
+                    提交人 {authorName} · 基线 r{submission.baseRevision} ·{' '}
+                    {formatTime(submission.createdAt)}
+                  </div>
+                  {submission.description && (
+                    <p className="ws-review-meta-desc">{submission.description}</p>
+                  )}
+                  <div className="ws-review-history">
+                    <span className="ws-review-history-title">
+                      评审记录 <span className="cnt">{reviews.length}</span>
+                    </span>
+                    {reviews.length === 0 ? (
+                      <span className="ide-hint">还没有评审记录，等待评审。</span>
+                    ) : (
+                      reviews.map((item) => (
+                        <div key={item.id} className="ide-review-note">
+                          <Badge
+                            variant="outline"
+                            className={
+                              item.verdict === 'approve' ? 'ide-chip approved' : 'ide-chip rejected'
+                            }
+                          >
+                            {item.verdict === 'approve' ? '通过' : '拒绝'}
+                          </Badge>
+                          <span style={{ fontWeight: 600 }}>
+                            {memberNames.get(item.reviewerId) ?? item.reviewerId.slice(0, 8)}
+                          </span>
+                          <span className="ide-muted">{formatTime(item.createdAt)}</span>
+                          {item.comment && <span className="ide-muted">· {item.comment}</span>}
+                        </div>
+                      ))
                     )}
                   </div>
-                )}
-                {status === 'merged' && (
-                  <div className="ws-review-banner merged">
-                    <Check size={13} />
-                    <span>已合并到主线，文件现在可以在「全部素材」中查看。</span>
-                  </div>
-                )}
-                {status === 'rejected' && (
-                  <div className="ws-review-banner rejected">
-                    <X size={13} />
-                    <span>审批未通过，作者修改后可重新提交新的审批单。</span>
-                  </div>
-                )}
-                {status === 'in_review' && !canReview && (
-                  <div className="ws-review-banner info">等待评审员审批。</div>
-                )}
-              </section>
-              <RepoDetailPanel
-                preview={
-                  selectedItem ? (
-                    selectedItem.previewEntry ? (
-                      <FilePreview
-                        org={org}
-                        repo={repo}
-                        entry={selectedItem.previewEntry}
-                        compact
-                      />
-                    ) : (
-                      <div className="ide-preview-empty ide-muted">
-                        {selectedItem.change.action === 'delete' && baseTreeQuery.isLoading
-                          ? '正在加载基线文件…'
-                          : '该变更没有可预览的对象'}
-                      </div>
-                    )
-                  ) : undefined
-                }
-                icon={
-                  selectedItem ? (
-                    <FileTypeIcon path={selectedItem.change.path} size={16} />
-                  ) : undefined
-                }
-                name={selectedItem ? basenameOf(selectedItem.change.path) : undefined}
-                actions={
-                  selectedItem?.previewEntry ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => openPreviewWindow(selectedItem)}
-                      aria-label="窗口预览"
-                      title="窗口预览"
-                    >
-                      <ExternalLink size={14} />
-                    </Button>
-                  ) : undefined
-                }
-                info={selectedInfo}
-                extra={
-                  selectedItem?.change.action === 'delete' ? (
-                    <div className="ide-hint">
-                      该文件在本次审批中被删除，当前预览为基线版本内容。
+                  {status === 'approved' && (
+                    <div className="ws-review-banner approved">
+                      <Info size={13} />
+                      <span>审批已通过，但尚未合并到主线；合并后文件才会出现在「全部素材」。</span>
+                      {!canReview && (
+                        <span className="ide-hint">等待有评审权限的成员合并到主线。</span>
+                      )}
                     </div>
-                  ) : undefined
-                }
-                empty={
-                  !selectedItem ? (
-                    <>
-                      <FolderOpen size={26} />
-                      <b>未选择变更文件</b>
-                      <span>从目录中点击文件查看改动内容，双击可打开独立预览窗口。</span>
-                    </>
-                  ) : undefined
-                }
-              />
-            </div>
-          </ToolWindow>
-        </ResizableDetailDock>
-      ) : (
-        <button
-          type="button"
-          className="ws-dock-reopen"
-          onClick={() => setDetailsOpen(true)}
-          aria-label="展开预览面板"
-          title="展开预览面板"
-        >
-          <PanelRightOpen size={15} />
-          <span>预览</span>
-        </button>
-      )}
+                  )}
+                  {status === 'merged' && (
+                    <div className="ws-review-banner merged">
+                      <Check size={13} />
+                      <span>已合并到主线，文件现在可以在「全部素材」中查看。</span>
+                    </div>
+                  )}
+                  {status === 'rejected' && (
+                    <div className="ws-review-banner rejected">
+                      <X size={13} />
+                      <span>审批未通过，作者修改后可重新提交新的审批单。</span>
+                    </div>
+                  )}
+                  {status === 'in_review' && !canReview && (
+                    <div className="ws-review-banner info">等待评审员审批。</div>
+                  )}
+                </section>
+                <RepoDetailPanel
+                  preview={
+                    selectedItem ? (
+                      selectedItem.previewEntry ? (
+                        <FilePreview
+                          org={org}
+                          repo={repo}
+                          entry={selectedItem.previewEntry}
+                          compact
+                        />
+                      ) : (
+                        <div className="ide-preview-empty ide-muted">
+                          {selectedItem.change.action === 'delete' && baseTreeQuery.isLoading
+                            ? '正在加载基线文件…'
+                            : '该变更没有可预览的对象'}
+                        </div>
+                      )
+                    ) : undefined
+                  }
+                  icon={
+                    selectedItem ? (
+                      <FileTypeIcon path={selectedItem.change.path} size={16} />
+                    ) : undefined
+                  }
+                  name={selectedItem ? basenameOf(selectedItem.change.path) : undefined}
+                  actions={
+                    selectedItem?.previewEntry ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => openPreviewWindow(selectedItem)}
+                        aria-label="窗口预览"
+                        title="窗口预览"
+                      >
+                        <ExternalLink size={14} />
+                      </Button>
+                    ) : undefined
+                  }
+                  info={selectedInfo}
+                  extra={
+                    selectedItem?.change.action === 'delete' ? (
+                      <div className="ide-hint">
+                        该文件在本次审批中被删除，当前预览为基线版本内容。
+                      </div>
+                    ) : undefined
+                  }
+                  empty={
+                    !selectedItem ? (
+                      <>
+                        <FolderOpen size={26} />
+                        <b>未选择变更文件</b>
+                        <span>从目录中点击文件查看改动内容，双击可打开独立预览窗口。</span>
+                      </>
+                    ) : undefined
+                  }
+                />
+              </div>
+            </ToolWindow>
+          </ResizableDetailDock>
+        ) : (
+          <button
+            type="button"
+            className="ws-dock-reopen"
+            onClick={() => setDetailsOpen(true)}
+            aria-label="展开预览面板"
+            title="展开预览面板"
+          >
+            <PanelRightOpen size={15} />
+            <span>预览</span>
+          </button>
+        )}
 
-      <PreviewWindowsLayer controller={previewWindows} />
+        <PreviewWindowsLayer controller={previewWindows} />
+      </div>
       <PreviewWindowsDock controller={previewWindows} />
 
       <Dialog

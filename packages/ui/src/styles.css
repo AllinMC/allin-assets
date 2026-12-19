@@ -10763,7 +10763,7 @@ body.ds-resizing * {
   position: relative;
   display: flex;
   flex: 1 1 auto;
-  flex-direction: row;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   max-width: none;
