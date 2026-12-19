@@ -10878,30 +10878,6 @@ body.ds-resizing * {
   max-width: none;
   padding: 0;
 }
-.ws-review-tabs {
-  min-height: 32px;
-  padding: 4px 8px 0;
-}
-.ws-review-tabs .ws-dir-tab {
-  max-width: min(420px, 52vw);
-}
-.ws-review-tabs .ws-dir-tab-main > svg {
-  color: var(--ide-accent);
-}
-.ws-review-tab-title {
-  max-width: 260px;
-}
-.ws-review-tabs .ws-dir-tab-main > .ide-chip {
-  flex: 0 0 auto;
-  overflow: visible;
-  font-size: 9px;
-}
-.ws-review-tab-id {
-  color: var(--ide-muted);
-  font-family: var(--ide-mono);
-  font-size: 10px;
-  white-space: nowrap;
-}
 .ws-review-history {
   display: flex;
   flex-wrap: wrap;
@@ -11096,11 +11072,6 @@ body.ds-resizing * {
   width: 100%;
   min-height: 90px;
   resize: vertical;
-}
-@media (max-width: 1120px) {
-  .ws-review-tab-title {
-    max-width: 170px;
-  }
 }
 @media (max-width: 760px) {
   .ws-review-browser {

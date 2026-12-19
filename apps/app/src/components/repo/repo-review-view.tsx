@@ -7,7 +7,6 @@ import {
   ExternalLink,
   FolderOpen,
   GitMerge,
-  Inbox,
   Info,
   LayoutGrid,
   List,
@@ -402,29 +401,6 @@ export function RepoReviewView({
     <div className="ws-review-view">
       <div className="staging-workspace ws-review-browser">
         <div className="staging-workspace-main ws-review-browser-main">
-          <div className="ws-dir-tabs-bar ws-review-tabs">
-            <div className="ws-dir-tabs-scroll" role="tablist" aria-label="审批变更页签">
-              <div className="ws-dir-tab on">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected="true"
-                  className="ws-dir-tab-main"
-                  title={`${submission.title} · ${STATUS_META[status].label} · #${submission.id}`}
-                >
-                  <Inbox size={13} />
-                  <span className="ws-review-tab-title">{submission.title || '审批单'}</span>
-                  <Badge variant="outline" className={STATUS_META[status].className}>
-                    {STATUS_META[status].label}
-                  </Badge>
-                </button>
-              </div>
-            </div>
-            <div className="ws-dir-tabs-actions">
-              <span className="ws-review-tab-id">#{submission.id.slice(0, 10)}</span>
-            </div>
-          </div>
-
           <div className="ws-topbar staging-topbar ws-review-topbar">
             <div className="win-nav-btns">
               <Button
