@@ -4,6 +4,7 @@ import { objectUrl, type TreeEntry } from '@allin-assets/api-client'
 import { cn } from '@allin-assets/ui'
 import { isHtmlPath, isTextPath, mimeForPath, previewKind } from '@/lib/format'
 import { BbmodelPreview } from '@/components/bbmodel-preview'
+import { HtmlSandboxFrame } from '@/components/repo/html-sandbox-frame'
 import { ZoomableImagePreview } from '@/components/repo/zoomable-image-preview'
 
 /** 拉取对象 Blob 并生成本地 URL（下载接口统一 octet-stream，按扩展名拼 MIME） */
@@ -98,28 +99,6 @@ function TextLines({ text, truncated }: { text: string | null; truncated: boolea
   )
 }
 
-/** HTML 网页沙箱 iframe：允许脚本运行以便呈现交互页面，但不授予同源权限，避免读取宿主 Cookie / 存储 */
-export function HtmlSandboxFrame({
-  src,
-  title,
-  className,
-}: {
-  src: string
-  title: string
-  className?: string
-}) {
-  return (
-    <iframe
-      className={cn('ide-html-frame', className)}
-      src={src}
-      title={title}
-      sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
-      referrerPolicy="no-referrer"
-      allow="fullscreen"
-    />
-  )
-}
-
 /** HTML 文件预览：默认渲染网页，也可切回源码；网页使用完整对象而不是截断文本 */
 function HtmlWebPreview({
   href,
@@ -173,7 +152,7 @@ function HtmlWebPreview({
 }
 
 /**
- * 资产文件预览（图片 / 音频 / bbmodel / 文本）。
+ * 资产文件预览（图片 / 音频 / bbmodel / HTML / 文本）。
  * compact=true 时用于提交对比的左右栏。
  */
 export function FilePreview({

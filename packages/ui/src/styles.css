@@ -983,13 +983,23 @@ body {
   min-height: 0;
   background: #fff;
 }
-.ide-html-frame {
+.ide-html-scale-wrap {
+  position: relative;
   flex: 1 1 auto;
-  display: block;
   width: 100%;
-  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+}
+.ide-html-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
   border: 0;
   background: #fff;
+  transform-origin: 0 0;
 }
 .ide-html-preview.compact .ide-html-toolbar {
   flex-basis: 26px;

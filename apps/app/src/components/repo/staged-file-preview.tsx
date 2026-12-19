@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { File as FileIcon, Music } from 'lucide-react'
 import { isHtmlPath, isTextPath, previewKind } from '@/lib/format'
 import type { StagedAsset } from '@/lib/staging'
-import { HtmlSandboxFrame } from '@/components/repo/file-preview'
+import { HtmlSandboxFrame } from '@/components/repo/html-sandbox-frame'
 import { BbmodelPreview } from '@/components/bbmodel-preview'
 import { ZoomableImagePreview } from '@/components/repo/zoomable-image-preview'
 
