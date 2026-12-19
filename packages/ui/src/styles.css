@@ -911,6 +911,114 @@ body {
   object-fit: contain;
   display: block;
 }
+
+/* HTML 网页沙箱预览：默认渲染网页，可切换源码 */
+.ide-html-preview {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--ide-border);
+  border-radius: 5px;
+  background: var(--ide-panel);
+}
+.ide-html-toolbar {
+  flex: 0 0 30px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--ide-border);
+  background: var(--ide-panel);
+}
+.ide-html-toolbar-label {
+  margin-right: 4px;
+  color: var(--ide-muted);
+  font-family: var(--ide-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.ide-html-mode {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ide-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.ide-html-mode:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+.ide-html-mode.on {
+  border-color: color-mix(in srgb, var(--ide-accent) 35%, var(--ide-border));
+  background: var(--ide-sel);
+  color: var(--ide-text);
+}
+.ide-html-stage {
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ide-editor);
+}
+.ide-html-stage .ide-textview {
+  padding: 8px 10px;
+}
+.ide-html-frame-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  background: #fff;
+}
+.ide-html-frame {
+  flex: 1 1 auto;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.ide-html-preview.compact .ide-html-toolbar {
+  flex-basis: 26px;
+  padding: 0 4px;
+}
+.ide-html-preview.compact .ide-html-toolbar-label {
+  display: none;
+}
+.ide-details-preview .ide-html-preview {
+  border: 0;
+  border-radius: 0;
+}
+.ide-pane-html,
+.ide-html-standalone {
+  flex: 1 1 auto;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.ide-pane-html {
+  padding: 6px;
+}
+.ide-pane-html .ide-html-frame-wrap,
+.ide-html-standalone .ide-html-frame-wrap {
+  overflow: hidden;
+  border: 1px solid var(--ide-border);
+  border-radius: 4px;
+}
 .ide-textview {
   flex: 1;
   min-height: 0;
@@ -3456,6 +3564,7 @@ body.ws-detail-resizing {
 .ws-pv-body > .ide-preview-frame,
 .ws-pv-body > .ide-audio-block,
 .ws-pv-body > .ide-model-block,
+.ws-pv-body > .ide-html-preview,
 .ws-pv-body > .ide-textview {
   flex: 1 1 auto;
   min-height: 0;

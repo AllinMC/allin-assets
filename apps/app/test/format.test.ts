@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { fileTypeLabel, isTextPath } from '../src/lib/format'
+import { fileTypeLabel, isHtmlPath, isTextPath } from '../src/lib/format'
 
 describe('format 文本类型识别', () => {
   it('HTML / CSS / JS / TS 等代码文件可按文本预览', () => {
@@ -17,5 +17,11 @@ describe('format 文本类型识别', () => {
 
   it('HTML 类型标签显示为 HTML 文档', () => {
     expect(fileTypeLabel('page/index.html')).toBe('HTML 文档')
+  })
+
+  it('HTML / HTM 文件可识别为网页预览对象', () => {
+    expect(isHtmlPath('page/index.html')).toBe(true)
+    expect(isHtmlPath('page/index.htm')).toBe(true)
+    expect(isHtmlPath('scripts/app.tsx')).toBe(false)
   })
 })

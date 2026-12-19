@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { File as FileIcon, Music } from 'lucide-react'
-import { isTextPath, previewKind } from '@/lib/format'
+import { isHtmlPath, isTextPath, previewKind } from '@/lib/format'
 import type { StagedAsset } from '@/lib/staging'
+import { HtmlSandboxFrame } from '@/components/repo/file-preview'
 import { BbmodelPreview } from '@/components/bbmodel-preview'
 import { ZoomableImagePreview } from '@/components/repo/zoomable-image-preview'
 
@@ -46,13 +47,15 @@ export function StagedFilePreview({
   const [text, setText] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
   const kind = previewKind(row.path)
-  const isText = kind === 'other' && isTextPath(row.path)
+  const isHtml = kind === 'other' && isHtmlPath(row.path)
+  const isText = kind === 'other' && isTextPath(row.path) && !isHtml
 
   useEffect(() => {
-    const next = URL.createObjectURL(row.file)
+    const blob = isHtml ? row.file.slice(0, row.file.size, 'text/html') : row.file
+    const next = URL.createObjectURL(blob)
     setUrl(next)
     return () => URL.revokeObjectURL(next)
-  }, [row.file])
+  }, [isHtml, row.file])
 
   useEffect(() => {
     if (!isText) {
@@ -119,6 +122,20 @@ export function StagedFilePreview({
       </div>
     ) : (
       <div className="ide-preview-empty ide-muted">正在加载模型…</div>
+    )
+  }
+
+  if (isHtml) {
+    return (
+      <div className={compact ? 'ide-pane-html' : 'ide-html-standalone'}>
+        {url ? (
+          <div className="ide-html-frame-wrap">
+            <HtmlSandboxFrame src={url} title={`${row.path} 网页预览`} />
+          </div>
+        ) : (
+          <div className="ide-preview-empty ide-muted">正在加载网页…</div>
+        )}
+      </div>
     )
   }
 

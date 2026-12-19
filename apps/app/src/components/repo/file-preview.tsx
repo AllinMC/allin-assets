@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Box, File as FileIcon, FileText, Music } from 'lucide-react'
 import { objectUrl, type TreeEntry } from '@allin-assets/api-client'
-import { isTextPath, mimeForPath, previewKind } from '@/lib/format'
+import { cn } from '@allin-assets/ui'
+import { isHtmlPath, isTextPath, mimeForPath, previewKind } from '@/lib/format'
 import { BbmodelPreview } from '@/components/bbmodel-preview'
 import { ZoomableImagePreview } from '@/components/repo/zoomable-image-preview'
 
@@ -97,6 +98,80 @@ function TextLines({ text, truncated }: { text: string | null; truncated: boolea
   )
 }
 
+/** HTML 网页沙箱 iframe：允许脚本运行以便呈现交互页面，但不授予同源权限，避免读取宿主 Cookie / 存储 */
+export function HtmlSandboxFrame({
+  src,
+  title,
+  className,
+}: {
+  src: string
+  title: string
+  className?: string
+}) {
+  return (
+    <iframe
+      className={cn('ide-html-frame', className)}
+      src={src}
+      title={title}
+      sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock"
+      referrerPolicy="no-referrer"
+      allow="fullscreen"
+    />
+  )
+}
+
+/** HTML 文件预览：默认渲染网页，也可切回源码；网页使用完整对象而不是截断文本 */
+function HtmlWebPreview({
+  href,
+  path,
+  compact = false,
+}: {
+  href: string
+  path: string
+  compact?: boolean
+}) {
+  const [mode, setMode] = useState<'render' | 'source'>('render')
+  const blobUrl = useBlobUrl(href, mode === 'render' ? 'text/html' : null)
+  const source = useObjectText(href, mode === 'source')
+
+  return (
+    <div className={cn('ide-html-preview', compact && 'compact')}>
+      <div className="ide-html-toolbar" role="toolbar" aria-label="HTML 预览模式">
+        <span className="ide-html-toolbar-label">HTML</span>
+        <button
+          type="button"
+          className={cn('ide-html-mode', mode === 'render' && 'on')}
+          aria-pressed={mode === 'render'}
+          onClick={() => setMode('render')}
+        >
+          网页
+        </button>
+        <button
+          type="button"
+          className={cn('ide-html-mode', mode === 'source' && 'on')}
+          aria-pressed={mode === 'source'}
+          onClick={() => setMode('source')}
+        >
+          源码
+        </button>
+      </div>
+      <div className="ide-html-stage">
+        {mode === 'render' ? (
+          blobUrl ? (
+            <div className="ide-html-frame-wrap">
+              <HtmlSandboxFrame src={blobUrl} title={`${path} 网页预览`} />
+            </div>
+          ) : (
+            <div className="ide-preview-empty ide-muted">正在加载网页…</div>
+          )
+        ) : (
+          <TextLines text={source.text} truncated={source.truncated} />
+        )}
+      </div>
+    </div>
+  )
+}
+
 /**
  * 资产文件预览（图片 / 音频 / bbmodel / 文本）。
  * compact=true 时用于提交对比的左右栏。
@@ -118,7 +193,8 @@ export function FilePreview({
     href,
     kind === 'image' || kind === 'audio' ? mimeForPath(entry.path) : null,
   )
-  const isText = kind === 'other' && isTextPath(entry.path)
+  const isHtml = kind === 'other' && isHtmlPath(entry.path)
+  const isText = kind === 'other' && isTextPath(entry.path) && !isHtml
   const textState = useObjectText(href, isText)
 
   if (kind === 'image') {
@@ -151,6 +227,10 @@ export function FilePreview({
         <BbmodelPreview url={href} />
       </div>
     )
+  }
+
+  if (isHtml) {
+    return <HtmlWebPreview href={href} path={entry.path} compact={compact} />
   }
 
   if (isText) {

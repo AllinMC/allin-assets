@@ -86,6 +86,12 @@ export function isTextPath(path: string): boolean {
   return TEXT_EXT.has(ext)
 }
 
+/** 是否为可直接渲染的 HTML 网页文件 */
+export function isHtmlPath(path: string): boolean {
+  const ext = path.split('.').pop()?.toLowerCase() ?? ''
+  return ext === 'html' || ext === 'htm'
+}
+
 const MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
