@@ -54,7 +54,8 @@ export function releaseRoutes(db: AppDb, storage: StorageDriver) {
     const input = publishReleaseSchema.safeParse(await c.req.json().catch(() => null))
     const a = access(c, db, 'submission.review')
     if (a instanceof Response) return a
-    if (!input.success) return apiError(c, 422, 'VALIDATION_FAILED', '请指定已合并修订和正式版本号')
+    if (!input.success)
+      return apiError(c, 422, 'VALIDATION_FAILED', '请检查修订、正式版本号和打包规则')
     try {
       const result = await publishRelease(db, storage, a.repo, a.org, a.user, input.data)
       if (result === 'missing') return missing(c)

@@ -21,8 +21,8 @@ export async function stageUploadStream(stream: ReadableStream<Uint8Array>): Pro
   const hash = createHash('sha256')
   let size = 0
   const sink = Bun.file(path).writer()
+  const reader = stream.getReader()
   try {
-    const reader = stream.getReader()
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
@@ -34,6 +34,7 @@ export async function stageUploadStream(stream: ReadableStream<Uint8Array>): Pro
     await sink.end()
     return { dir, path, sha256: hash.digest('hex'), size }
   } catch (error) {
+    await reader.cancel().catch(() => {})
     try {
       await sink.end()
     } catch {

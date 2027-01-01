@@ -2,7 +2,11 @@ import { objectStorageKey } from '../../domain/object/key'
 import { exceedsObjectSizeQuota, exceedsStorageQuota } from '../../domain/org/quota'
 import type { AppDb } from '../../infrastructure/db/client'
 import type { StorageDriver } from '../../infrastructure/storage/driver'
-import { cleanupStagedUpload, stageUploadStream } from '../../infrastructure/storage/staging'
+import {
+  cleanupStagedUpload,
+  stageUploadStream,
+  type StagedUpload,
+} from '../../infrastructure/storage/staging'
 import { commitObject, getObjectRecord, getOrgObjectUsage, type QuotaOrg } from './object'
 
 export type UploadResult =
@@ -24,27 +28,37 @@ export async function uploadObject(
   try {
     if (staged.sha256 !== input.sha256) return { status: 'sha-mismatch' }
 
-    // 预检（避免白写存储）；权威校验在 commitObject 内
-    if (exceedsObjectSizeQuota(staged.size, org.quotaObjectSize)) return { status: 'quota-object' }
-    if (exceedsStorageQuota(getOrgObjectUsage(db, org.id), staged.size, org.quotaStorage)) {
-      return { status: 'quota-storage' }
-    }
-
-    const key = objectStorageKey(org.id, input.sha256)
-    await storage.put(key, Bun.file(staged.path).stream())
-
-    const committed = commitObject(db, org, {
-      sha256: input.sha256,
-      size: staged.size,
-      storageKey: key,
-    })
-    if (committed.status === 'quota-object' || committed.status === 'quota-storage') {
-      // 权威校验失败：若对象行仍不存在（没被并发请求登记），回收刚写入的字节
-      if (!getObjectRecord(db, org.id, input.sha256)) await storage.delete(key).catch(() => {})
-      return { status: committed.status }
-    }
-    return { status: committed.status, sha256: committed.sha256, size: committed.size }
+    return await storeStaged(db, storage, org, staged)
   } finally {
     await cleanupStagedUpload(staged)
   }
+}
+
+/** 暂存文件由调用方清理，摘要来自 stageUploadStream。 */
+export async function storeStaged(
+  db: AppDb,
+  storage: StorageDriver,
+  org: QuotaOrg,
+  staged: StagedUpload,
+): Promise<Exclude<UploadResult, { status: 'sha-mismatch' }>> {
+  // 预检（避免白写存储）；权威校验在 commitObject 内
+  if (exceedsObjectSizeQuota(staged.size, org.quotaObjectSize)) return { status: 'quota-object' }
+  if (exceedsStorageQuota(getOrgObjectUsage(db, org.id), staged.size, org.quotaStorage)) {
+    return { status: 'quota-storage' }
+  }
+
+  const key = objectStorageKey(org.id, staged.sha256)
+  await storage.put(key, Bun.file(staged.path).stream())
+
+  const committed = commitObject(db, org, {
+    sha256: staged.sha256,
+    size: staged.size,
+    storageKey: key,
+  })
+  if (committed.status === 'quota-object' || committed.status === 'quota-storage') {
+    // 权威校验失败：若对象行仍不存在（没被并发请求登记），回收刚写入的字节
+    if (!getObjectRecord(db, org.id, staged.sha256)) await storage.delete(key).catch(() => {})
+    return { status: committed.status }
+  }
+  return { status: committed.status, sha256: committed.sha256, size: committed.size }
 }

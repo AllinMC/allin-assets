@@ -1,3 +1,4 @@
+import { BundleRules, emptyRule, readRules, type DraftRule } from './bundle-rules'
 import { BuildTokens } from './build-tokens'
 import { GradleGuide } from './gradle-guide'
 import { copyText as copy } from '../secret-actions'
@@ -13,7 +14,7 @@ import {
   type Role,
   type ReleaseInfo,
   releaseVersionSchema,
-  selectTextures,
+  planRelease,
   releaseLockText,
 } from '@allin-assets/api-client'
 import {
@@ -57,6 +58,17 @@ function ReleaseForm({
     : items.some((r) => r.version === version)
       ? '此版本已发行，请更换版本号'
       : ''
+  const [custom, setCustom] = useState(!!items[0]?.rules)
+  const [rows, setRows] = useState<DraftRule[]>(
+    () =>
+      items[0]?.rules?.map((r) => ({
+        ...r,
+        include: r.include.join(', '),
+        exclude: r.exclude.join(', '),
+      })) ?? [{ ...emptyRule }],
+  )
+  const [search, setSearch] = useState('')
+  const rules = useMemo(() => (custom ? readRules(rows) : undefined), [custom, rows])
   const [revision, setRevision] = useState(latest)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -65,13 +77,25 @@ function ReleaseForm({
     queryFn: () => api.tree(org, repo, revision),
     enabled: revision > 0 && revision <= latest,
   })
+  const folders = useMemo(() => {
+    const paths = new Set<string>()
+    for (const f of snapshot.data?.entries ?? []) {
+      for (let i = f.path.indexOf('/'); i !== -1; i = f.path.indexOf('/', i + 1))
+        paths.add(f.path.slice(0, i))
+    }
+    return [...paths].sort()
+  }, [snapshot.data])
   const { files, reason } = useMemo(() => {
     try {
-      return { files: snapshot.data ? selectTextures(snapshot.data.entries) : [], reason: '' }
+      return { files: snapshot.data ? planRelease(snapshot.data.entries, rules) : [], reason: '' }
     } catch (e) {
       return { files: [], reason: (e as Error).message }
     }
-  }, [snapshot.data])
+  }, [snapshot.data, rules])
+  const filtered = search
+    ? files.filter((f) => f.path.includes(search) || f.source.includes(search))
+    : files
+  const skipped = (snapshot.data?.entries.length ?? 0) - new Set(files.map((f) => f.source)).size
   const blocked =
     busy ||
     !Number.isInteger(revision) ||
@@ -85,7 +109,7 @@ function ReleaseForm({
     setBusy(true)
     setError('')
     try {
-      await api.publish(org, repo, { version, revision })
+      await api.publish(org, repo, { version, revision, rules })
       done()
     } catch (e) {
       setError((e as Error).message)
@@ -95,7 +119,7 @@ function ReleaseForm({
   }
   return (
     <DialogContent
-      className="min-w-0 max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+      className="min-w-0 max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
       showCloseButton={!busy}
       onEscapeKeyDown={(e) => {
         if (busy) e.preventDefault()
@@ -105,7 +129,7 @@ function ReleaseForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>发行贴图包</DialogTitle>
+        <DialogTitle>发行资源包</DialogTitle>
         <DialogDescription>
           选定已合并的修订。发行后版本号和内容将固定，更新请使用新版本。
         </DialogDescription>
@@ -117,6 +141,25 @@ function ReleaseForm({
           void publish()
         }}
       >
+        <div className="flex flex-wrap gap-2" role="group" aria-label="打包方式">
+          {[false, true].map((value) => (
+            <Button
+              type="button"
+              key={String(value)}
+              variant={custom === value ? 'default' : 'outline'}
+              size="sm"
+              aria-pressed={custom === value}
+              disabled={busy}
+              onClick={() => {
+                setCustom(value)
+                setError('')
+                setSearch('')
+              }}
+            >
+              {value ? '自定义资源' : 'Minecraft 贴图'}
+            </Button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="release-version">版本号</Label>
@@ -163,14 +206,27 @@ function ReleaseForm({
             {versionError}
           </p>
         )}
-        <div className="min-w-0 rounded-md border p-3 text-sm">
+        {custom && (
+          <BundleRules
+            rows={rows}
+            setRows={(next) => {
+              setRows(next)
+              setError('')
+            }}
+            busy={busy}
+            folders={folders}
+          />
+        )}
+        <div className="min-w-0 rounded-md border p-3 text-sm" aria-label="发行预览">
           <div className="mb-2 flex items-center gap-2">
             <Package size={16} />
-            Minecraft 贴图 · {files.length} 个文件 ·{' '}
+            {custom ? '打包预览' : 'Minecraft 贴图'} · {files.length} 个文件 ·{' '}
             {formatBytes(files.reduce((sum, file) => sum + file.size, 0))}
           </div>
           <p className="text-xs text-muted-foreground">
-            仅收录 assets 下各命名空间 textures 目录中的 PNG 和配套 .png.mcmeta。
+            {custom
+              ? '未收录 ' + skipped + ' 个文件。请核对下列目标路径，勿包含密钥或未授权原稿。'
+              : '仅收录 assets 下各命名空间 textures 目录中的 PNG 和配套 .png.mcmeta。模型、音频和其他文件请选择自定义资源。'}
           </p>
           {snapshot.isLoading ? (
             <p>正在核对修订…</p>
@@ -181,13 +237,33 @@ function ReleaseForm({
           ) : snapshot.isError ? (
             <p role="alert">无法读取修订</p>
           ) : (
-            <ul className="mt-2 max-h-60 overflow-auto">
-              {files.map((f) => (
-                <li key={f.path} className="break-all py-0.5 font-mono text-xs" title={f.path}>
-                  {f.path}
-                </li>
-              ))}
-            </ul>
+            <>
+              {files.length > 12 && (
+                <Input
+                  className="mt-2"
+                  aria-label="查找打包文件"
+                  placeholder="查找源文件或包内路径…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              )}
+              <ul className="mt-2 max-h-32 overflow-auto" key={search}>
+                {filtered.slice(0, 100).map((f) => (
+                  <li key={f.path} className="break-all py-1 font-mono text-xs" title={f.source}>
+                    {f.path}
+                    {f.source !== f.path && (
+                      <div className="text-muted-foreground">← {f.source}</div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {filtered.length > 100 && (
+                <p className="text-xs text-muted-foreground">
+                  显示前 100 项，共匹配 {filtered.length} 项
+                </p>
+              )}
+              {!filtered.length && <p>没有匹配的文件</p>}
+            </>
           )}
         </div>
         {error && (
@@ -218,8 +294,31 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
     queryFn: () => api.tree(org, repo, current!.revision),
     enabled: !!current,
   })
-  const images =
-    source.data?.entries.filter((f) => /^assets\/[^/]+\/textures\/.+\.png$/.test(f.path)) ?? []
+  const preview = useMemo(() => {
+    if (!source.data || !current) return []
+    try {
+      return planRelease(source.data.entries, current.rules)
+    } catch {
+      return []
+    }
+  }, [source.data, current])
+  const images = preview.filter((f) => /\.(png|jpe?g|webp)$/i.test(f.path))
+  const types = new Map<string, number>()
+  for (const file of preview) {
+    const ext = file.path.split('/').pop()?.split('.').pop()?.toLowerCase() ?? ''
+    types.set(ext, (types.get(ext) ?? 0) + 1)
+  }
+  function openSource(path: string) {
+    const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
+    return (
+      '/' +
+      org +
+      '/' +
+      repo +
+      '/assets?' +
+      new URLSearchParams({ rev: String(current?.revision), dir, file: path })
+    )
+  }
   function done() {
     selectVersion('')
     setPublishing(false)
@@ -265,7 +364,7 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
           <p>
             {latest
               ? '尚未发行任何版本，请从已合并的修订新建发行。'
-              : '请先上传贴图并通过审批，合并后即可发行。'}
+              : '请先上传资源并通过审批，合并后即可发行。'}
           </p>
           <Link
             className="mt-3 inline-block text-[var(--ide-link)]"
@@ -304,21 +403,53 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
                   </Button>
                 </p>
               )}
+              {current.rules && (
+                <div className="grid w-full min-w-0 gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <strong>自定义资源 · {current.rules.length} 条规则</strong>
+                    {[...types]
+                      .sort((a, b) => b[1] - a[1])
+                      .slice(0, 10)
+                      .map(([type, count]) => (
+                        <span key={type} className="rounded bg-muted px-2 py-1">
+                          {type.toUpperCase()} · {count}
+                        </span>
+                      ))}
+                  </div>
+                  <details className="min-w-0 text-xs">
+                    <summary className="cursor-pointer text-[var(--ide-link)]">
+                      查看打包规则
+                    </summary>
+                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all">
+                      {JSON.stringify(current.rules, null, 2)}
+                    </pre>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void copy(JSON.stringify(current.rules, null, 2))}
+                    >
+                      复制规则 JSON
+                    </Button>
+                  </details>
+                  {!images.length && (
+                    <div className="grid gap-1">
+                      {preview.slice(0, 4).map((f) => (
+                        <Link
+                          key={f.path}
+                          to={openSource(f.source)}
+                          className="truncate font-mono text-xs text-[var(--ide-link)]"
+                        >
+                          {f.path}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               {images.slice(0, 10).map((f) => (
                 <Link
                   key={f.path}
-                  to={
-                    '/' +
-                    org +
-                    '/' +
-                    repo +
-                    '/assets?rev=' +
-                    current.revision +
-                    '&dir=' +
-                    encodeURIComponent(f.path.slice(0, f.path.lastIndexOf('/'))) +
-                    '&file=' +
-                    encodeURIComponent(f.path)
-                  }
+                  to={openSource(f.source)}
                   title={f.path}
                   className="grid h-16 w-16 place-items-center rounded-md border bg-[var(--ide-win)] hover:border-[var(--ide-link)]"
                 >

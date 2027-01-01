@@ -171,6 +171,7 @@ export const releases = sqliteTable(
     version: text('version').notNull(),
     revision: integer('revision').notNull(),
     recipe: text('recipe').notNull(),
+    rulesJson: text('rules_json'),
     sha256: text('sha256').notNull(),
     size: integer('size').notNull(),
     files: integer('files').notNull(),

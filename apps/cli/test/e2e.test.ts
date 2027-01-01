@@ -266,6 +266,28 @@ describe('aa CLI 端到端全流程', () => {
       /^group=top\.wcpe\.allinassets\.studio\nartifact=props\nversion=1\.0\.0\nrevision=3\nrecipe=minecraft-textures-v1\nsha256=[a-f0-9]{64}$/,
     )
     expect((await cli(work, ['release', 'lock', 'studio/props', '1.0.1'])).code).toBe(1)
+    const rulesFile = join(dir, 'rules.json')
+    writeFileSync(
+      rulesFile,
+      JSON.stringify([{ from: 'assets/game', to: 'out', include: ['**/*.png'] }]),
+    )
+    const custom = await cli(work, [
+      'release',
+      'publish',
+      'studio/props',
+      '2.0.0',
+      '3',
+      '--rules',
+      rulesFile,
+    ])
+    expect(custom.code).toBe(0)
+    const batch = await cli(work, ['release', 'lock-many', 'studio/props@2.0.0'])
+    expect(batch.code).toBe(0)
+    expect(batch.out).toContain('STUDIO__PROPS.recipe=resource-bundle-v1')
+    expect(batch.out).not.toContain('aar_')
+    expect(
+      (await cli(work, ['release', 'lock-many', 'studio/props@2.0.0', 'studio/props@1.0.0'])).code,
+    ).toBe(1)
     expect((await cli(work, ['update'])).code).toBe(0)
 
     // 本地 diff（无参数）

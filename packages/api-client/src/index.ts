@@ -1,6 +1,11 @@
 import type { BuildTokenRequest, PublishRelease, ReleaseInfo } from '@allin-assets/protocol'
 export {
+  releaseAlias,
+  multiReleaseLockText,
   selectTextures,
+  planRelease,
+  BUNDLE,
+  type BundleRule,
   releaseVersionSchema,
   releaseLockText,
   type ReleaseInfo,

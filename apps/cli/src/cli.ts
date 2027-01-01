@@ -28,7 +28,8 @@ export const HELP_TEXT = `aa — AllinAssets CLI（v${CLI_VERSION}）
   org list | org create <slug> <name>                 组织管理
   repo list <org> | repo create <org> <slug> <name>   仓库管理
   release list <org>/<repo>                           查看已发行版本
-  release publish <org>/<repo> <版本> <修订号>         发行已合并的贴图包
+  release publish <org>/<repo> <版本> <修订号> [--rules rules.json] 发行固定修订
+  release lock-many <组织/仓库@版本>...                 输出多仓库锁
   release lock <org>/<repo> <版本>                     输出指定版本的锁文件
   clone <org>/<repo> [目录]                            检出仓库到本地
   status                                               查看工作副本状态

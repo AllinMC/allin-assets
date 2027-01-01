@@ -4,7 +4,7 @@
 
 ## 状态
 
-**开发中**。用户工作台已接入素材发行。发布者可从已合并修订生成固定版本，构建系统使用仓库级只读令牌下载。参见 [M7 发行流程](docs/specs/m7-asset-releases.md)。
+**开发中**。用户工作台支持自定义打包规则、模型和音效等资源发行、多个仓库的 Gradle 同步。发布者可从已合并修订生成固定版本，构建系统使用仓库级只读令牌下载。参见 [M7 发行流程](docs/specs/m7-asset-releases.md)。
 
 ## 架构一览
 
@@ -66,7 +66,7 @@ HOST=127.0.0.1 bun run apps/server/src/index.ts
 
 ### 发行与 Gradle 构建
 
-在仓库「资源发行」选择版本，点「接入 Gradle」，下载项目脚本与版本锁。脚本使用 Gradle 自带的 Maven 仓库与请求头鉴权，支持 Kotlin DSL 和 Groovy。仓库管理员可在「构建密钥」为各环境分配独立只读密钥，查看最近请求和撤销访问。详见 [操作步骤与回退](docs/specs/m7-asset-releases.md)。
+在仓库「资源发行」选择版本，点「接入 Gradle」，可添加多个仓库并分别选版本，再下载项目脚本与版本锁。脚本使用 Gradle 自带的 Maven 仓库与请求头鉴权，支持 Kotlin DSL 和 Groovy。仓库管理员可在「构建密钥」为各环境分配独立只读密钥，查看最近请求和撤销访问。详见 [操作步骤与回退](docs/specs/m7-asset-releases.md)。
 
 生产版浏览器回归测试使用独立的临时数据库、用户、对象目录与回环端口。首次执行前安装 Chromium。
 

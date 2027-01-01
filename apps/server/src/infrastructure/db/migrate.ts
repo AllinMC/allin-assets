@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS releases (
   version TEXT NOT NULL,
   revision INTEGER NOT NULL,
   recipe TEXT NOT NULL,
+  rules_json TEXT,
   sha256 TEXT NOT NULL,
   size INTEGER NOT NULL,
   files INTEGER NOT NULL,
@@ -201,6 +202,9 @@ function migrateObjectsTable(sqlite: Database) {
 export function migrate(sqlite: Database) {
   sqlite.exec(MIGRATION_SQL)
   migrateObjectsTable(sqlite)
+  const releaseColumns = sqlite.query<{ name: string }, []>('PRAGMA table_info(releases)').all()
+  if (!releaseColumns.some((c) => c.name === 'rules_json'))
+    sqlite.exec('ALTER TABLE releases ADD COLUMN rules_json TEXT')
   const columns = sqlite.query<{ name: string }, []>('PRAGMA table_info(build_tokens)').all()
   for (const name of ['last_used_at', 'last_version']) {
     if (!columns.some((c) => c.name === name))

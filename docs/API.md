@@ -104,6 +104,8 @@
 | DELETE | `/build-tokens/{id}` | 撤销当前仓库的构建令牌 |
 | GET / HEAD | `/maven/top/wcpe/allinassets/{org}/{repo}/{version}/{repo}-{version}.zip` | 读取已发行 ZIP，支持本仓库构建令牌的 Bearer 认证。Maven 坐标为 `top.wcpe.allinassets.{org}:{repo}:{version}@zip` |
 
+POST /releases 可额外传入 rules 数组。每条包含 from、to、include 和可选的 exclude，详见[打包规则](specs/m7-asset-releases.md)。提供规则时 recipe 为 resource-bundle-v1，GET 和 POST 的发行记录会返回规则。缺省沿用 minecraft-textures-v1。空规则、零命中、非法路径、碰撞、越限和源文件损坏返回 422。
+
 lastUsedAt 和 lastVersion 初始为 null。服务打开归档后、开始响应 GET 前再次检查有效期与撤销状态并记录时间和版本。记录表示允许下载，不能证明客户端已收全字节。HEAD、无效路径、用户会话及命中本地缓存均不更新构建密钥记录。显式 Bearer 凭据无效时不回退到 Cookie。个人令牌与构建令牌的签发响应均设置 `Cache-Control: no-store`。
 
 下载时使用发行记录返回的完整 downloadPath。Gradle 仓库根为该仓库 API 地址加 `/maven/`，配置 `metadataSources { artifact() }`。服务不提供 POM、版本范围解析或任意 Maven 写入。消费端核对锁定的 ZIP SHA-256。

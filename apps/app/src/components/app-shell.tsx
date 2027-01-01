@@ -116,7 +116,25 @@ export function AppShell() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
-  const isMobile = useIsMobile()
+  const narrow = useIsMobile()
+  const [isMobile, setMobile] = useState(narrow)
+  // 两种外壳的 Outlet 位置不同。等弹窗关闭再切换，避免丢失规则、版本选择或一次性密钥。
+  useEffect(() => {
+    if (isMobile === narrow) return
+    const hasDialog = () => document.querySelector('[role="dialog"]')
+    if (!hasDialog()) {
+      setMobile(narrow)
+      return
+    }
+    const observer = new MutationObserver(() => {
+      if (!hasDialog()) {
+        observer.disconnect()
+        setMobile(narrow)
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [isMobile, narrow])
   const { theme, setTheme } = useTheme()
   const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false })
   const [searchOpen, setSearchOpen] = useState(false)

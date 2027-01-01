@@ -181,5 +181,5 @@
 - bbmodel 预览是简化等距渲染（忽略旋转 / 动画 / 逐面 UV 细节）。
 - 预览用 blob URL，大文件占内存；后续可改 Range 流 / 预签名直链。
 - 用户端已接入同源静态托管，支持刷新深链和登录后返回。管理端界面属于 M8。
-- 执行 `bun run test:web` 可用 Playwright 回归美术与管理员的提交流程、异常模型、发行、密钥、Gradle 导出及四种视口。发行详见 [FR-28](m7-asset-releases.md)。
+- 执行 `bun run test:web` 可用 Playwright 回归美术与管理员的提交流程、异常模型、发行、密钥、Gradle 导出及四种视口。支持按目录自定义包含、排除、目标路径和多仓库构建。发行详见 [FR-28](m7-asset-releases.md)。
 - “main / 主线”只是把单线修订历史以 Git 风格呈现，**不引入分支 / 合并能力**（PRD 明确 MVP 不做分支）。

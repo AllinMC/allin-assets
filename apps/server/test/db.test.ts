@@ -39,3 +39,17 @@ it('升级旧库保留已有令牌，初始使用记录为空', () => {
   ).toEqual({ token_hash: 'old-hash', last_used_at: null, last_version: null })
   sqlite.close()
 })
+
+it('迁移旧贴图发行记录时保留配方且不会附加自定义规则', () => {
+  const sqlite = new Database(':memory:')
+  sqlite.exec(
+    "CREATE TABLE releases (recipe TEXT NOT NULL); INSERT INTO releases VALUES('minecraft-textures-v1')",
+  )
+  migrate(sqlite)
+  migrate(sqlite)
+  expect(sqlite.query('SELECT * FROM releases').get()).toEqual({
+    recipe: 'minecraft-textures-v1',
+    rules_json: null,
+  })
+  sqlite.close()
+})

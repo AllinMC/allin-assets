@@ -61,4 +61,4 @@ cloudflared tunnel --url http://localhost:3000
 
 ## 发行数据
 
-升级前连同对象存储备份 SQLite。启动时自动新增 releases、build_tokens 表，不回填旧修订。旧版 build_tokens 表将增加两个可为空的下载记录字段，现有密钥仍有效。恢复后选取历史发行包核对下载摘要。撤销失效环境的构建令牌并重新签发。备份恢复可能带回早先的令牌状态，切换服务前应复核授权。正式服务使用 HTTPS，代理需保留 Authorization 头，禁止记录令牌值。
+升级前连同对象存储备份 SQLite。启动时自动新增 releases、build_tokens 表，不回填旧修订。旧版 build_tokens 表将增加两个可为空的下载记录字段，现有密钥仍有效。releases 增加可空的 rules_json 保存自定义规则。通用包按流暂存到系统临时目录，请按并发发行数预留磁盘，单包最多 1 GiB 输入及清单、ZIP 索引开销。恢复后选取历史发行包核对下载摘要。撤销失效环境的构建令牌并重新签发。备份恢复可能带回早先的令牌状态，切换服务前应复核授权。正式服务使用 HTTPS，代理需保留 Authorization 头，禁止记录令牌值。

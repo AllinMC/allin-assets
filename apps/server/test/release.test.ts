@@ -177,3 +177,71 @@ it('贴图配方拒绝越界、未知格式、空快照、孤立元数据和超�
     expect(() => selectTextures([{ ...entry, path }])).toThrow()
   expect(() => selectTextures([{ ...entry, size: 33 * 1024 * 1024 }])).toThrow()
 })
+
+it('通用规则按来源目录映射、排除原稿、保存规则与清单，旧包仍可下载', async () => {
+  const { app, owner, submit, release, sqlite } = await setup()
+  await submit(key, png, 0)
+  await release(version)
+  await submit('art/角色/guard.bbmodel', Buffer.from('{"elements":[]}'), 1)
+  await submit('art/skip/demo.png', png, 2)
+  await submit('sound/arrow.ogg', Buffer.from('OggS'), 3)
+  const rules = [
+    { from: 'art', to: 'models', include: ['**/*'], exclude: ['skip/**'] },
+    { from: 'sound', to: 'sfx', include: ['*.ogg'], exclude: [] },
+  ]
+  const payload = { revision: 4, version: '2.0.0', rules }
+  const publish = (body: unknown) => postJson(app, path + '/releases', body, { cookie: owner })
+  const result = await publish(payload)
+  expect(result.status).toBe(201)
+  const { release: info } = await result.json()
+  expect(info.recipe).toBe('resource-bundle-v1')
+  expect(info.rules).toEqual(rules)
+  const response = await app.request(info.downloadPath, { headers: { cookie: owner } })
+  const zip = unzipSync(await response.bytes())
+  expect(Object.keys(zip).sort()).toEqual([
+    'META-INF/allin-assets.json',
+    'models/角色/guard.bbmodel',
+    'sfx/arrow.ogg',
+  ])
+  const manifest = JSON.parse(new TextDecoder().decode(zip['META-INF/allin-assets.json']))
+  expect(manifest.files[0].path).toBe('models/角色/guard.bbmodel')
+  expect(manifest.files[1].sha256).toBe(sha(Buffer.from('OggS')))
+  const same = await publish({ ...payload, version: '2.0.1', rules: [...rules].reverse() })
+  expect((await same.json()).release.sha256).toBe(info.sha256)
+  const items = (
+    await (await app.request(path + '/releases', { headers: { cookie: owner } })).json()
+  ).items
+  expect(items.find((r: { version: string }) => r.version === '2.0.0').rules).toEqual(rules)
+  expect(items.find((r: { version: string }) => r.version === '1.2.3').recipe).toBe(
+    'minecraft-textures-v1',
+  )
+  for (const bad of [
+    [],
+    [...rules, ...rules],
+    [{ ...rules[0], to: '../bad' }],
+    [{ ...rules[0], from: 'missing' }],
+    [{ ...rules[1], to: 'META-INF/services' }],
+  ]) {
+    expect((await publish({ ...payload, version: '3.0.0', rules: bad })).status).toBe(422)
+  }
+  sqlite.close()
+})
+
+it('通用包流式读取遇到源文件损坏时停止发行并允许原版本重试', async () => {
+  const { app, owner, submit, storage, db, sqlite } = await setup()
+  await submit('raw/custom.bin', png, 0)
+  const row = getObjectRecord(db, db.select().from(orgs).get()!.id, sha(png))!
+  const publish = () =>
+    postJson(
+      app,
+      path + '/releases',
+      { ...version, rules: [{ from: 'raw', to: 'runtime', include: ['**'] }] },
+      { cookie: owner },
+    )
+  await storage.put(row.storage, new Uint8Array(png.length))
+  expect((await publish()).status).toBe(422)
+  expect(sqlite.query('SELECT count(*) AS n FROM releases').get()).toEqual({ n: 0 })
+  await storage.put(row.storage, png)
+  expect((await publish()).status).toBe(201)
+  sqlite.close()
+})
