@@ -56,3 +56,7 @@ cloudflared tunnel --url http://localhost:3000
 - 上传失败 → 看服务端响应中的 `error.code`；常见：`422 VALIDATION_FAILED`（sha256 不匹配）、`401`（令牌过期）。
 - 跨租户访问返回 404 → 属于预期行为（租户隔离按 404 处理）。
 - 存储写满 → 检查 `STORAGE_ROOT` 所在磁盘 / S3 配额。
+
+## 发行数据
+
+升级前连同对象存储备份 SQLite。启动时自动新增 releases、build_tokens 表，不回填旧修订。恢复后选取历史发行包核对下载摘要。撤销失效环境的构建令牌并重新签发。备份恢复可能带回早先的令牌状态，切换服务前应复核授权。正式服务使用 HTTPS，代理需保留 Authorization 头，禁止记录令牌值。

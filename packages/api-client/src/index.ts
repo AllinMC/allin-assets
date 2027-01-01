@@ -1,3 +1,14 @@
+import type { BuildTokenRequest, PublishRelease, ReleaseInfo } from '@allin-assets/protocol'
+export { releaseLockText, type ReleaseInfo } from '@allin-assets/protocol'
+
+export interface BuildTokenInfo {
+  id: string
+  name: string
+  createdBy: string
+  createdAt: string
+  expiresAt: string
+}
+
 /** 服务端 API 错误（{ error: { code, message } }） */
 export class ApiError extends Error {
   constructor(
@@ -283,6 +294,23 @@ export const api = {
       method: 'POST',
       body,
     }),
+
+  releases: (org: string, repo: string) =>
+    request<{ items: ReleaseInfo[] }>(`/orgs/${org}/repos/${repo}/releases`),
+  publish: (org: string, repo: string, body: PublishRelease) =>
+    request<{ release: ReleaseInfo }>(`/orgs/${org}/repos/${repo}/releases`, {
+      method: 'POST',
+      body,
+    }),
+  buildTokens: (org: string, repo: string) =>
+    request<{ items: BuildTokenInfo[] }>(`/orgs/${org}/repos/${repo}/build-tokens`),
+  issueBuildToken: (org: string, repo: string, body: BuildTokenRequest) =>
+    request<BuildTokenInfo & { token: string }>(`/orgs/${org}/repos/${repo}/build-tokens`, {
+      method: 'POST',
+      body,
+    }),
+  revokeBuildToken: (org: string, repo: string, id: string) =>
+    request<{ ok: true }>(`/orgs/${org}/repos/${repo}/build-tokens/${id}`, { method: 'DELETE' }),
 
   locks: (org: string, repo: string) =>
     request<{ items: Lock[] }>(`/orgs/${org}/repos/${repo}/locks`),

@@ -74,6 +74,13 @@ export type CreateSubmissionResult =
 
 /** 创建审批单（提交）：校验基线、路径与对象，写入 in_review 状态 */
 export function createSubmission(db: AppDb, input: CreateSubmissionInput): CreateSubmissionResult {
+  return db.transaction(() => createSubmissionInTransaction(db, input), { behavior: 'immediate' })
+}
+
+function createSubmissionInTransaction(
+  db: AppDb,
+  input: CreateSubmissionInput,
+): CreateSubmissionResult {
   const { repo } = input
   const latest = repo.nextRevision - 1
   if (input.baseRevision > latest)
@@ -183,6 +190,19 @@ export function createReview(
     comment?: string
   },
 ): CreateReviewResult {
+  return db.transaction(() => createReviewInTransaction(db, repo, input), { behavior: 'immediate' })
+}
+
+function createReviewInTransaction(
+  db: AppDb,
+  repo: RepoRow,
+  input: {
+    submissionId: string
+    reviewerId: string
+    verdict: 'approve' | 'reject'
+    comment?: string
+  },
+): CreateReviewResult {
   const submission = db
     .select()
     .from(submissions)
@@ -275,6 +295,17 @@ export type MergeSubmissionResult =
  * 同步执行：重新读取仓库最新状态 → 应用变更 → 修订号原子自增 → 写修订与树 → 标记 merged。
  */
 export function mergeSubmission(
+  db: AppDb,
+  repo: RepoRow,
+  submissionId: string,
+  actorId: string,
+): MergeSubmissionResult {
+  return db.transaction(() => mergeSubmissionInTransaction(db, repo, submissionId, actorId), {
+    behavior: 'immediate',
+  })
+}
+
+function mergeSubmissionInTransaction(
   db: AppDb,
   repo: RepoRow,
   submissionId: string,

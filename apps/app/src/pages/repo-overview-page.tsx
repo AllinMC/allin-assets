@@ -42,6 +42,7 @@ import { formatBytes, formatTime, isTextPath, previewKind } from '@/lib/format'
 import { ROLE_LABEL, can } from '@/lib/permissions'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, type AssetCat } from '@/lib/repo-explorer'
 import { useAssetSelection } from '@/lib/use-asset-selection'
+import { RepoReleases } from '@/components/repo/repo-releases'
 import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
 import { AssetContextMenu } from '@/components/repo/asset-context-menu'
 import { LocksDialog } from '@/components/repo/locks-dialog'
@@ -49,12 +50,13 @@ import { RepoUploadDialog } from '@/components/repo/repo-upload-dialog'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
 const WORKSPACE_QUERY_KEYS = ['view', 'dir', 'file', 'rev', 'commit', 'submission', 'cat']
-type RepoTab = 'assets' | 'overview' | 'revisions'
+type RepoTab = 'assets' | 'overview' | 'revisions' | 'releases'
 
 const REPO_TABS: { id: RepoTab; label: string }[] = [
   { id: 'assets', label: '素材库' },
   { id: 'overview', label: '概览' },
   { id: 'revisions', label: '修订记录' },
+  { id: 'releases', label: '资源发行' },
 ]
 
 function baseName(path: string): string {
@@ -91,7 +93,8 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
-  const tab: RepoTab = rawTab === 'overview' || rawTab === 'revisions' ? rawTab : 'assets'
+  const tab: RepoTab =
+    rawTab === 'overview' || rawTab === 'revisions' || rawTab === 'releases' ? rawTab : 'assets'
   const compact = searchParams.get('layout') === 'compact'
   const [assetQuery, setAssetQuery] = useState('')
   const [category, setCategory] = useState<'all' | AssetCat>('all')
@@ -750,6 +753,17 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                 </section>
               </BlurFade>
             </div>
+          )}
+
+          {tab === 'releases' && (
+            <RepoReleases
+              key={org + '/' + repo}
+              org={org}
+              repo={repo}
+              role={orgData.role}
+              latest={latest}
+              revisions={revisions}
+            />
           )}
 
           {tab === 'revisions' && (

@@ -54,6 +54,31 @@ CREATE TABLE IF NOT EXISTS revisions (
   UNIQUE (repo_id, number)
 );
 
+CREATE TABLE IF NOT EXISTS releases (
+  org_id TEXT NOT NULL,
+  repo_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  recipe TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  files INTEGER NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (org_id, repo_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS build_tokens (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  repo_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS tree_entries (
   revision_id TEXT NOT NULL,
   path TEXT NOT NULL,

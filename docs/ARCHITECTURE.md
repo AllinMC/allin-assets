@@ -323,3 +323,7 @@ AllinAssets/
 │   └── protocol/  # zod 契约
 └── docs/
 ```
+
+## 仓库发行（ADR-0011）
+
+提交、评审与合并各使用独立的 SQLite immediate 写事务。发行只访问已合并修订的固定文件树。对象读取、摘要校验、生成和上传归档在发行事务外完成，随后在写事务内复查权限与唯一版本，写入 releases 和审计事件。build_tokens 只持有令牌摘要，下载时按组织、仓库、过期时间匹配，不进入用户身份解析。详见 [M7 发行规格](specs/m7-asset-releases.md)。

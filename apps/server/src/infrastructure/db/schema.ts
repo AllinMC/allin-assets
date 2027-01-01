@@ -161,3 +161,33 @@ export const auditLogs = sqliteTable('audit_logs', {
   target: text('target'),
   createdAt: text('created_at').notNull(),
 })
+
+/** 版本只绑定已合并的修订和经校验的归档对象，不提供覆盖入口。 */
+export const releases = sqliteTable(
+  'releases',
+  {
+    orgId: text('org_id').notNull(),
+    repoId: text('repo_id').notNull(),
+    version: text('version').notNull(),
+    revision: integer('revision').notNull(),
+    recipe: text('recipe').notNull(),
+    sha256: text('sha256').notNull(),
+    size: integer('size').notNull(),
+    files: integer('files').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.orgId, table.repoId, table.version] })],
+)
+
+/** 仅用于读取指定仓库的已发行包，和个人令牌分表。 */
+export const buildTokens = sqliteTable('build_tokens', {
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull(),
+  repoId: text('repo_id').notNull(),
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: text('expires_at').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: text('created_at').notNull(),
+})

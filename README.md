@@ -4,11 +4,11 @@
 
 ## 状态
 
-**开发中** —— 当前为文档与治理脚手架初始化（v0.1.0），代码尚未开始。
+**开发中**。用户工作台已接入素材发行。发布者可从已合并修订生成固定版本，构建系统使用仓库级只读令牌下载。参见 [M7 发行流程](docs/specs/m7-asset-releases.md)。
 
 ## 架构一览
 
-- 后端 `apps/server`：Bun + Hono + Drizzle + bun:sqlite，同时下发 API 与前端静态资源。
+- 后端 `apps/server`：Bun + Hono + Drizzle + bun:sqlite，提供 HTTP API。开发时由 Vite 代理 API，部署时将前端静态资源和 API 放在同一域名。
 - 用户端 `apps/app`：React + Vite SPA（浏览器直接用；后续可被 Electron 壳加载）。
 - 管理端 `apps/admin`：独立用户体系的平台管理界面。
 - CLI `apps/cli`：`aa` 命令，git 风格命令、集中式工作副本。
@@ -61,7 +61,7 @@ bun install
 bun run apps/server/src/index.ts
 ```
 
-> 代码尚未开始；这是规划中的启动方式。
+在另一个终端执行 `cd apps/app && bun run dev`。开发代理默认连接本机 3000 端口。账号和管理员初始化见 [运维说明](docs/OPERATIONS.md)。
 
 ## 约定
 
