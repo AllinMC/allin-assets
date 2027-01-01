@@ -1,31 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
 import { Skeleton } from '@allin-assets/ui'
 
-type Vec3 = [number, number, number]
+import { z } from 'zod'
 
-interface BbmodelFace {
-  texture?: number | null
-  uv?: [number, number, number, number]
-}
-
-interface BbmodelElement {
-  name?: string
-  from?: Vec3
-  to?: Vec3
-  faces?: Record<string, BbmodelFace | null>
-}
-
-interface BbmodelTexture {
-  name?: string
-  source?: string
-}
-
-interface BbmodelDocument {
-  name?: string
-  resolution?: { width?: number; height?: number }
-  elements?: BbmodelElement[]
-  textures?: BbmodelTexture[]
-}
+const coordinate = z.tuple([z.number(), z.number(), z.number()])
+const face = z.object({
+  texture: z.coerce.number().int().nonnegative().nullish(),
+  uv: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
+})
+const model = z.object({
+  name: z.string().optional(),
+  resolution: z
+    .object({ width: z.number().positive().optional(), height: z.number().positive().optional() })
+    .optional(),
+  elements: z
+    .array(
+      z.object({
+        from: coordinate.optional(),
+        to: coordinate.optional(),
+        faces: z.record(z.string(), face.nullable()).optional(),
+      }),
+    )
+    .default([]),
+  textures: z.array(z.object({ source: z.string().optional() })).default([]),
+})
+type Vec3 = z.infer<typeof coordinate>
+type BbmodelDocument = z.infer<typeof model>
+type BbmodelElement = BbmodelDocument['elements'][number]
 
 type LoadState =
   | { status: 'loading' }
@@ -131,7 +132,7 @@ function drawModel(
   }
 
   const depth = (el: BbmodelElement & { from: Vec3; to: Vec3 }) =>
-    (el.from[0] + el.to[0]) / 2 + (el.from[2] + el.to[2]) / 2 - (el.from[1] + el.to[1]) / 2
+    (el.from[0] + el.to[0]) / 2 + (el.from[2] + el.to[2]) / 2 + (el.from[1] + el.to[1]) / 2
   const sorted = [...elements].sort((a, b) => depth(a) - depth(b))
 
   const resW = doc.resolution?.width ?? 16
@@ -161,7 +162,7 @@ function drawModel(
         const sy = uv ? (uv[1] / resH) * image.height : 0
         const sw = uv ? ((uv[2] - uv[0]) / resW) * image.width : image.width
         const sh = uv ? ((uv[3] - uv[1]) / resH) * image.height : image.height
-        if (sw > 0 && sh > 0) {
+        if (sw !== 0 && sh !== 0) {
           const [p0, p1, , p3] = points as [
             [number, number],
             [number, number],
@@ -171,6 +172,14 @@ function drawModel(
           ctx.save()
           ctx.imageSmoothingEnabled = false
           ctx.transform(p1[0] - p0[0], p1[1] - p0[1], p3[0] - p0[0], p3[1] - p0[1], p0[0], p0[1])
+          if (sw < 0) {
+            ctx.translate(1, 0)
+            ctx.scale(-1, 1)
+          }
+          if (sh < 0) {
+            ctx.translate(0, 1)
+            ctx.scale(1, -1)
+          }
           ctx.drawImage(image, sx, sy, sw, sh, 0, 0, 1, 1)
           ctx.restore()
           continue
@@ -182,7 +191,7 @@ function drawModel(
       ctx.moveTo(points[0]![0], points[0]![1])
       for (let i = 1; i < points.length; i++) ctx.lineTo(points[i]![0], points[i]![1])
       ctx.closePath()
-      ctx.fillStyle = faceKey === 'up' ? 'rgba(196,181,253,0.30)' : 'rgba(139,92,246,0.20)'
+      ctx.fillStyle = faceKey === 'up' ? '#c4b5fd' : faceKey === 'south' ? '#8b7aca' : '#615591'
       ctx.fill()
       ctx.strokeStyle = 'rgba(255,255,255,0.12)'
       ctx.lineWidth = 1
@@ -203,12 +212,16 @@ export function BbmodelPreview({ url }: { url: string }) {
       try {
         const res = await fetch(url, { credentials: 'include' })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const doc = (await res.json()) as BbmodelDocument
+        const parsed = model.safeParse(await res.json())
+        if (!parsed.success) throw new Error('模型坐标、材质或贴图尺寸无效')
+        const doc = parsed.data
+        doc.elements = doc.elements.filter((item) => item.from && item.to)
         const images = new Map<number, HTMLImageElement>()
         const textures = doc.textures ?? []
         for (let index = 0; index < textures.length; index++) {
+          if (cancelled) return
           const source = textures[index]?.source
-          if (!source || !source.startsWith('data:')) continue
+          if (!source || !source.startsWith('data:image/')) continue
           const image = new Image()
           image.src = source
           try {
@@ -236,7 +249,12 @@ export function BbmodelPreview({ url }: { url: string }) {
   useEffect(() => {
     if (state.status !== 'ready') return
     const canvas = canvasRef.current
-    if (canvas) drawModel(canvas, state.doc, state.images)
+    if (!canvas) return
+    try {
+      drawModel(canvas, state.doc, state.images)
+    } catch {
+      setState({ status: 'error', message: '无法绘制模型，请检查贴图和面数据' })
+    }
   }, [state])
 
   if (state.status === 'loading') return <Skeleton className="h-[320px] w-full rounded-lg" />

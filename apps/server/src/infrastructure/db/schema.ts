@@ -182,6 +182,8 @@ export const releases = sqliteTable(
 
 /** 仅用于读取指定仓库的已发行包，和个人令牌分表。 */
 export const buildTokens = sqliteTable('build_tokens', {
+  lastUsedAt: text('last_used_at'),
+  lastVersion: text('last_version'),
   id: text('id').primaryKey(),
   orgId: text('org_id').notNull(),
   repoId: text('repo_id').notNull(),

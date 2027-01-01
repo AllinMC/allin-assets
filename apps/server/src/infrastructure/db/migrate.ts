@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS releases (
 );
 
 CREATE TABLE IF NOT EXISTS build_tokens (
+  last_used_at TEXT,
+  last_version TEXT,
   id TEXT PRIMARY KEY,
   org_id TEXT NOT NULL,
   repo_id TEXT NOT NULL,
@@ -199,4 +201,9 @@ function migrateObjectsTable(sqlite: Database) {
 export function migrate(sqlite: Database) {
   sqlite.exec(MIGRATION_SQL)
   migrateObjectsTable(sqlite)
+  const columns = sqlite.query<{ name: string }, []>('PRAGMA table_info(build_tokens)').all()
+  for (const name of ['last_used_at', 'last_version']) {
+    if (!columns.some((c) => c.name === name))
+      sqlite.exec('ALTER TABLE build_tokens ADD COLUMN ' + name + ' TEXT')
+  }
 }

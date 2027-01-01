@@ -12,9 +12,9 @@ function scope(repo: RepoRow) {
 }
 
 export function listBuildTokens(db: AppDb, repo: RepoRow) {
-  const { id, name, expiresAt, createdAt, createdBy } = buildTokens
+  const { id, name, expiresAt, createdAt, createdBy, lastUsedAt, lastVersion } = buildTokens
   return db
-    .select({ id, name, expiresAt, createdAt, createdBy })
+    .select({ id, name, expiresAt, createdAt, createdBy, lastUsedAt, lastVersion })
     .from(buildTokens)
     .where(scope(repo))
     .orderBy(desc(createdAt))
@@ -26,6 +26,8 @@ export function issueBuildToken(db: AppDb, repo: RepoRow, user: string, input: B
   const now = Date.now()
   const details = {
     id: newId(),
+    lastUsedAt: null,
+    lastVersion: null,
     name: input.name,
     createdAt: new Date(now).toISOString(),
     createdBy: user,
@@ -69,7 +71,7 @@ export function revokeBuildToken(db: AppDb, repo: RepoRow, user: string, id: str
 /** 机器身份不解析为用户，只允许在匹配的下载路由解析仓库。 */
 export function buildRepo(db: AppDb, org: string, repo: string, token: string) {
   return db
-    .select({ repo: repos })
+    .select({ repo: repos, tokenId: buildTokens.id })
     .from(buildTokens)
     .innerJoin(orgs, eq(orgs.id, buildTokens.orgId))
     .innerJoin(repos, and(eq(repos.id, buildTokens.repoId), eq(repos.orgId, buildTokens.orgId)))
@@ -81,5 +83,16 @@ export function buildRepo(db: AppDb, org: string, repo: string, token: string) {
         gt(buildTokens.expiresAt, new Date().toISOString()),
       ),
     )
-    .get()?.repo
+    .get()
+}
+
+/** 打开对象可能需要网络请求。开始传输前重新确认令牌依然有效。 */
+export function recordBuildRead(db: AppDb, repo: RepoRow, id: string, version: string) {
+  const now = new Date().toISOString()
+  return db
+    .update(buildTokens)
+    .set({ lastUsedAt: now, lastVersion: version })
+    .where(and(scope(repo), eq(buildTokens.id, id), gt(buildTokens.expiresAt, now)))
+    .returning({ id: buildTokens.id })
+    .get()
 }

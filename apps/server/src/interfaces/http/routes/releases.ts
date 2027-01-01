@@ -16,6 +16,7 @@ import {
   issueBuildToken,
   revokeBuildToken,
   buildRepo,
+  recordBuildRead,
 } from '../../../application/release/build-token'
 import { getOrgMembership } from '../../../application/org/membership'
 import { getRepoBySlug } from '../../../application/repo/repo'
@@ -24,7 +25,7 @@ import { InvalidRelease } from '../../../domain/release/recipe'
 import { hasPermission, type Permission } from '../../../domain/org/permissions'
 import type { AppDb } from '../../../infrastructure/db/client'
 import type { StorageDriver } from '../../../infrastructure/storage'
-import { getAuthUser } from '../auth-context'
+import { getAuthUser, bearerToken } from '../auth-context'
 import { apiError } from '../http-error'
 
 const root = '/:org/repos/:repo'
@@ -89,12 +90,12 @@ export function releaseRoutes(db: AppDb, storage: StorageDriver) {
   // 精确坐标的 Maven ZIP。Gradle 使用 artifact() 元数据和 @zip，不解析 POM。
   app.get(root + '/maven/*', async (c) => {
     const org = c.req.param('org')!
-    const auth = c.req.header('authorization')
-    const a = auth?.startsWith('Bearer aar_')
-      ? { repo: buildRepo(db, org, c.req.param('repo')!, auth.slice(7)) }
+    const token = bearerToken(c)
+    const a = token?.startsWith('aar_')
+      ? buildRepo(db, org, c.req.param('repo')!, token)
       : access(c, db, 'repo.read')
     if (a instanceof Response) return a
-    if (!a.repo) return missing(c)
+    if (!a) return missing(c)
     const version = releaseVersionSchema.safeParse(c.req.path.split('/').at(-2))
     if (!version.success) return missing(c)
     const row = releaseByVersion(db, a.repo, version.data)
@@ -103,8 +104,13 @@ export function releaseRoutes(db: AppDb, storage: StorageDriver) {
     if (c.req.path !== info.downloadPath) return missing(c)
     const record = getObjectRecord(db, a.repo.orgId, row.sha256)
     if (!record || record.size !== row.size) return missing(c)
-    const stream = await storage.get(record.storage)
-    if (!stream) return missing(c)
+    const head = c.req.method === 'HEAD'
+    const stream = head ? null : await storage.get(record.storage)
+    if (head ? (await storage.stat(record.storage))?.size !== row.size : !stream) return missing(c)
+    if (stream && 'tokenId' in a && !recordBuildRead(db, a.repo, a.tokenId, row.version)) {
+      await stream.cancel()
+      return missing(c)
+    }
     return new Response(stream, {
       headers: {
         'Content-Type': 'application/zip',

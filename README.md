@@ -58,10 +58,22 @@ docs/          # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 
 ```bash
 bun install
-bun run apps/server/src/index.ts
+bun run build:web
+HOST=127.0.0.1 bun run apps/server/src/index.ts
 ```
 
-在另一个终端执行 `cd apps/app && bun run dev`。开发代理默认连接本机 3000 端口。账号和管理员初始化见 [运维说明](docs/OPERATIONS.md)。
+访问 `http://127.0.0.1:3000` 即可打开工作台。需要前端热更新时在另一个终端执行 `cd apps/app && bun run dev`。开发代理默认连接本机 3000 端口。账号和管理员初始化见 [运维说明](docs/OPERATIONS.md)。
+
+### 发行与 Gradle 构建
+
+在仓库「资源发行」选择版本，点「接入 Gradle」，下载项目脚本与版本锁。脚本使用 Gradle 自带的 Maven 仓库与请求头鉴权，支持 Kotlin DSL 和 Groovy。仓库管理员可在「构建密钥」为各环境分配独立只读密钥，查看最近请求和撤销访问。详见 [操作步骤与回退](docs/specs/m7-asset-releases.md)。
+
+生产版浏览器回归测试使用独立的临时数据库、用户、对象目录与回环端口。首次执行前安装 Chromium。
+
+```sh
+bunx playwright-core install chromium --only-shell
+bun run test:web
+```
 
 ## 约定
 

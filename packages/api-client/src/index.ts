@@ -1,7 +1,14 @@
 import type { BuildTokenRequest, PublishRelease, ReleaseInfo } from '@allin-assets/protocol'
-export { releaseLockText, type ReleaseInfo } from '@allin-assets/protocol'
+export {
+  selectTextures,
+  releaseVersionSchema,
+  releaseLockText,
+  type ReleaseInfo,
+} from '@allin-assets/protocol'
 
 export interface BuildTokenInfo {
+  lastUsedAt: string | null
+  lastVersion: string | null
   id: string
   name: string
   createdBy: string

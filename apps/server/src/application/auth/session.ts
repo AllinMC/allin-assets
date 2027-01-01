@@ -39,14 +39,13 @@ export function findUserBySessionToken(db: AppDb, token: string): AuthUser | nul
   return findUserById(db, row.userId)
 }
 
-/** 依次尝试 Bearer 令牌与 Web 会话令牌解析用户 */
+/** 显式 Bearer 失败时不回退到浏览器 Cookie */
 export function resolveAuthUser(
   db: AppDb,
   input: { bearerToken?: string; sessionToken?: string },
 ): AuthUser | null {
   if (input.bearerToken) {
-    const user = findUserByAccessToken(db, input.bearerToken)
-    if (user) return user
+    return findUserByAccessToken(db, input.bearerToken)
   }
   if (input.sessionToken) return findUserBySessionToken(db, input.sessionToken)
   return null

@@ -23,7 +23,7 @@ createRoot(rootElement).render(
         <TooltipProvider delayDuration={300}>
           <BrowserRouter>
             <App />
-            <Toaster position="top-right" richColors />
+            <Toaster position="bottom-center" duration={2600} richColors />
           </BrowserRouter>
         </TooltipProvider>
       </QueryClientProvider>

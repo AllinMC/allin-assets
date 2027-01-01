@@ -26,3 +26,16 @@ describe('数据库迁移', () => {
     expect(rows.length).toBeGreaterThan(0)
   })
 })
+
+it('升级旧库保留已有令牌，初始使用记录为空', () => {
+  const sqlite = new Database(':memory:')
+  sqlite.exec(
+    "CREATE TABLE build_tokens (id TEXT PRIMARY KEY,token_hash TEXT); INSERT INTO build_tokens VALUES ('1','old-hash')",
+  )
+  migrate(sqlite)
+  migrate(sqlite)
+  expect(
+    sqlite.query('SELECT token_hash,last_used_at,last_version FROM build_tokens').get(),
+  ).toEqual({ token_hash: 'old-hash', last_used_at: null, last_version: null })
+  sqlite.close()
+})

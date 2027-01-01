@@ -494,6 +494,11 @@ export function RepoReviewView({
                 <GitMerge size={12} /> 合并到主线
               </Button>
             )}
+            {status === 'merged' && canReview && (
+              <Button asChild size="sm">
+                <Link to={'/' + org + '/' + repo + '?tab=releases'}>资源发行</Link>
+              </Button>
+            )}
             {status === 'merged' && (
               <Button asChild size="sm" variant="outline">
                 <Link to={`/${org}/${repo}/assets`}>打开全部素材</Link>
@@ -866,7 +871,7 @@ export function RepoReviewView({
                             {memberNames.get(item.reviewerId) ?? item.reviewerId.slice(0, 8)}
                           </span>
                           <span className="ide-muted">{formatTime(item.createdAt)}</span>
-                          {item.comment && <span className="ide-muted">· {item.comment}</span>}
+                          {item.comment && <span className="ide-muted">{item.comment}</span>}
                         </div>
                       ))
                     )}

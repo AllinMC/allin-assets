@@ -217,6 +217,15 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
           run: () => navigate(repoHref({ view: 'review' })),
         },
         {
+          key: 'action:releases',
+          group: '操作',
+          title: '打开资源发行与 Gradle 接入',
+          subtitle: '当前仓库',
+          icon: <FolderGit2 size={13} />,
+          keywords: 'release token 构建 令牌 密钥 发行 下载',
+          run: () => navigate('/' + org + '/' + repo + '?tab=releases'),
+        },
+        {
           key: 'action:view-git',
           group: '操作',
           title: '打开：版本控制（图谱与提交）',

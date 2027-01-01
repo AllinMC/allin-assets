@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { createApp } from './interfaces/http/app'
 import { createDb } from './infrastructure/db/client'
 import { migrate } from './infrastructure/db/migrate'
@@ -21,8 +21,15 @@ migrate(sqlite)
 await ensureBootstrapAdminFromEnv(db)
 
 const storage = createStorageDriver(config.storage)
-const app = createApp(db, { storage })
+const app = createApp(db, {
+  storage,
+  webRoot: process.env.WEB_ROOT || resolve(import.meta.dir, '../../app/dist'),
+})
 
-const server = Bun.serve({ port: config.port, fetch: app.fetch })
+const server = Bun.serve({
+  hostname: process.env.HOST || '0.0.0.0',
+  port: config.port,
+  fetch: app.fetch,
+})
 
 console.log(`AllinAssets server 已启动：http://localhost:${server.port}`)

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, KeyRound, Plus, Trash2 } from 'lucide-react'
+import { SecretActions } from './secret-actions'
+import { KeyRound, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { api } from '@allin-assets/api-client'
@@ -38,7 +39,7 @@ export function TokenDialog({
 }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
-  const [expiry, setExpiry] = useState('never')
+  const [expiry, setExpiry] = useState('30')
   const [createdToken, setCreatedToken] = useState<string | null>(null)
 
   const tokensQuery = useQuery({
@@ -49,16 +50,16 @@ export function TokenDialog({
   const tokens = tokensQuery.data?.items ?? []
 
   const createToken = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const days = expiry === 'never' ? 0 : Number(expiry)
-      return api.createToken({
+      const created = await api.createToken({
         name: name.trim(),
         expiresAt: days > 0 ? new Date(Date.now() + days * 86_400_000).toISOString() : undefined,
       })
+      setCreatedToken(created.token)
     },
-    onSuccess: async (data) => {
+    onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['tokens'] })
-      setCreatedToken(data.token)
       setName('')
       toast.success('已创建访问令牌')
     },
@@ -80,18 +81,11 @@ export function TokenDialog({
     createToken.mutate()
   }
 
-  async function handleCopy() {
-    if (!createdToken) return
-    try {
-      await navigator.clipboard.writeText(createdToken)
-      toast.success('已复制令牌')
-    } catch {
-      toast.error('复制失败，请手动选择复制')
-    }
-  }
-
   function handleOpenChange(next: boolean) {
-    if (!next) setCreatedToken(null)
+    if (!next) {
+      if (createToken.isPending) return
+      setCreatedToken(null)
+    }
     onOpenChange(next)
   }
 
@@ -103,21 +97,15 @@ export function TokenDialog({
             <KeyRound size={16} /> 访问令牌
           </DialogTitle>
           <DialogDescription>
-            用于 CLI `aa login --token` 等场景；令牌明文只在创建时显示一次。
+            构建下载请使用仓库「资源发行」中的只读密钥。个人令牌用于 CLI `aa login --token`
+            等场景。令牌明文只在创建时显示一次。
           </DialogDescription>
         </DialogHeader>
 
         {createdToken && (
           <div className="flex flex-col gap-2 rounded-md border border-primary/40 bg-primary/5 p-2.5">
             <div className="text-xs font-medium">新令牌（请立即复制）</div>
-            <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 break-all rounded bg-background px-2 py-1.5 font-mono text-[11px]">
-                {createdToken}
-              </code>
-              <Button type="button" size="sm" variant="outline" onClick={() => void handleCopy()}>
-                <Copy size={13} /> 复制
-              </Button>
-            </div>
+            <SecretActions secret={createdToken} />
           </div>
         )}
 
@@ -148,7 +136,10 @@ export function TokenDialog({
                   size="icon-sm"
                   aria-label={`撤销令牌 ${token.name}`}
                   disabled={deleteToken.isPending}
-                  onClick={() => deleteToken.mutate(token.id)}
+                  onClick={() => {
+                    if (window.confirm('撤销个人令牌「' + token.name + '」？'))
+                      deleteToken.mutate(token.id)
+                  }}
                 >
                   <Trash2 size={14} />
                 </Button>
@@ -181,7 +172,10 @@ export function TokenDialog({
                 ))}
               </SelectContent>
             </Select>
-            <Button type="submit" disabled={!name.trim() || createToken.isPending}>
+            <Button
+              type="submit"
+              disabled={!name.trim() || createToken.isPending || !!createdToken}
+            >
               {createToken.isPending ? '创建中…' : '创建'}
             </Button>
           </div>

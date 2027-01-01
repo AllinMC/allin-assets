@@ -1,9 +1,21 @@
-import { useState } from 'react'
+import { BuildTokens } from './build-tokens'
+import { GradleGuide } from './gradle-guide'
+import { copyText as copy } from '../secret-actions'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, Copy, Download, KeyRound, Package, Plus, Tag } from 'lucide-react'
+import { CheckCircle2, Code2, Copy, Download, KeyRound, Package, Plus, Tag } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, objectUrl, type Revision, type Role, releaseLockText } from '@allin-assets/api-client'
+import {
+  api,
+  objectUrl,
+  type Revision,
+  type Role,
+  type ReleaseInfo,
+  releaseVersionSchema,
+  selectTextures,
+  releaseLockText,
+} from '@allin-assets/api-client'
 import {
   Button,
   Dialog,
@@ -20,132 +32,31 @@ import { can } from '@/lib/permissions'
 type RepoProps = { org: string; repo: string }
 type Props = RepoProps & { role: Role; latest: number; revisions: Revision[] }
 
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success('已复制')
-  } catch {
-    toast.error('复制失败，请手动选择文字')
-  }
-}
-
-function BuildTokens({ org, repo }: RepoProps) {
-  const client = useQueryClient()
-  const [name, setName] = useState('')
-  const [days, setDays] = useState(30)
-  const [secret, setSecret] = useState('')
-  const [busy, setBusy] = useState(false)
-  const key = ['build-tokens', org, repo]
-  const tokens = useQuery({ queryKey: key, queryFn: () => api.buildTokens(org, repo) })
-  async function issue() {
-    setBusy(true)
-    try {
-      const issued = await api.issueBuildToken(org, repo, { name, days })
-      setSecret(issued.token)
-      setName('')
-      await client.invalidateQueries({ queryKey: key })
-    } catch (e) {
-      toast.error((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  async function revoke(id: string, label: string) {
-    if (!window.confirm('撤销「' + label + '」？使用它的新下载将会失败。')) return
-    setBusy(true)
-    try {
-      await api.revokeBuildToken(org, repo, id)
-      setSecret('')
-      await client.invalidateQueries({ queryKey: key })
-      toast.success('令牌已撤销')
-    } catch (e) {
-      toast.error((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <DialogContent className="min-w-0 max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-      <DialogHeader>
-        <DialogTitle>构建令牌</DialogTitle>
-        <DialogDescription>
-          仅允许下载本仓库的发行包。请将令牌存入构建环境的密钥管理服务。
-        </DialogDescription>
-      </DialogHeader>
-      {secret ? (
-        <div className="grid min-w-0 gap-2">
-          <Label htmlFor="new-secret">仅显示一次，关闭后无法找回</Label>
-          <Input id="new-secret" readOnly value={secret} onFocus={(e) => e.target.select()} />
-          <Button onClick={() => void copy(secret)}>复制令牌</Button>
-        </div>
-      ) : (
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void issue()
-          }}
-        >
-          <div className="grid min-w-0 flex-1 gap-2">
-            <Label htmlFor="token-name">名称</Label>
-            <Input
-              required
-              id="token-name"
-              maxLength={64}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="例如 Forge CI"
-            />
-          </div>
-          <div className="grid w-24 gap-2">
-            <Label htmlFor="token-days">有效天数</Label>
-            <Input
-              required
-              type="number"
-              id="token-days"
-              value={days || ''}
-              min={1}
-              max={90}
-              onChange={(e) => setDays(Number(e.target.value))}
-            />
-          </div>
-          <Button disabled={!name.trim() || busy}>创建</Button>
-        </form>
-      )}
-      {tokens.isError && <p role="alert">无法读取令牌列表</p>}
-      <div className="max-h-60 overflow-auto">
-        {tokens.data?.items.map((t) => (
-          <div className="flex items-center justify-between gap-2 border-t py-3" key={t.id}>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{t.name}</p>
-              <p className="text-xs text-muted-foreground">
-                {new Date(t.expiresAt).getTime() <= Date.now() ? '已过期' : '到期时间'} ·{' '}
-                {formatTime(t.expiresAt)}
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => void revoke(t.id, t.name)}
-            >
-              撤销
-            </Button>
-          </div>
-        ))}
-      </div>
-    </DialogContent>
-  )
-}
-
 function ReleaseForm({
   org,
   repo,
   latest,
   revisions,
   done,
-}: Pick<Props, 'org' | 'repo' | 'latest' | 'revisions'> & { done: () => void }) {
-  const [version, setVersion] = useState('')
+  items,
+}: Pick<Props, 'org' | 'repo' | 'latest' | 'revisions'> & {
+  done: () => void
+  items: ReleaseInfo[]
+}) {
+  const [version, setVersion] = useState(() => {
+    const last = items[0]?.version
+    if (!last) return '1.0.0'
+    const prefix = last.slice(0, last.lastIndexOf('.') + 1)
+    let next = BigInt(last.slice(prefix.length)) + 1n
+    const published = new Set(items.map((r) => r.version))
+    while (published.has(prefix + next)) next++
+    return (prefix + next).length <= 48 ? prefix + next : ''
+  })
+  const versionError = !releaseVersionSchema.safeParse(version).success
+    ? '请使用三段式版本号，例如 1.0.0'
+    : items.some((r) => r.version === version)
+      ? '此版本已发行，请更换版本号'
+      : ''
   const [revision, setRevision] = useState(latest)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -154,9 +65,23 @@ function ReleaseForm({
     queryFn: () => api.tree(org, repo, revision),
     enabled: revision > 0 && revision <= latest,
   })
-  const files =
-    snapshot.data?.entries.filter((f) => /^assets\/[^/]+\/textures\//.test(f.path)) ?? []
+  const { files, reason } = useMemo(() => {
+    try {
+      return { files: snapshot.data ? selectTextures(snapshot.data.entries) : [], reason: '' }
+    } catch (e) {
+      return { files: [], reason: (e as Error).message }
+    }
+  }, [snapshot.data])
+  const blocked =
+    busy ||
+    !Number.isInteger(revision) ||
+    revision < 1 ||
+    revision > latest ||
+    !files.length ||
+    !!versionError ||
+    snapshot.isError
   async function publish() {
+    if (blocked) return
     setBusy(true)
     setError('')
     try {
@@ -169,7 +94,16 @@ function ReleaseForm({
     }
   }
   return (
-    <DialogContent className="min-w-0 max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+    <DialogContent
+      className="min-w-0 max-h-[90dvh] overflow-y-auto sm:max-w-xl"
+      showCloseButton={!busy}
+      onEscapeKeyDown={(e) => {
+        if (busy) e.preventDefault()
+      }}
+      onPointerDownOutside={(e) => {
+        if (busy) e.preventDefault()
+      }}
+    >
       <DialogHeader>
         <DialogTitle>发行贴图包</DialogTitle>
         <DialogDescription>
@@ -190,7 +124,11 @@ function ReleaseForm({
               id="release-version"
               placeholder="1.0.0"
               value={version}
-              onChange={(e) => setVersion(e.target.value)}
+              onChange={(e) => {
+                setVersion(e.target.value)
+                setError('')
+              }}
+              disabled={busy}
               required
               maxLength={48}
             />
@@ -202,10 +140,14 @@ function ReleaseForm({
               list="release-revisions"
               id="release-revision"
               value={revision || ''}
+              disabled={busy}
               required
               min={1}
               max={latest}
-              onChange={(e) => setRevision(Number(e.target.value))}
+              onChange={(e) => {
+                setRevision(Number(e.target.value))
+                setError('')
+              }}
             />
             <datalist id="release-revisions">
               {revisions.map((r) => (
@@ -216,15 +158,27 @@ function ReleaseForm({
             </datalist>
           </div>
         </div>
+        {versionError && (
+          <p role="alert" className="text-xs text-destructive">
+            {versionError}
+          </p>
+        )}
         <div className="min-w-0 rounded-md border p-3 text-sm">
           <div className="mb-2 flex items-center gap-2">
             <Package size={16} />
-            Minecraft 贴图 · {files.length} 个文件
+            Minecraft 贴图 · {files.length} 个文件 ·{' '}
+            {formatBytes(files.reduce((sum, file) => sum + file.size, 0))}
           </div>
           <p className="text-xs text-muted-foreground">
             仅收录 assets 下各命名空间 textures 目录中的 PNG 和配套 .png.mcmeta。
           </p>
-          {snapshot.isError ? (
+          {snapshot.isLoading ? (
+            <p>正在核对修订…</p>
+          ) : reason ? (
+            <p className="mt-2 break-all text-destructive" role="alert">
+              {reason}
+            </p>
+          ) : snapshot.isError ? (
             <p role="alert">无法读取修订</p>
           ) : (
             <ul className="mt-2 max-h-60 overflow-auto">
@@ -241,10 +195,7 @@ function ReleaseForm({
             {error}
           </p>
         )}
-        <Button
-          disabled={busy || !files.length || !version.trim() || snapshot.isError}
-          type="submit"
-        >
+        <Button disabled={blocked} type="submit">
           {busy ? '正在发行…' : '确认发行'}
         </Button>
       </form>
@@ -255,11 +206,13 @@ function ReleaseForm({
 export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
   const client = useQueryClient()
   const [publishing, setPublishing] = useState(false)
-  const [managing, setManaging] = useState(false)
+  const [panel, setPanel] = useState<'keys' | 'gradle' | null>(null)
+  const [version, selectVersion] = useState('')
+  const admin = can(role, 'org.settings')
   const key = ['releases', org, repo]
   const query = useQuery({ queryKey: key, queryFn: () => api.releases(org, repo) })
   const items = query.data?.items ?? []
-  const current = items[0]
+  const current = items.find((item) => item.version === version) ?? items[0]
   const source = useQuery({
     queryKey: ['tree', org, repo, current?.revision],
     queryFn: () => api.tree(org, repo, current!.revision),
@@ -268,6 +221,7 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
   const images =
     source.data?.entries.filter((f) => /^assets\/[^/]+\/textures\/.+\.png$/.test(f.path)) ?? []
   function done() {
+    selectVersion('')
     setPublishing(false)
     void client.invalidateQueries({ queryKey: key })
     void client.invalidateQueries({ queryKey: ['org', org] })
@@ -283,10 +237,10 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {can(role, 'org.settings') && (
-            <Button size="sm" variant="outline" onClick={() => setManaging(true)}>
+          {admin && (
+            <Button size="sm" variant="outline" onClick={() => setPanel('keys')}>
               <KeyRound />
-              构建令牌
+              构建密钥
             </Button>
           )}
           {can(role, 'submission.review') && (
@@ -300,10 +254,25 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
       {query.isLoading ? (
         <p>正在读取发行版本…</p>
       ) : query.isError ? (
-        <p role="alert">无法读取发行记录</p>
+        <p role="alert">
+          无法读取发行记录{' '}
+          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
+            重试
+          </Button>
+        </p>
       ) : !current ? (
         <div className="ov-panel p-8 text-center text-sm text-muted-foreground">
-          {latest ? '尚未发行任何版本' : '请先上传贴图并通过审批，合并后即可发行。'}
+          <p>
+            {latest
+              ? '尚未发行任何版本，请从已合并的修订新建发行。'
+              : '请先上传贴图并通过审批，合并后即可发行。'}
+          </p>
+          <Link
+            className="mt-3 inline-block text-[var(--ide-link)]"
+            to={'/' + org + '/' + repo + '/assets' + (latest ? '?view=git' : '')}
+          >
+            {latest ? '检查修订记录' : '进入工作台'}
+          </Link>
         </div>
       ) : (
         <>
@@ -313,7 +282,7 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
               <strong className="text-base">{current.version}</strong>
               <span className="flex items-center gap-1 text-xs text-[var(--ide-success)]">
                 <CheckCircle2 size={14} />
-                最近发行
+                {current === items[0] ? '最近发行' : '历史版本'}
               </span>
               <span className="ml-auto text-xs text-muted-foreground">
                 <Link
@@ -327,6 +296,14 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 p-4">
+              {source.isError && (
+                <p role="alert">
+                  无法载入缩略图{' '}
+                  <Button size="sm" variant="outline" onClick={() => void source.refetch()}>
+                    重试
+                  </Button>
+                </p>
+              )}
               {images.slice(0, 10).map((f) => (
                 <Link
                   key={f.path}
@@ -337,6 +314,8 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
                     repo +
                     '/assets?rev=' +
                     current.revision +
+                    '&dir=' +
+                    encodeURIComponent(f.path.slice(0, f.path.lastIndexOf('/'))) +
                     '&file=' +
                     encodeURIComponent(f.path)
                   }
@@ -371,24 +350,45 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
                   <Copy />
                   复制版本锁
                 </Button>
-                <Button asChild size="sm">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void copy(location.origin + current.downloadPath)}
+                >
+                  <Copy />
+                  复制下载链接
+                </Button>
+                <Button asChild size="sm" variant="outline">
                   <a href={current.downloadPath} download>
                     <Download />
                     下载 ZIP
                   </a>
+                </Button>
+                <Button size="sm" onClick={() => setPanel('gradle')}>
+                  <Code2 />
+                  接入 Gradle
                 </Button>
               </div>
             </div>
           </div>
           {items.length > 1 && (
             <>
-              <h3 className="text-sm font-semibold">历史发行</h3>
+              <h3 className="text-sm font-semibold">全部版本 · {items.length}</h3>
               <ol className="ov-panel divide-y">
-                {items.slice(1).map((r) => (
+                {items.map((r) => (
                   <li key={r.version} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 basis-64 grow">
                       <div className="flex flex-wrap items-center gap-3 text-sm">
-                        <strong>{r.version}</strong>
+                        <button
+                          className="cursor-pointer font-semibold text-[var(--ide-link)] hover:underline"
+                          aria-pressed={current === r}
+                          onClick={() => selectVersion(r.version)}
+                        >
+                          {r.version}
+                        </button>
+                        {current === r && (
+                          <span className="text-xs text-muted-foreground">正在查看</span>
+                        )}
                         <Link
                           className="text-[var(--ide-link)]"
                           to={'/' + org + '/' + repo + '/assets?rev=' + r.revision}
@@ -403,7 +403,16 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
                         SHA-256 {r.sha256}
                       </p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={current === r}
+                        variant="outline"
+                        aria-label={'查看版本 ' + r.version}
+                        onClick={() => selectVersion(r.version)}
+                      >
+                        查看
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"
@@ -426,10 +435,18 @@ export function RepoReleases({ org, repo, role, latest, revisions }: Props) {
         </>
       )}
       <Dialog open={publishing} onOpenChange={setPublishing}>
-        {publishing && <ReleaseForm {...{ org, repo, latest, revisions, done }} />}
+        {publishing && <ReleaseForm {...{ org, repo, latest, revisions, done, items }} />}
       </Dialog>
-      <Dialog open={managing} onOpenChange={setManaging}>
-        {managing && <BuildTokens {...{ org, repo }} />}
+      <Dialog
+        open={panel !== null}
+        onOpenChange={(open) => {
+          if (!open) setPanel(null)
+        }}
+      >
+        {panel === 'keys' && <BuildTokens {...{ org, repo }} />}
+        {panel === 'gradle' && current && (
+          <GradleGuide release={current} manage={admin ? () => setPanel('keys') : undefined} />
+        )}
       </Dialog>
     </section>
   )

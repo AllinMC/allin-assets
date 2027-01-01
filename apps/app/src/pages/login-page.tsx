@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import {
@@ -33,6 +33,9 @@ type RegisterValues = z.infer<typeof registerSchema>
 /** 登录 / 注册页（IDE 外壳之外的单页） */
 export function LoginPage() {
   const navigate = useNavigate()
+  const from: unknown = useLocation().state?.from
+  const destination =
+    typeof from === 'string' && /^\/[a-z0-9-]/.test(from) && !from.includes('\\') ? from : '/'
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<'login' | 'register'>('login')
 
@@ -52,7 +55,7 @@ export function LoginPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['me'] })
       toast.success('登录成功')
-      navigate('/', { replace: true })
+      navigate(destination, { replace: true })
     },
     onError: (error: Error) => toast.error(error.message),
   })
@@ -65,7 +68,7 @@ export function LoginPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['me'] })
       toast.success('注册成功，已自动登录')
-      navigate('/', { replace: true })
+      navigate(destination, { replace: true })
     },
     onError: (error: Error) => {
       if (error instanceof ApiError && error.code === 'REGISTRATION_DISABLED') {
@@ -76,7 +79,7 @@ export function LoginPage() {
     },
   })
 
-  if (meQuery.isSuccess) return <Navigate to="/" replace />
+  if (meQuery.isSuccess) return <Navigate to={destination} replace />
 
   return (
     <div className="ide-login">
@@ -84,9 +87,12 @@ export function LoginPage() {
         <div className="ide-login-card relative overflow-hidden">
           <BorderBeam size={160} duration={12} colorFrom="#3871e1" colorTo="#71a1fe" />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-            <span className="ide-logo" style={{ width: 26, height: 26, fontSize: 13 }}>
-              A
-            </span>
+            <img
+              className="ide-logo"
+              src="/allin-assets.png"
+              alt=""
+              style={{ width: 38, height: 38 }}
+            />
             <div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>AllinAssets</div>
               <div className="ide-hint">集中式 · 多租户 · 可审计的游戏美术资产库</div>

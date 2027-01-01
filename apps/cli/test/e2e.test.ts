@@ -13,7 +13,7 @@ let baseUrl = ''
 let proc: ReturnType<typeof Bun.spawn> | undefined
 
 async function freePort(): Promise<number> {
-  const probe = Bun.serve({ port: 0, fetch: () => new Response('ok') })
+  const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response('ok') })
   const port = probe.port
   probe.stop(true)
   if (port === undefined) throw new Error('无法获取空闲端口')
@@ -74,10 +74,11 @@ describe('aa CLI 端到端全流程', () => {
     dir = mkdtempSync(join(tmpdir(), 'aa-e2e-'))
     homeDir = join(dir, 'aa-home')
     const port = await freePort()
-    baseUrl = `http://localhost:${port}`
+    baseUrl = `http://127.0.0.1:${port}`
     proc = Bun.spawn([process.execPath, 'run', serverEntry], {
       env: {
         ...process.env,
+        HOST: '127.0.0.1',
         PORT: String(port),
         DATABASE_PATH: join(dir, 'e2e.db'),
         STORAGE_ROOT: join(dir, 'storage'),

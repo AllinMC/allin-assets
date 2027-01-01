@@ -8,6 +8,8 @@
     "packages/*"
   ],
   "scripts": {
+    "build:web": "bun run --cwd apps/app build",
+    "test:web": "bun run build:web && bun run apps/server/test/web-smoke.ts",
     "dev:server": "bun run apps/server/src/index.ts",
     "test": "bun test",
     "lint": "eslint .",
@@ -21,6 +23,7 @@
     "@types/bun": "^1.4.5",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "playwright-core": "1.66.1",
     "prettier": "^3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "^8.76.0"

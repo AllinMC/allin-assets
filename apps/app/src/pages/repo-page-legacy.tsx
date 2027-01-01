@@ -1129,7 +1129,7 @@ export function RepoPage() {
           <aside className="ide-sidebar-float" role="dialog" aria-modal="true" aria-label="侧边栏">
             <div className="ide-sidebar-float-head">
               <span className="ide-brand">
-                <span className="ide-logo">A</span>
+                <img className="ide-logo" src="/allin-assets.png" alt="" />
                 <span className="ide-brand-text">AllinAssets</span>
               </span>
               <span className="ide-grow" />

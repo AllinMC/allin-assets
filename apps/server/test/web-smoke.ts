@@ -1,0 +1,157 @@
+/** bun run test:web 使用临时 SQLite、独立本地对象目录和生产构建，绝不连接外部服务。 */
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { rmSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { chromium, type Page } from 'playwright-core'
+import { zipSync } from 'fflate'
+import { createApp } from '../src/interfaces/http/app'
+import { patchPlatformSettings } from '../src/application/settings/settings'
+import { makeTestApp, postJson, signupAndLogin } from './helpers'
+
+const { db, sqlite, storage, storageRoot } = makeTestApp()
+const app = createApp(db, { storage, webRoot: resolve(import.meta.dir, '../../app/dist') })
+const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: app.fetch })
+const base = 'http://127.0.0.1:' + server.port
+const project = '/team/textures'
+const errors: string[] = []
+const password = crypto.randomUUID()
+async function login(page: Page, email: string, route: string) {
+  page.setDefaultTimeout(12000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(base + project + route)
+  await page.locator('#login-email').fill(email)
+  await page.locator('#login-password').fill(password)
+  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await page.waitForURL(base + project + route)
+}
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+async function exported(page: Page, name: string) {
+  const [download] = await Promise.all([page.waitForEvent('download'), button(page, name).click()])
+  assert.equal(download.suggestedFilename(), name)
+  return Bun.file(await download.path()).text()
+}
+
+try {
+  patchPlatformSettings(db, { registrationEnabled: true })
+  const cookie = await signupAndLogin(app, 'owner@example.com', password)
+  await signupAndLogin(app, 'artist@example.com', password)
+  for (const [path, body] of [
+    ['', { slug: 'team', name: '测试组织' }],
+    ['/team/members', { email: 'artist@example.com', role: 'artist' }],
+    ['/team/repos', { slug: 'textures', name: '测试贴图' }],
+  ] as const)
+    assert.ok((await postJson(app, '/api/v1/orgs' + path, body, { cookie })).ok)
+  const browser = await chromium.launch()
+  try {
+    const artist = await browser.newPage()
+    await login(artist, 'artist@example.com', '/staging')
+    const bytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    )
+    await artist.locator('.staging-subbar input[accept*="zip"]').setInputFiles({
+      name: 'sample.zip',
+      mimeType: 'application/zip',
+      buffer: Buffer.from(
+        zipSync({
+          'assets/test/textures/item.png': bytes,
+          'draft.bbmodel': new TextEncoder().encode('{"elements":"invalid"}'),
+        }),
+      ),
+    })
+    await artist.locator('.staging-file-card[title^="draft.bbmodel"]').click()
+    await artist.getByText('无法解析 bbmodel', { exact: false }).waitFor()
+    await button(artist, '提交审批').click()
+    await artist.locator('#staging-submit-title').fill('原稿和运行贴图')
+    await button(artist, '提交当前修改列表').click()
+    await artist.locator('#staging-submit-title').waitFor({ state: 'hidden' })
+    console.log('美术账号登录、深链返回、ZIP 暂存、异常预览和提交通过')
+    const lead = await browser.newPage()
+    await login(lead, 'owner@example.com', '')
+    await lead.locator('[aria-label="去评审 原稿和运行贴图"]').click()
+    await button(lead, '通过').click()
+    await button(lead, '确认通过').click()
+    await button(lead, '合并到主线').click()
+    await lead.getByRole('link', { name: '资源发行' }).click()
+    await button(lead, '新建发行').click()
+    await lead
+      .getByRole('dialog')
+      .getByText(/1 个文件/)
+      .waitFor()
+    await button(lead, '确认发行').click()
+    await button(lead, '接入 Gradle').click()
+    const lock = await exported(lead, 'allin-assets.properties')
+    assert.match(lock, /version=1\.0\.0\nrevision=1\n/)
+    assert.doesNotMatch(lock, /aar_|https?:/)
+    const script = await exported(lead, 'allin-assets.gradle')
+    assert.equal(
+      script,
+      await Bun.file(resolve(import.meta.dir, '../../app/src/lib/allin-assets.gradle')).text(),
+    )
+    await button(lead, '管理构建密钥').click()
+    await lead.locator('#token-name').fill('CI')
+    const [res] = await Promise.all([
+      lead.waitForResponse(
+        (r) => r.url().endsWith('/build-tokens') && r.request().method() === 'POST',
+      ),
+      button(lead, '创建密钥').click(),
+    ])
+    const { token } = await res.json()
+    await button(lead, '已保存密钥').waitFor()
+    assert.ok(token.startsWith('aar_') && !(await lead.content()).includes(token))
+    const api = '/api/v1/orgs/team/repos/textures'
+    const {
+      items: [release],
+    } = await (await app.request(api + '/releases', { headers: { cookie } })).json()
+    const get = () =>
+      fetch(base + release.downloadPath, { headers: { authorization: 'Bearer ' + token } })
+    const zip = await get()
+    assert.equal(zip.status, 200)
+    assert.ok(
+      lock.includes(
+        'sha256=' +
+          createHash('sha256')
+            .update(await zip.bytes())
+            .digest('hex'),
+      ),
+    )
+    await button(lead, '已保存密钥').click()
+    await button(lead, '刷新记录').click()
+    await lead.getByText(/最近请求 1.0.0/).waitFor()
+    await button(lead, '撤销 CI').click()
+    await button(lead, '确认撤销').click()
+    await button(lead, '撤销 CI').waitFor({ state: 'hidden' })
+    assert.equal((await get()).status, 404)
+    console.log('审核、合并、发行、下载脚本和锁、只读密钥下载与撤销通过')
+    await artist.goto(base + project + '?tab=releases')
+    await button(artist, '接入 Gradle').waitFor()
+    assert.equal(await button(artist, '构建密钥').count(), 0)
+    assert.equal(await button(artist, '新建发行').count(), 0)
+    for (const width of [1440, 1024, 900, 390]) {
+      await artist.setViewportSize({ width, height: 844 })
+      await button(artist, '接入 Gradle').click()
+      const dialog = artist.getByRole('dialog')
+      await button(artist, 'Groovy').click()
+      await dialog.getByText(/apply from:/).waitFor()
+      assert.ok(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        '弹窗溢出 ' + width,
+      )
+      assert.ok(
+        await artist.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        '页面溢出 ' + width,
+      )
+      await artist.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+    }
+    assert.deepEqual(errors, [])
+    console.log('美术权限、四种宽度和浏览器运行错误检查通过')
+  } finally {
+    await browser.close()
+  }
+} finally {
+  server.stop(true)
+  sqlite.close()
+  rmSync(storageRoot, { recursive: true, force: true })
+}

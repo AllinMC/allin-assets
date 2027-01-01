@@ -14,7 +14,7 @@ AllinAssets 是一个**集中式、多租户的游戏资产管理平台**：服�
 ## 2. 模块与依赖
 
 ```
-apps/server     Bun + Hono：HTTP API + 静态资源（用户端 / 管理端 SPA）
+apps/server     Bun + Hono：HTTP API + 静态资源（用户端 SPA，管理端界面规划在 M8）
 apps/app        用户端 SPA（React + Vite + Tailwind v4 + shadcn/ui + Magic UI）
 apps/admin      管理端 SPA（独立用户体系）
 apps/cli        CLI `aa`（TypeScript，bun build --compile 单文件）
@@ -237,7 +237,7 @@ flowchart LR
   end
   subgraph server["apps/server（Bun + Hono 单进程）"]
     API["/api/v1/* API"]
-    STATIC["/ 与 /admin 静态资源"]
+    STATIC["用户端工作台与版本化的 Vite 资源"]
     PIPE["认证 → org → 权限 → zod → handler"]
     DB[("bun:sqlite")]
     ST[("StorageDriver local / S3")]
@@ -326,4 +326,4 @@ AllinAssets/
 
 ## 仓库发行（ADR-0011）
 
-提交、评审与合并各使用独立的 SQLite immediate 写事务。发行只访问已合并修订的固定文件树。对象读取、摘要校验、生成和上传归档在发行事务外完成，随后在写事务内复查权限与唯一版本，写入 releases 和审计事件。build_tokens 只持有令牌摘要，下载时按组织、仓库、过期时间匹配，不进入用户身份解析。详见 [M7 发行规格](specs/m7-asset-releases.md)。
+提交、评审与合并各使用独立的 SQLite immediate 写事务。发行只访问已合并修订的固定文件树。对象读取、摘要校验、生成和上传归档在发行事务外完成，随后在写事务内复查权限与唯一版本，写入 releases 和审计事件。build_tokens 只持有令牌摘要，下载时按组织、仓库、过期时间匹配，不进入用户身份解析。开始下发归档前复查机器凭据并更新最近请求版本及时间。浏览器预检和服务端复用 protocol 中的贴图筛选规则，文件内容只由服务端核验。工作台导出可审阅的 Gradle 脚本和无凭据版本锁。详见 [M7 发行规格](specs/m7-asset-releases.md)。

@@ -99,9 +99,11 @@
 | --- | --- | --- |
 | GET | `/releases` | 按发行时间倒序返回 items，包含 version、revision、recipe、files、size、sha256、group、artifact、downloadPath、createdBy、createdAt |
 | POST | `/releases` | 传入 `{"revision":1,"version":"1.0.0"}`，成功返回 201 和 release。重复版本 409，修订不存在 404，配额不足或无权 403，校验失败 422 |
-| GET | `/build-tokens` | 返回构建令牌元数据，不包含令牌或摘要 |
+| GET | `/build-tokens` | 返回 id、name、createdAt、createdBy、expiresAt、lastUsedAt 和 lastVersion，不包含令牌或摘要 |
 | POST | `/build-tokens` | 传入 `{"name":"forge-ci","days":30}`，201 返回元数据及一次性展示的 token |
 | DELETE | `/build-tokens/{id}` | 撤销当前仓库的构建令牌 |
 | GET / HEAD | `/maven/top/wcpe/allinassets/{org}/{repo}/{version}/{repo}-{version}.zip` | 读取已发行 ZIP，支持本仓库构建令牌的 Bearer 认证。Maven 坐标为 `top.wcpe.allinassets.{org}:{repo}:{version}@zip` |
+
+lastUsedAt 和 lastVersion 初始为 null。服务打开归档后、开始响应 GET 前再次检查有效期与撤销状态并记录时间和版本。记录表示允许下载，不能证明客户端已收全字节。HEAD、无效路径、用户会话及命中本地缓存均不更新构建密钥记录。显式 Bearer 凭据无效时不回退到 Cookie。个人令牌与构建令牌的签发响应均设置 `Cache-Control: no-store`。
 
 下载时使用发行记录返回的完整 downloadPath。Gradle 仓库根为该仓库 API 地址加 `/maven/`，配置 `metadataSources { artifact() }`。服务不提供 POM、版本范围解析或任意 Maven 写入。消费端核对锁定的 ZIP SHA-256。

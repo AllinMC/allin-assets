@@ -105,7 +105,23 @@ it('只读令牌只可下载所属仓库的发行文件，可撤销并按期失�
   const first = await create()
   const auth = (token: string) => ({ authorization: 'Bearer ' + token })
   const headers = auth(first.token)
+  async function usage() {
+    const res = await app.request(tokens, { headers: { cookie: owner } })
+    return (
+      (await res.json()) as { items: { lastUsedAt: string | null; lastVersion: string | null }[] }
+    ).items[0]!
+  }
+  expect((await usage()).lastUsedAt).toBeNull()
+  expect((await app.request(item.downloadPath + '.sha1', { headers })).status).toBe(404)
+  expect((await app.request(item.downloadPath, { headers, method: 'HEAD' })).status).toBe(200)
+  expect((await usage()).lastUsedAt).toBeNull()
   expect((await app.request(item.downloadPath, { headers })).status).toBe(200)
+  expect((await usage()).lastUsedAt).toBeTruthy()
+  expect((await usage()).lastVersion).toBe('1.2.3')
+  expect((await postJson(app, tokens, body, { ...headers, cookie: owner })).status).toBe(401)
+  expect(
+    (await app.request(path + '/tree', { headers: { ...headers, cookie: owner } })).status,
+  ).toBe(401)
   expect(
     (
       await app.request(item.downloadPath.replace('/repos/portraits/', '/repos/second/'), {

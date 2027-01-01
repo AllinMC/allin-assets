@@ -288,7 +288,14 @@ export function AppShell() {
 
   const notAuthed =
     meQuery.isError && meQuery.error instanceof ApiError && meQuery.error.status === 401
-  if (notAuthed) return <Navigate to="/login" replace />
+  if (notAuthed)
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: location.pathname + location.search + location.hash }}
+        replace
+      />
+    )
 
   async function handleLogout() {
     try {
@@ -346,7 +353,7 @@ export function AppShell() {
           left={
             <>
               <Link to="/" className="ide-brand" aria-label="返回概览">
-                <span className="ide-logo">A</span>
+                <img className="ide-logo" src="/allin-assets.png" alt="" />
                 <span className="ide-brand-text">AllinAssets</span>
               </Link>
               <span className="ide-tb-div ide-hide-mobile" />
@@ -554,7 +561,7 @@ export function AppShell() {
           title={sidebarOpen ? '收起侧边栏 (Ctrl B)' : '展开侧边栏 (Ctrl B)'}
         >
           <span className="ds-logo-mark">
-            <span className="ide-logo">A</span>
+            <img className="ide-logo" src="/allin-assets.png" alt="" />
           </span>
           <span className="ds-logo-toggle">
             {sidebarOpen ? <PanelLeftClose size={17} /> : <PanelLeft size={17} />}

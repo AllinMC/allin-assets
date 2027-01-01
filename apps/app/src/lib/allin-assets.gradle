@@ -1,0 +1,87 @@
+// 将本文件和 allin-assets.properties 放在 Java 模块根目录，应用 java 插件后从本地引入。
+import java.security.MessageDigest
+import org.gradle.api.credentials.HttpHeaderCredentials
+import org.gradle.authentication.http.HttpHeaderAuthentication
+
+abstract class SyncAllinAssets extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getArchiveFile()
+    @Input abstract Property<String> getExpectedSha256()
+    @OutputDirectory abstract DirectoryProperty getTargetDirectory()
+    @Inject abstract ArchiveOperations getArchives()
+    @Inject abstract FileSystemOperations getFileOps()
+
+    @TaskAction void syncTextures() {
+        def zip = archiveFile.get().asFile
+        def digest = MessageDigest.getInstance("SHA-256")
+        zip.eachByte(65536) { buffer, length -> digest.update(buffer, 0, length) }
+        if (digest.digest().encodeHex().toString() != expectedSha256.get()) {
+            throw new GradleException("AllinAssets ZIP 的 SHA-256 与锁文件不一致")
+        }
+        def tree = archives.zipTree(zip)
+        fileOps.sync {
+            from(tree) { include "assets/*/textures/**/*.png", "assets/*/textures/**/*.png.mcmeta" }
+            into targetDirectory
+            includeEmptyDirs = false
+        }
+    }
+}
+
+def pin = new Properties()
+file("allin-assets.properties").withInputStream { pin.load(it) }
+def groupId = pin.getProperty("group", "")
+def artifactId = pin.getProperty("artifact", "")
+def release = pin.getProperty("version", "")
+if (!(groupId ==~ /top\.wcpe\.allinassets\.[a-z0-9][a-z0-9-]{1,31}/) ||
+    !(artifactId ==~ /[a-z0-9][a-z0-9-]{1,31}/) ||
+    !(release ==~ /(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}/) ||
+    pin.recipe != "minecraft-textures-v1" || !(pin.sha256 ==~ /[0-9a-f]{64}/)) {
+    throw new GradleException("请重新导出 AllinAssets 版本锁")
+}
+def origin = providers.environmentVariable("ALLIN_ASSETS_URL").orNull
+def secret = providers.environmentVariable("ALLIN_ASSETS_TOKEN").orNull
+if (!origin || (!gradle.startParameter.offline && !secret?.startsWith("aar_"))) {
+    throw new GradleException("需要 ALLIN_ASSETS_URL 和仓库只读密钥 ALLIN_ASSETS_TOKEN")
+}
+def endpoint = new URI(origin)
+def local = endpoint.scheme == "http" && endpoint.host in ["localhost", "127.0.0.1", "[::1]"]
+if ((!local && endpoint.scheme != "https") || !endpoint.host || endpoint.rawUserInfo != null ||
+    !(endpoint.path in ["", "/"]) || endpoint.query != null || endpoint.fragment != null) {
+    throw new GradleException("只接受 HTTPS 服务根地址或本机回环地址")
+}
+def orgSlug = groupId.tokenize(".").last()
+def repoUri = endpoint.resolve("/api/v1/orgs/" + orgSlug + "/repos/" + artifactId + "/maven/")
+repositories.exclusiveContent {
+    forRepository {
+        project.repositories.maven {
+            name = "AllinAssets"
+            url = repoUri
+            allowInsecureProtocol = local
+            metadataSources { artifact() }
+            if (secret) {
+                credentials(HttpHeaderCredentials) {
+                    name = "Authorization"
+                    value = "Bearer " + secret
+                }
+                authentication { header(HttpHeaderAuthentication) }
+            }
+        }
+    }
+    filter { includeModule(groupId, artifactId) }
+}
+def bundle = configurations.create("allinAssetZip") {
+    canBeConsumed = false
+    canBeResolved = true
+    transitive = false
+}
+dependencies.add(bundle.name, groupId + ":" + artifactId + ":" + release + "@zip")
+def syncAssets = tasks.register("syncAllinAssets", SyncAllinAssets) {
+    group = "build"
+    description = "校验固定版本的 AllinAssets 归档并同步运行贴图"
+    archiveFile.set(layout.file(bundle.elements.map { it.iterator().next().asFile }))
+    expectedSha256.set(pin.sha256)
+    targetDirectory.set(layout.buildDirectory.dir("generated/allin-assets"))
+}
+plugins.withId("java") {
+    sourceSets.main.resources.srcDir(syncAssets)
+}
