@@ -505,6 +505,14 @@ try {
       const dialog = artist.getByRole('dialog')
       await button(artist, 'Groovy').click()
       await dialog.getByText(/apply from:/).waitFor()
+      await button(artist, '二进制插件').click()
+      await dialog.getByText(/id 'top\.wcpe\.allinassets' version/).waitFor()
+      assert.equal(await button(artist, 'allin-assets.gradle').count(), 0)
+      await button(artist, 'Kotlin DSL').click()
+      await dialog.getByText(/id\("top\.wcpe\.allinassets"\) version/).waitFor()
+      await assertModal(artist)
+      await button(artist, '本地脚本').click()
+      await dialog.getByText(/apply\(from/).waitFor()
       await assertModal(artist)
       assert.ok(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),

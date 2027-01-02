@@ -45,6 +45,7 @@ function Snippet({ value }: { value: string }) {
 
 export function GradleGuide({ release, manage }: { release: ReleaseInfo; manage?: () => void }) {
   const [kotlin, setKotlin] = useState(true)
+  const [plugin, setPlugin] = useState(false)
   const [expanded, expand] = useState(false)
   const [selected, setSelected] = useState<Record<string, string>>({})
   const org = release.group.split('.').at(-1)!
@@ -171,12 +172,29 @@ export function GradleGuide({ release, manage }: { release: ReleaseInfo; manage?
         )}
       </div>
       <div className="grid min-w-0 gap-2">
-        <strong>1 · 保存到同一个 Java 模块根目录</strong>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong>1 · 保存到模块根目录</strong>
+          <div className="flex gap-1" role="group" aria-label="接入方式">
+            {[false, true].map((value) => (
+              <Button
+                key={String(value)}
+                size="sm"
+                variant={value === plugin ? 'secondary' : 'ghost'}
+                aria-pressed={value === plugin}
+                onClick={() => setPlugin(value)}
+              >
+                {value ? '二进制插件' : '本地脚本'}
+              </Button>
+            ))}
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => save('allin-assets.gradle', script)}>
-            <Download />
-            allin-assets.gradle
-          </Button>
+          {!plugin && (
+            <Button size="sm" variant="outline" onClick={() => save('allin-assets.gradle', script)}>
+              <Download />
+              allin-assets.gradle
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -188,7 +206,9 @@ export function GradleGuide({ release, manage }: { release: ReleaseInfo; manage?
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          先审阅脚本再提交，升级和回退只需替换版本锁。已有项目请按自身资源集配置接入。
+          {plugin
+            ? '请先在 pluginManagement 中配置已安装插件的 Maven 仓库。已有项目移除旧脚本引用，保留版本锁和密钥配置。'
+            : '先审阅脚本再提交，升级和回退只需替换版本锁。已有项目请按自身资源集配置接入。'}
         </p>
         <details className="min-w-0 text-xs">
           <summary className="cursor-pointer text-[var(--ide-link)]">查看版本锁与 SHA-256</summary>
@@ -197,7 +217,7 @@ export function GradleGuide({ release, manage }: { release: ReleaseInfo; manage?
       </div>
       <div className="grid min-w-0 gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong>2 · 在 Java 插件之后引入脚本</strong>
+          <strong>2 · {plugin ? '加入 plugins 块' : '在 Java 插件之后引入脚本'}</strong>
           <div className="flex gap-1">
             {[true, false].map((k) => (
               <Button
@@ -217,7 +237,13 @@ export function GradleGuide({ release, manage }: { release: ReleaseInfo; manage?
         </p>
         <Snippet
           value={
-            kotlin ? 'apply(from = "allin-assets.gradle")' : 'apply from: "allin-assets.gradle"'
+            plugin
+              ? kotlin
+                ? 'id("top.wcpe.allinassets") version "0.1.0"'
+                : "id 'top.wcpe.allinassets' version '0.1.0'"
+              : kotlin
+                ? 'apply(from = "allin-assets.gradle")'
+                : 'apply from: "allin-assets.gradle"'
           }
         />
       </div>
@@ -249,8 +275,8 @@ export function GradleGuide({ release, manage }: { release: ReleaseInfo; manage?
         <strong>4 · 验证并打包</strong>
         <Snippet value="./gradlew syncAllinAssets jar" />
         <p className="text-xs text-muted-foreground">
-          脚本使用项目级 Maven 仓库，校验 ZIP 并逐文件验证后将资源加入 Java
-          主资源集。正式构建可离线复用已缓存的版本。
+          默认校验 ZIP 和逐文件摘要后加入 Java 主资源集。离线构建用
+          --offline，保留服务地址并确保本地已有对应缓存。
         </p>
       </div>
     </DialogContent>

@@ -1,0 +1,43 @@
+name: Gradle plugin
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'integrations/gradle-plugin/**'
+      - 'packages/protocol/src/release/**'
+      - 'apps/app/src/lib/allin-assets.gradle'
+      - '.github/workflows/gradle-plugin.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'integrations/gradle-plugin/**'
+      - 'packages/protocol/src/release/**'
+      - 'apps/app/src/lib/allin-assets.gradle'
+      - '.github/workflows/gradle-plugin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    name: Gradle TestKit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          gradle-version: '8.14.9'
+          cache-disabled: true
+          add-job-summary: never
+          build-scan-publish: false
+      - name: Check plugin and resolve both markers in temporary projects
+        run: gradle -p integrations/gradle-plugin --no-daemon --max-workers=2 check > /dev/null 2>&1
