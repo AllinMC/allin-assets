@@ -1,0 +1,13 @@
+{
+  "name": "@allin-assets/blockbench",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/index.ts --target=browser --format=iife --minify --outfile=dist/allin_assets.js"
+  },
+  "dependencies": {
+    "@allin-assets/api-client": "workspace:*",
+    "@allin-assets/protocol": "workspace:*"
+  }
+}

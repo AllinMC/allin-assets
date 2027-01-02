@@ -74,6 +74,10 @@ HOST=127.0.0.1 bun run apps/server/src/index.ts
 
 访问 `http://127.0.0.1:3000` 即可打开工作台。需要前端热更新时在另一个终端执行 `cd apps/app && bun run dev`。开发代理默认连接本机 3000 端口。账号和管理员初始化见 [运维说明](docs/OPERATIONS.md)。
 
+### Blockbench 桌面插件
+
+[安装与使用指南](integrations/blockbench/README.md) · [工作规格](docs/specs/m10-blockbench.md)。从本仓库运行 `bun run build:blockbench`，在 Blockbench 加载生成的 `allin_assets.js`。在「文件 → AllinAssets · 仓库模型」登录个人账号，打开 BBModel 或模型 JSON。编辑自动同步到个人暂存，审批和合并留在工作台。
+
 ### 发行与 Gradle 构建
 
 在仓库「资源发行」选择版本，点「接入 Gradle」，可添加多个仓库并分别选版本，再下载项目脚本与版本锁。脚本使用 Gradle 自带的 Maven 仓库与请求头鉴权，支持 Kotlin DSL 和 Groovy。仓库管理员可在「构建密钥」为各环境分配独立只读密钥，查看最近请求和撤销访问。详见 [操作步骤与回退](docs/specs/m7-asset-releases.md)。
