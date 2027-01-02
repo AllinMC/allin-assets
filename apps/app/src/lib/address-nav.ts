@@ -40,7 +40,7 @@ export function parseRepoAddress(
         pathPart = url.pathname
         queryDir = url.searchParams.get('dir') ?? ''
       } else if (input.startsWith('/') || input.startsWith('?')) {
-        const url = new URL(input, 'http://address.local')
+        const url = new URL(input, 'https://example.invalid')
         pathPart = url.pathname
         queryDir = url.searchParams.get('dir') ?? ''
       } else if (input.includes('?')) {

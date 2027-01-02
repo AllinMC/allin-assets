@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 export function FontPreview({ url }: { url: string }) {
-  const [text, setText] = useState('林缘初守 · 英灵图鉴\nAllinGame 0123456789')
+  const [text, setText] = useState('字体预览 · 字形示例\nAllinAssets 0123456789')
   const [size, setSize] = useState(26)
   const family = 'allin' + useId().replace(/\W/g, '')
   const [status, setStatus] = useState('正在加载字体…')

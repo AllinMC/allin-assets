@@ -497,7 +497,7 @@ function Composer({
             <input
               value={spec.name}
               onChange={(e) => update({ name: e.target.value })}
-              placeholder="例如 S1 完整资源包"
+              placeholder="例如 完整资源包"
             />
           </label>
           <label>
