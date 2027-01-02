@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { AppDb } from '../../infrastructure/db/client'
-import { objects } from '../../infrastructure/db/schema'
+import { objects, drafts } from '../../infrastructure/db/schema'
 import { exceedsObjectSizeQuota, exceedsStorageQuota } from '../../domain/org/quota'
 
 export type ObjectRow = typeof objects.$inferSelect
@@ -39,7 +39,13 @@ export function getOrgObjectStats(db: AppDb, orgId: string): OrgObjectStats {
     .from(objects)
     .where(eq(objects.orgId, orgId))
     .get()
-  return { storageUsed: row?.total ?? 0, objectCount: row?.count ?? 0 }
+  const privateBytes =
+    db
+      .select({ bytes: sql<number>`coalesce(sum(${drafts.size}),0)` })
+      .from(drafts)
+      .where(eq(drafts.orgId, orgId))
+      .get()?.bytes ?? 0
+  return { storageUsed: (row?.total ?? 0) + privateBytes, objectCount: row?.count ?? 0 }
 }
 
 /** 组织已用容量 = 组织内对象大小之和 */

@@ -109,3 +109,21 @@ POST /releases 可额外传入 rules 数组。每条包含 from、to、include �
 lastUsedAt 和 lastVersion 初始为 null。服务打开归档后、开始响应 GET 前再次检查有效期与撤销状态并记录时间和版本。记录表示允许下载，不能证明客户端已收全字节。HEAD、无效路径、用户会话及命中本地缓存均不更新构建密钥记录。显式 Bearer 凭据无效时不回退到 Cookie。个人令牌与构建令牌的签发响应均设置 `Cache-Control: no-store`。
 
 下载时使用发行记录返回的完整 downloadPath。Gradle 仓库根为该仓库 API 地址加 `/maven/`，配置 `metadataSources { artifact() }`。服务不提供 POM、版本范围解析或任意 Maven 写入。消费端核对锁定的 ZIP SHA-256。
+
+## M7 个人暂存与成品
+
+以下路径相对于 `/api/v1/orgs/:org`。个人暂存要求仓库写权限，仅当前账号能访问自己的文件。编排和归档写入需要评审权限。读取成品需仓库读权限。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | `/drafts` | 本人各仓库的待提交数、修改时间和最近模型入口 |
+| GET | `/repos/:repo/draft` | 当前账号与仓库的 key 和草稿清单，未保存时 draft 为空 |
+| PUT | `/repos/:repo/draft` | 以 version 检查并发，writeId 用于最近一次请求的幂等重试 |
+| GET | `/repos/:repo/draft/files/:id` | 只读取当前快照引用的私有文件 |
+| GET | `/products` | 当前组织的成品、编排及历史版本 |
+| POST | `/products/preview` | 对 ProductSpec 执行文件预检，返回每条规则的命中数与文件去向 |
+| PUT | `/products` | 保存 spec 与 revision，新建时 revision 传 0 |
+| POST | `/products/:slug/versions` | 传入 revision 和三段式 version 生成不可变归档 |
+| GET | `/products/:slug/versions/:version/download` | 下载指定 ZIP，ETag 为归档摘要 |
+
+`X-Draft-Bytes` 指定暂存请求开头 JSON 清单的 UTF-8 字节数，后面按行顺序连续发送没有 blob 标识的文件内容。blob 只能引用同一账号同一仓库当前版本的内容。清单最多 16 MiB，文件总量最多 1 GiB 和 32768 条，仍受请求大小和组织配额限制。冲突返回 409。编排最多 64 条映射，归档最多 32768 个素材和 1 GiB 源文件。数据结构见 [workspace.ts](../packages/protocol/src/workspace.ts)。

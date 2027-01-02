@@ -161,6 +161,13 @@ function TextEditor({
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [text, saved])
+  const sync = useRef(commit)
+  sync.current = commit
+  useEffect(() => {
+    if (!/\.bbmodel$/i.test(path) || saved === undefined || saved === text) return
+    const id = setTimeout(() => sync.current(), 800)
+    return () => clearTimeout(id)
+  }, [path, saved, text])
   if (saved === undefined) return <div className="studio-hint">{error || '读取中…'}</div>
   return (
     <div className="studio-content" data-unsaved={saved !== text}>
@@ -218,7 +225,7 @@ function TextEditor({
       />
       <div className="studio-hint">
         UTF-8 · {text.split('\n').length} 行 · Ctrl S 暂存 ·
-        暂存后保存在当前浏览器，合并审批后更新主线。
+        暂存后自动同步到个人账号，合并审批后更新主线。
       </div>
     </div>
   )
@@ -229,11 +236,13 @@ export function AssetEditor({
   repo,
   entry,
   writable,
+  startEditing = false,
   children,
 }: {
   org: string
   repo: string
   entry: TreeEntry
+  startEditing?: boolean
   writable: boolean
   children: ReactNode
 }) {
@@ -248,7 +257,7 @@ export function AssetEditor({
   const isText = isTextPath(path) || kind === 'model'
   const picture = /\.(png|jpe?g|webp|bmp)$/i.test(path)
   const container = useRef<HTMLDivElement>(null)
-  const [visual, setVisual] = useState(false)
+  const [visual, setVisual] = useState(startEditing && kind === 'model')
   const [editing, setEditing] = useState(false)
   const [opened, setOpened] = useState(false)
   const [last, setLast] = useState('')
@@ -258,12 +267,16 @@ export function AssetEditor({
   const current = state.batches
     .find((b) => b.id === state.activeBatchId)
     ?.rows.find((r) => r.path === path)
+  const expected = useRef<File | undefined>(current?.file)
   const save: Save = (target, blob) => {
+    if (kind === 'model' && expected.current !== current?.file)
+      throw Error('暂存模型已变动，请下载当前模型后重新打开')
     if (readOnly) throw Error('此视图只读')
     const file = new File([blob], target.split('/').pop()!, { type: blob.type })
     staging.edit(org + '/' + repo, target, file, target === path ? sha256 : null)
+    if (kind === 'model') expected.current = file
     setLast(target)
-    toast.success('已保存到暂存区，提交审批后才会更新主线')
+    if (kind !== 'model') toast.success('已加入暂存区，提交审批后才会更新主线')
   }
   const copy = (blob: Blob) => {
     try {
@@ -286,6 +299,7 @@ export function AssetEditor({
             onClick={() => {
               const el = container.current?.querySelector('[data-unsaved=true]')
               if (el && !window.confirm('切换编辑模式将丢弃未暂存的修改，确认继续？')) return
+              expected.current = current?.file
               setOpened(false)
               setEditing(false)
               setVisual(!visual)
@@ -392,7 +406,6 @@ export function StagedRig({ row, scope }: { row: StagedAsset; scope: string }) {
             const file = new File([blob], row.file.name, { type: 'application/json' })
             staging.replaceFile(scope, row.id, file, expected.current)
             expected.current = file
-            toast.success('已更新暂存模型')
           }}
         />
       </Suspense>

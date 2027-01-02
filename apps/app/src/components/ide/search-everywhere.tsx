@@ -217,6 +217,15 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
           run: () => navigate(repoHref({ view: 'review' })),
         },
         {
+          key: 'action:products',
+          group: '操作',
+          title: '成品编排与目录打包',
+          subtitle: '当前仓库',
+          icon: <FolderGit2 size={13} />,
+          keywords: 'package zip 交付 资源包 下载',
+          run: () => navigate('/' + org + '/' + repo + '?tab=products'),
+        },
+        {
           key: 'action:releases',
           group: '操作',
           title: '打开资源发行与 Gradle 接入',
@@ -266,10 +275,10 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
       {
         key: 'action:orgs',
         group: '操作',
-        title: '打开：概览',
+        title: '我的资源包与暂存',
         icon: <LayoutGrid size={13} />,
-        keywords: 'orgs home 组织总览 概览 首页',
-        run: () => navigate('/'),
+        keywords: 'orgs home 组织总览 概览 首页 package 下载 成品',
+        run: () => navigate(org ? '/' + org : '/'),
       },
       {
         key: 'action:theme-light',

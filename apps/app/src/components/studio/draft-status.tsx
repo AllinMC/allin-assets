@@ -1,5 +1,5 @@
 import { staging } from '@/lib/staging'
-import { CloudOff, HardDrive, LoaderCircle, RefreshCw } from 'lucide-react'
+import { CloudOff, CloudCheck, LoaderCircle, RefreshCw } from 'lucide-react'
 import { retryDraft, useDraftStatus } from '@/lib/draft-session'
 export function DraftStatus() {
   const session = useDraftStatus()
@@ -10,7 +10,7 @@ export function DraftStatus() {
       className={'draft-status ' + (session.error ? 'error' : '')}
       role="status"
       data-status={session.status}
-      title={session.error ?? '保存在当前浏览器，按账号和仓库隔离。清除网站数据会移除本地草稿。'}
+      title={session.error ?? '仅自己可见。换浏览器或入口登录同一账号即可继续编辑。'}
     >
       {session.error ? (
         <>
@@ -44,12 +44,12 @@ export function DraftStatus() {
       ) : busy ? (
         <>
           <LoaderCircle size={14} className="animate-spin" />
-          保存中…
+          正在同步…
         </>
       ) : (
         <>
-          <HardDrive size={14} />
-          已保存到此浏览器
+          <CloudCheck size={14} />
+          已同步到服务器
         </>
       )}
     </span>

@@ -334,3 +334,10 @@ export const api = {
   releaseLock: (org: string, repo: string, id: string) =>
     request<{ ok: true }>(`/orgs/${org}/repos/${repo}/locks/${id}`, { method: 'DELETE' }),
 }
+export type {
+  DraftManifest,
+  Product,
+  ProductSpec,
+  ProductVersion,
+  ProductPreview,
+} from '@allin-assets/protocol'

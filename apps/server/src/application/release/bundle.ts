@@ -6,7 +6,13 @@ import type { AppDb } from '../../infrastructure/db/client'
 import { getObjectRecord } from '../object/object'
 
 /** fflate 回调是同步的。每推送一块便让消费方排空输出，避免将整个仓库装入内存。 */
-async function* encode(db: AppDb, storage: StorageDriver, orgId: string, files: PlannedFile[]) {
+async function* encode(
+  db: AppDb,
+  storage: StorageDriver,
+  orgId: string,
+  files: PlannedFile[],
+  pack?: { pack_format: number; description: string },
+) {
   const chunks: Uint8Array[] = []
   const zip = new Zip((error, data) => {
     if (error) throw error
@@ -23,7 +29,8 @@ async function* encode(db: AppDb, storage: StorageDriver, orgId: string, files: 
       recipe: BUNDLE,
       files: files.map(({ path, sha256, size }) => ({ path, sha256, size })),
     }
-    entry('META-INF/allin-assets.json').push(strToU8(JSON.stringify(manifest) + '\n'), true)
+    if (pack) entry('pack.mcmeta').push(strToU8(JSON.stringify({ pack }) + '\n'), true)
+    else entry('META-INF/allin-assets.json').push(strToU8(JSON.stringify(manifest) + '\n'), true)
     yield* chunks.splice(0)
     for (const file of files) {
       const record = getObjectRecord(db, orgId, file.sha256)

@@ -194,3 +194,42 @@ export const buildTokens = sqliteTable('build_tokens', {
   createdBy: text('created_by').notNull(),
   createdAt: text('created_at').notNull(),
 })
+
+export const drafts = sqliteTable(
+  'workspace_drafts',
+  {
+    orgId: text('org_id').notNull(),
+    repoId: text('repo_id').notNull(),
+    userId: text('user_id').notNull(),
+    version: integer('version').notNull(),
+    size: integer('size').notNull(),
+    manifest: text('manifest').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.repoId, t.userId] })],
+)
+export const products = sqliteTable(
+  'delivery_products',
+  {
+    orgId: text('org_id').notNull(),
+    slug: text('slug').notNull(),
+    spec: text('spec').notNull(),
+    revision: integer('revision').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.slug] })],
+)
+export const archives = sqliteTable(
+  'delivery_archives',
+  {
+    orgId: text('org_id').notNull(),
+    slug: text('slug').notNull(),
+    spec: text('spec').notNull(),
+    version: text('version').notNull(),
+    sha256: text('sha256').notNull(),
+    size: integer('size').notNull(),
+    files: integer('files').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.slug, t.version] })],
+)

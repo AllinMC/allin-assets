@@ -1,3 +1,4 @@
+import { ProductHub, MyDrafts } from '@/components/studio/products'
 import { ReleaseFeed } from '../components/studio/release-feed'
 import { DockPane } from '../components/studio/workbench'
 import { useQuery } from '@tanstack/react-query'
@@ -200,14 +201,14 @@ export function OrgHomePage() {
                 className={`gh-org-tab${tab === 'overview' ? ' on' : ''}`}
                 aria-current={tab === 'overview' ? 'page' : undefined}
               >
-                概览
+                资源包
               </Link>
               <Link
                 to={`/${org}?tab=repositories`}
                 className={`gh-org-tab${tab === 'repositories' ? ' on' : ''}`}
                 aria-current={tab === 'repositories' ? 'page' : undefined}
               >
-                仓库 <span>{repos.length}</span>
+                素材仓库 <span>{repos.length}</span>
               </Link>
               <Link
                 to={`/${org}?tab=people`}
@@ -385,7 +386,13 @@ export function OrgHomePage() {
           ) : (
             <div className="gh-org-layout">
               <div className="gh-org-main">
-                {tab === 'overview' && <ReleaseFeed org={org} repos={repos} />}
+                {tab === 'overview' && (
+                  <>
+                    <ProductHub org={org} role={role} key={org} />
+                    <MyDrafts org={org} repos={repos} />
+                    <ReleaseFeed org={org} repos={repos} />
+                  </>
+                )}
 
                 {tab === 'repositories' && (
                   <BlurFade delay={0.06}>

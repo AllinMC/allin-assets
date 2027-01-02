@@ -1,7 +1,7 @@
 import { endSessions, saveDraft, selectSession } from './draft-session'
 import { useSyncExternalStore } from 'react'
 
-/** 暂存区里的单个待提交素材（由 IndexedDB 保存文件和元数据） */
+/** 暂存区里的单个待提交素材（按账号和仓库在服务端保存） */
 export interface StagedAsset {
   id: string
   file: File
@@ -260,7 +260,7 @@ export const staging = {
     })
     return moving.length
   },
-  /** 退出时仅释放内存会话。当前浏览器的草稿保留在对应账号下 */
+  /** 退出时仅释放内存会话。服务器保留该账号的草稿 */
   clearAll: () => {
     endSessions()
     scopes.clear()

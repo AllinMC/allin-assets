@@ -212,7 +212,7 @@ export function Workbench({
     if (pos === 'left') ref.current.onLeft()
     setDrag('')
   }, [])
-  const { pathname, search } = useLocation()
+  const { pathname, search, state: routeState } = useLocation()
   useEffect(() => {
     function checkLeave(event: MouseEvent) {
       if (
@@ -243,8 +243,8 @@ export function Workbench({
     return () => document.removeEventListener('click', checkLeave, true)
   }, [pathname])
   useLayoutEffect(() => {
-    focus('main')
-  }, [pathname, search, focus])
+    if (!routeState?.openingDocument) focus('main')
+  }, [pathname, search, focus, routeState])
   useEffect(() => {
     try {
       const zones = Object.fromEntries(

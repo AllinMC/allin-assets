@@ -47,8 +47,8 @@ export function ReleaseFeed({ org, repos }: { org: string; repos: Repo[] }) {
   return (
     <section className="wb-feed">
       <header>
-        <h2>仓库动态</h2>
-        <span>按最近发行排序</span>
+        <h2>素材来源</h2>
+        <span>按仓库维护，成品在上方统一下载</span>
       </header>
       <div className="wb-feed-grid">
         {sorted.map(({ repo, latest, query }) => {
@@ -93,14 +93,14 @@ export function ReleaseFeed({ org, repos }: { org: string; repos: Repo[] }) {
               <footer>
                 <Link to={base + '/assets'}>
                   <FolderOpen />
-                  工作台
+                  浏览素材
                 </Link>
                 <Link to={base + '/staging'}>
                   <Archive />
                   暂存区
                 </Link>
                 <Link to={base + '?tab=releases'}>
-                  发行
+                  单仓发行
                   <ArrowUpRight />
                 </Link>
               </footer>

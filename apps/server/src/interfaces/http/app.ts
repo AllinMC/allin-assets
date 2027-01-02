@@ -1,3 +1,5 @@
+import { draftRoutes } from './routes/drafts'
+import { productRoutes } from './routes/products'
 import { mountUserWeb } from './web'
 import { Hono } from 'hono'
 import type { AppDb } from '../../infrastructure/db/client'
@@ -28,6 +30,8 @@ export function createApp(db: AppDb, deps: AppDeps) {
   app.route('/api/v1/orgs', orgRoutes(db))
   app.route('/api/v1/orgs', repoRoutes(db))
   app.route('/api/v1/orgs', revisionRoutes(db))
+  app.route('/api/v1/orgs', draftRoutes(db, deps.storage))
+  app.route('/api/v1/orgs', productRoutes(db, deps.storage))
   app.route('/api/v1/orgs', releaseRoutes(db, deps.storage))
   app.route('/api/v1/orgs', objectRoutes(db, deps.storage))
   app.route('/api/v1/orgs', submissionRoutes(db))

@@ -209,7 +209,7 @@ export function NewSubmissionDialog({
                       className="staging-tab-close"
                       aria-label={`删除 ${batch.name}`}
                       onClick={() => {
-                        if (!batch.rows.length || window.confirm('删除此修改列表及其本地草稿？'))
+                        if (!batch.rows.length || window.confirm('删除此修改列表及其服务端草稿？'))
                           staging.removeBatch(batch.id)
                       }}
                     >

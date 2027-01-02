@@ -245,3 +245,140 @@ it('通用包流式读取遇到源文件损坏时停止发行并允许原版本�
   expect((await publish()).status).toBe(201)
   sqlite.close()
 })
+
+it('服务端草稿按账号和仓库隔离，版本冲突不丢文件，旧附件不可再读', async () => {
+  const { app, owner, artist, sqlite } = await setup()
+  const endpoint = path + '/draft'
+  const get = async (cookie: string) =>
+    (await (await app.request(endpoint, { headers: { cookie } })).json()) as {
+      key: string
+      draft: null | { version: number; batches: { rows: { file: { blob: string } }[] }[] }
+    }
+  const original = await get(artist)
+  expect(original.draft).toBeNull()
+  const input = {
+    key: original.key,
+    version: 0,
+    writeId: crypto.randomUUID(),
+    activeBatchId: 'b',
+    batches: [
+      {
+        id: 'b',
+        name: '修改',
+        createdAt: 1,
+        title: '说明',
+        rows: [
+          {
+            id: 'a',
+            path: 'foo/rig.bbmodel',
+            file: { name: 'rig.bbmodel', size: 3, type: 'application/json', lastModified: 1 },
+            source: 'file',
+          },
+        ],
+      },
+    ],
+  }
+  const send = (cookie: string, manifest: unknown, bytes = 'abc') => {
+    const meta = new Blob([JSON.stringify(manifest)])
+    return app.request(endpoint, {
+      method: 'PUT',
+      headers: { cookie, 'X-Draft-Bytes': String(meta.size) },
+      body: new Blob([meta, bytes]),
+    })
+  }
+  expect((await send(owner, input)).status).toBe(422)
+  expect((await send(artist, input, 'a')).status).toBe(422)
+  expect((await send(artist, input)).status).toBe(200)
+  expect((await send(artist, input)).status).toBe(200)
+  expect((await send(artist, { ...input, writeId: crypto.randomUUID() })).status).toBe(409)
+  const draft = (await get(artist)).draft!
+  expect(draft.version).toBe(1)
+  const id = draft.batches[0]!.rows[0]!.file.blob
+  const url = endpoint + '/files/' + id
+  expect(await (await app.request(url, { headers: { cookie: artist } })).text()).toBe('abc')
+  expect((await get(owner)).draft).toBeNull()
+  expect((await app.request(url, { headers: { cookie: owner } })).status).toBe(404)
+  expect(
+    (await app.request(url.replace('portraits', 'second'), { headers: { cookie: artist } })).status,
+  ).toBe(404)
+  expect((await app.request(url)).status).toBe(401)
+  expect(
+    (await send(owner, { ...input, key: (await get(owner)).key, batches: draft.batches }, ''))
+      .status,
+  ).toBe(422)
+  expect((await send(artist, { ...draft, writeId: crypto.randomUUID() }, '')).status).toBe(200)
+  const clear = {
+    ...input,
+    version: 2,
+    activeBatchId: null,
+    batches: [],
+    writeId: crypto.randomUUID(),
+  }
+  expect((await send(artist, clear, '')).status).toBe(200)
+  expect((await app.request(url, { headers: { cookie: artist } })).status).toBe(404)
+  sqlite.exec('UPDATE orgs SET quota_storage=2')
+  expect((await send(artist, { ...input, version: 3, writeId: crypto.randomUUID() })).status).toBe(
+    403,
+  )
+  expect((await get(artist)).draft?.version).toBe(3)
+  sqlite.close()
+})
+it('成品支持跨仓目录映射、权限与冲突检查、生成资源包、保留历史修订', async () => {
+  const { app, artist, owner, sqlite, submit } = await setup()
+  await submit(key, png, 0)
+  const repo = '/api/v1/orgs/studio/repos/second'
+  const ref = await postJson(
+    app,
+    repo + '/submissions',
+    {
+      title: '素材',
+      baseRevision: 0,
+      changes: [{ path: 'export/second.png', sha256: sha(png), action: 'add' }],
+    },
+    { cookie: artist },
+  )
+  const item =
+    repo + '/submissions/' + ((await ref.json()) as { submission: { id: string } }).submission.id
+  expect(
+    (await postJson(app, item + '/reviews', { verdict: 'approve' }, { cookie: owner })).status,
+  ).toBe(200)
+  expect((await postJson(app, item + '/merge', {}, { cookie: owner })).status).toBe(200)
+  const root = '/api/v1/orgs/studio/products'
+  const first = {
+    repo: 'portraits',
+    revision: 1,
+    from: 'assets',
+    to: 'assets',
+    include: ['**/*'],
+    exclude: [],
+  }
+  const second = { ...first, repo: 'second', from: 'export', to: 'assets/game' }
+  const spec = { name: '测试资源包', slug: 'game-pack', packFormat: 15, rules: [first, second] }
+  const save = (cookie: string, revision: number, rules = spec.rules) =>
+    app.request(root, {
+      method: 'PUT',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ revision, spec: { ...spec, rules } }),
+    })
+  const endpoint = root + '/game-pack/versions'
+  const archive = (cookie: string, revision = 1) =>
+    postJson(app, endpoint, { version: '1.0.0', revision }, { cookie })
+  expect((await save(artist, 0)).status).toBe(403)
+  expect((await save(owner, 0, [first, first])).status).toBe(422)
+  expect((await save(owner, 0, [{ ...first, to: '../invalid' }])).status).toBe(422)
+  expect((await save(owner, 0, [{ ...first, revision: 2 }])).status).toBe(422)
+  expect((await save(owner, 0)).status).toBe(200)
+  expect((await save(owner, 0)).status).toBe(409)
+  expect((await archive(artist)).status).toBe(403)
+  expect((await archive(owner)).status).toBe(201)
+  expect((await archive(owner)).status).toBe(409)
+  expect((await save(owner, 1, [first])).status).toBe(200)
+  const download = endpoint + '/1.0.0/download'
+  expect((await app.request(download)).status).toBe(401)
+  const res = await app.request(download, { headers: { cookie: artist } })
+  const files = unzipSync(new Uint8Array(await res.arrayBuffer()))
+  expect(Object.keys(files).sort()).toEqual(['assets/game/second.png', key, 'pack.mcmeta'])
+  expect(JSON.parse(new TextDecoder().decode(files['pack.mcmeta'])).pack.pack_format).toBe(15)
+  expect(sha(files[key]!)).toBe(sha(png))
+  sqlite.close()
+})

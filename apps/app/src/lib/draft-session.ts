@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { DraftConflict, readDraft, writeDraft } from './staging-db'
+import { DraftConflict, channel, push, pull } from './draft-transport'
 import type { StagingState } from './staging'
 
 type Session = {
   key: string
-  version: number
+  remote: ReturnType<typeof channel>
+  restart?: { data: StagingState; id: string }
   status: 'loading' | 'ready' | 'writing' | 'failed' | 'conflict'
   snapshot?: StagingState
   queued?: StagingState
@@ -36,26 +37,34 @@ export function selectSession(key: string | undefined) {
   active = key ? sessions.get(key) : undefined
   changed()
 }
-export async function loadSession(key: string) {
+const loading = new Map<string, Promise<Session>>()
+export async function loadSession(key: string, scope: string) {
   const stored = sessions.get(key)
-  if (stored && stored.loaded) return stored
-  const session: Session = { key, status: 'loading', version: 0, loaded: false }
+  if (stored?.job) await stored.job
+  if (stored?.loaded && stored.status !== 'ready') return stored
+  const running = loading.get(key)
+  if (running) return running
+  const session: Session = { key, status: 'loading', loaded: false, remote: channel(scope, key) }
   sessions.set(key, session)
-  try {
-    const data = await readDraft(key)
-    session.version = data?.version ?? 0
-    session.snapshot = data?.state
-    session.status = 'ready'
-    session.loaded = true
-  } catch {
-    session.status = 'failed'
-    session.error = '无法打开浏览器本地存储，已保留原草稿。请允许网站使用 IndexedDB 后重试。'
-  }
-  return session
+  const job = (async () => {
+    try {
+      session.snapshot = await pull(session.remote)
+      session.loaded = true
+      session.status = 'ready'
+    } catch (e) {
+      session.status = 'failed'
+      session.error = '恢复服务端暂存失败。' + (e instanceof Error ? e.message : '请检查网络')
+    } finally {
+      loading.delete(key)
+    }
+    return session
+  })()
+  loading.set(key, job)
+  return job
 }
 export function saveDraft(next: StagingState) {
   const session = active
-  if (!session || !session.loaded) return
+  if (!session?.loaded) return
   session.snapshot = next
   session.queued = next
   if (session.job || session.status === 'conflict') return
@@ -64,19 +73,24 @@ export function saveDraft(next: StagingState) {
   changed()
   session.job = (async () => {
     try {
-      while (session.queued) {
-        const data = session.queued
-        session.queued = undefined
-        await writeDraft(session.key, session.version, data)
-        session.version++
+      while (session.queued || session.restart) {
+        // 合并一次拖动或连续输入产生的中间快照。
+        await new Promise((resolve) => setTimeout(resolve, 180))
+        const attempt = session.restart ?? { data: session.queued!, id: crypto.randomUUID() }
+        if (session.queued === attempt.data) session.queued = undefined
+        session.restart = attempt
+        await push(session.remote, attempt.data, attempt.id)
+        session.restart = undefined
       }
       session.status = 'ready'
+      window.dispatchEvent(new Event('draft-synced'))
     } catch (e) {
       session.status = e instanceof DraftConflict ? 'conflict' : 'failed'
+      if (!(e instanceof TypeError)) session.restart = undefined
       session.error =
         e instanceof DraftConflict
           ? e.message
-          : '保存失败，请检查磁盘和网站存储权限。刷新前请重试或下载文件。'
+          : '未同步。' + (e instanceof Error ? e.message : '请重试')
     } finally {
       session.job = undefined
       changed()

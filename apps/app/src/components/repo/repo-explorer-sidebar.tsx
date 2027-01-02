@@ -619,14 +619,34 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
             <div className="wb-shortcuts">
               <button type="button" onClick={() => navigate('/' + org + '/' + repo)}>
                 <Home size={14} />
-                仓库首页
+                素材库
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/' + org + '/' + repo + '?tab=releases')}
               >
                 <Boxes size={14} />
-                资源发行
+                单仓发行
+              </button>
+              <button type="button" onClick={() => navigate('/' + org)}>
+                <Boxes size={14} />
+                资源包
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    '/' +
+                      org +
+                      '/' +
+                      repo +
+                      '?tab=products' +
+                      (dirParam && !isStagingPage ? '&folder=' + encodeURIComponent(dirParam) : ''),
+                  )
+                }
+              >
+                <Archive size={14} />
+                成品编排
               </button>
             </div>
             <section className="win-nav-group" aria-label="此仓库导航">

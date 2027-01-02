@@ -244,6 +244,12 @@ function Workspace({ session: { source, doc }, save, name }: Props & { session: 
       toast.error((e as Error).message)
     }
   }
+  // 变更和撤销都写入暂存。播放进度、选择和相机移动不会触发保存。
+  const autosave = useRef(commit)
+  autosave.current = commit
+  useLayoutEffect(() => {
+    if (dirty) autosave.current()
+  }, [revision, dirty])
   function download() {
     const href = URL.createObjectURL(
       new Blob([serializeModel(source)], { type: 'application/json' }),
@@ -389,9 +395,9 @@ function Workspace({ session: { source, doc }, save, name }: Props & { session: 
         <button title="下载编辑后的模型" aria-label="下载编辑模型" onClick={download}>
           <Download />
         </button>
-        <button className="rig-save" disabled={!dirty} onClick={commit}>
+        <button className="rig-save" onClick={commit} title="每次修改都会自动同步到个人暂存区">
           <Save />
-          保存模型到暂存区
+          立即保存
         </button>
       </div>
       <div className="rig-body">
@@ -689,7 +695,7 @@ function Workspace({ session: { source, doc }, save, name }: Props & { session: 
               </>
             )}
             <span className="rig-grow" />
-            <small>{dirty ? '● 有未暂存修改' : '已同步'}</small>
+            <small>{dirty ? '● 未保存' : '自动暂存'}</small>
           </div>
         </div>
       )}

@@ -445,6 +445,39 @@ export function RepoWorkspace() {
     return counts
   }, [visibleFiles])
 
+  const fromProduct = searchParams.get('open')
+  const openedFromProduct = useRef('')
+  useEffect(() => {
+    if (!fromProduct) {
+      openedFromProduct.current = ''
+      return
+    }
+    if (!orgQuery.data || !repoQuery.data || !fileParam || isReviewPage || isVersionPage) return
+    const entry = entries.find((item) => item.path === fileParam)
+    if (!entry || openedFromProduct.current === fileParam) return
+    openedFromProduct.current = fileParam
+    const writable =
+      can(orgQuery.data.role, 'repo.write') && viewRev === latest && !searchParams.has('rev')
+    previewWindows.openWindow({
+      id: 'asset:' + entry.sha256 + ':' + entry.path,
+      path: entry.path,
+      title: basename(entry.path),
+      preview: (
+        <AssetEditor
+          org={orgSlug}
+          repo={repoSlug}
+          entry={entry}
+          writable={writable}
+          startEditing={fromProduct === 'edit' && writable}
+        >
+          <FilePreview org={orgSlug} repo={repoSlug} entry={entry} />
+        </AssetEditor>
+      ),
+    })
+    const next = new URLSearchParams(searchParams)
+    next.delete('open')
+    setSearchParams(next, { replace: true, state: { openingDocument: true } })
+  })
   if (repoQuery.isLoading || orgQuery.isLoading) {
     return (
       <main className="ide-center">

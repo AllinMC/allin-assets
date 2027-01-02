@@ -304,10 +304,12 @@ export function StagingPage() {
       isTextPath(activeRow.path) ||
       /\.(otf|ttf|woff2?)$/i.test(activeRow.path))
 
+  const resumeSelection = useRef<string | null>(null)
   useEffect(() => {
     setSelectedIds(new Set())
     setMoveTarget('__new__')
-    setActiveRowId(null)
+    setActiveRowId(resumeSelection.current)
+    resumeSelection.current = null
   }, [activeBatchId, currentDir, org, repo])
 
   useEffect(() => {
@@ -383,6 +385,38 @@ export function StagingPage() {
     [filteredRows, secondaryDir],
   )
 
+  function openStagedPreviewWindow(row: StagedAsset) {
+    previewWindows.openWindow({
+      id: `staged:${row.id}`,
+      path: row.path,
+      title: row.file.name,
+      preview:
+        canWrite && /\.bbmodel$/i.test(row.path) ? (
+          <StagedRig row={row} scope={org + '/' + repo} />
+        ) : (
+          <StagedFilePreview row={row} />
+        ),
+    })
+  }
+
+  const resumeId = searchParams.get('resume')
+  const resumed = useRef<string | null>(null)
+  useEffect(() => {
+    if (!resumeId || !canWrite || resumed.current === resumeId) return
+    const batch = batches.find((b) => b.rows.some((r) => r.id === resumeId))
+    const row = batch?.rows.find((r) => r.id === resumeId)
+    if (!batch || !row) return
+    resumed.current = resumeId
+    if (batch.id !== activeBatchId) staging.setActiveBatch(batch.id)
+    openStagedPreviewWindow(row)
+    const next = new URLSearchParams(searchParams)
+    next.delete('resume')
+    const dir = row.path.split('/').slice(0, -1).join('/')
+    if (dir !== currentDir || batch.id !== activeBatchId) resumeSelection.current = resumeId
+    else setActiveRowId(resumeId)
+    if (dir) next.set('dir', dir)
+    setSearchParams(next, { replace: true, state: { openingDocument: true } })
+  })
   if (orgQuery.isLoading || repoQuery.isLoading) {
     return (
       <main className="ide-center ws-root staging-root">
@@ -779,20 +813,6 @@ export function StagingPage() {
     )
   }
 
-  const openStagedPreviewWindow = (row: StagedAsset) => {
-    previewWindows.openWindow({
-      id: `staged:${row.id}`,
-      path: row.path,
-      title: row.file.name,
-      preview:
-        canWrite && /\.bbmodel$/i.test(row.path) ? (
-          <StagedRig row={row} scope={org + '/' + repo} />
-        ) : (
-          <StagedFilePreview row={row} />
-        ),
-    })
-  }
-
   return (
     <main className="ide-center ws-root staging-root">
       <div className="ws-header-row">
@@ -972,7 +992,7 @@ export function StagingPage() {
                     onSelect={() => {
                       if (
                         !activeBatch.rows.length ||
-                        window.confirm('删除此修改列表及其本地草稿？')
+                        window.confirm('删除此修改列表及其服务端草稿？')
                       )
                         staging.removeBatch(activeBatch.id)
                     }}

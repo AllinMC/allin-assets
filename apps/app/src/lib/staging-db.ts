@@ -33,28 +33,18 @@ export async function readDraft(key: string): Promise<RecordValue | undefined> {
     req.onerror = () => reject(req.error)
   })
 }
-export class DraftConflict extends Error {}
-/** 修改列表和 File 对象由同一事务提交，旧标签页不能覆盖更新后的草稿。 */
-export async function writeDraft(key: string, version: number, state: StagingState) {
+
+/** 只在迁移成功后移除旧快照，避免删除旧版页面的后续修改。 */
+export async function clearLegacy(key: string, version: number) {
   const db = await connect()
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction('drafts', 'readwrite')
     const store = tx.objectStore('drafts')
-    const read = store.get(key)
-    tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error ?? Error('本地保存中断'))
-    read.onsuccess = () => {
-      if ((read.result?.version ?? 0) !== version) {
-        reject(new DraftConflict('其他标签已修改此仓库的暂存区，请先导出本页修改再重新载入'))
-        tx.abort()
-        return
-      }
-      try {
-        store.put({ version: version + 1, state }, key)
-      } catch (e) {
-        reject(e)
-        tx.abort()
-      }
+    const request = store.get(key)
+    request.onsuccess = () => {
+      if (request.result?.version === version) store.delete(key)
     }
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error)
   })
 }

@@ -334,4 +334,6 @@ AllinAssets/
 
 `rig.ts` 处理分组、格式版本和可撤销的修改。`rig-pose.ts` 由快速预览和编辑器共用，统一计算父子矩阵和关键帧插值。编辑器更新原文档的指定字段，保留其余数据。Blockbench 用于离线比对，运行时无需加载其客户端。
 
-`draft-session.ts` 按账号和仓库 ID 维护写入队列。打开仓库时先恢复草稿，再允许页面创建默认列表。`staging-db.ts` 在同一 IndexedDB 事务内校验版本并保存完整修改列表及 File 对象。旧标签页不能覆盖新版本。提交前再次检查草稿版本，提交后按条目快照清理。见 [M7 工作区](specs/m7-workbench.md)。
+`draft-session.ts` 合并连续修改，`draft-transport.ts` 只发送变更文件。暂存文件存储在独立的 private-drafts 前缀下，不向对象接口登记，账号和仓库由服务端会话与成员关系解析。SQLite 的 workspace_drafts 记录清单、版本和容量。切换快照时在写事务内复查身份、版本与组织配额，成功后回收旧快照不再引用的文件。对象存储和数据库需要一起备份。IndexedDB 仅用于迁移旧版草稿。
+
+delivery_products 保存成品标识、编排修订和目录规则。delivery_archives 保存每版的固定规则、文件数、摘要与归档大小。各来源限定同一组织内的合并修订，生成前检查冲突，归档复用现有流式 ZIP、对象配额与审计。成品版本与单仓发行的版本号独立。见 [M7 工作区](specs/m7-workbench.md)。

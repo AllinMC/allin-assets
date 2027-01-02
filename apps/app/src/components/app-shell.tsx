@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  Package,
   Boxes,
   Check,
   ChevronDown,
@@ -216,7 +217,7 @@ export function AppShell() {
       staging.restore('', undefined)
       return
     }
-    void loadSession(draftKey).then((session) => {
+    void loadSession(draftKey, scope).then((session) => {
       if (alive) staging.restore(scope, draftKey, session.snapshot)
     })
     return () => {
@@ -345,7 +346,7 @@ export function AppShell() {
   async function handleLogout() {
     if (
       !(await flushSessions()) &&
-      !window.confirm('有暂存内容未能保存到浏览器。退出会丢失未保存的修改，确认退出？')
+      !window.confirm('有暂存内容未能同步到服务端。退出会丢失未保存的修改，确认退出？')
     )
       return
     try {
@@ -402,7 +403,7 @@ export function AppShell() {
             </Button>
           </div>
         ) : (
-          '正在恢复本地暂存…'
+          '正在恢复我的暂存…'
         )}
       </main>
     )
@@ -650,15 +651,15 @@ export function AppShell() {
           </button>
           <div className="ds-rail-main">
             <Link
-              to="/"
+              to={activeOrgSlug ? '/' + activeOrgSlug : '/'}
               className={cn(
                 'ds-rail-btn',
                 (location.pathname === '/' || !!orgPathMatch) && 'active',
               )}
-              aria-label="概览"
-              title="组织首页"
+              aria-label="我的资源包"
+              title="我的资源包与暂存"
             >
-              <Home size={17} />
+              <Package size={18} />
             </Link>
             <Link
               to={railRepoHref}

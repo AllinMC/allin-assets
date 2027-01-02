@@ -6,7 +6,6 @@ import {
   File,
   FileImage,
   FileText,
-  FolderKanban,
   GitBranch,
   Inbox,
   LayoutGrid,
@@ -26,22 +25,12 @@ import {
   useSearchParams,
 } from 'react-router-dom'
 import { api, ApiError, objectUrl, type TreeEntry } from '@allin-assets/api-client'
-import {
-  AnimatedGradientText,
-  Badge,
-  BlurFade,
-  BorderBeam,
-  Button,
-  DotPattern,
-  MagicCard,
-  NumberTicker,
-  ShimmerButton,
-  cn,
-} from '@allin-assets/ui'
+import { Badge, BlurFade, BorderBeam, Button, MagicCard, NumberTicker, cn } from '@allin-assets/ui'
 import { formatBytes, formatTime, isTextPath, previewKind } from '@/lib/format'
 import { ROLE_LABEL, can } from '@/lib/permissions'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, type AssetCat } from '@/lib/repo-explorer'
 import { useAssetSelection } from '@/lib/use-asset-selection'
+import { ProductHub } from '@/components/studio/products'
 import { RepoReleases } from '@/components/repo/repo-releases'
 import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
 import { AssetContextMenu } from '@/components/repo/asset-context-menu'
@@ -50,10 +39,11 @@ import { RepoUploadDialog } from '@/components/repo/repo-upload-dialog'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
 const WORKSPACE_QUERY_KEYS = ['view', 'dir', 'file', 'rev', 'commit', 'submission', 'cat']
-type RepoTab = 'assets' | 'overview' | 'revisions' | 'releases'
+type RepoTab = 'products' | 'assets' | 'overview' | 'revisions' | 'releases'
 
 const REPO_TABS: { id: RepoTab; label: string }[] = [
   { id: 'assets', label: '素材库' },
+  { id: 'products', label: '成品编排' },
   { id: 'overview', label: '概览' },
   { id: 'revisions', label: '修订记录' },
   { id: 'releases', label: '资源发行' },
@@ -94,7 +84,12 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
   const [searchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const tab: RepoTab =
-    rawTab === 'overview' || rawTab === 'revisions' || rawTab === 'releases' ? rawTab : 'assets'
+    rawTab === 'products' ||
+    rawTab === 'overview' ||
+    rawTab === 'revisions' ||
+    rawTab === 'releases'
+      ? rawTab
+      : 'assets'
   const compact = searchParams.get('layout') === 'compact'
   const [assetQuery, setAssetQuery] = useState('')
   const [category, setCategory] = useState<'all' | AssetCat>('all')
@@ -253,59 +248,28 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
     <main className="ide-center">
       <div className="ide-editor">
         <div className="ide-page ov-page">
-          <div className="ov-hero">
-            <DotPattern
-              className="ov-dots text-[var(--ide-muted)]"
-              width={22}
-              height={22}
-              glow
-              cr={1}
-            />
-            <BlurFade>
+          <header className="dp-repo-head">
+            <div>
               <RepoBreadcrumb org={org} repo={repo} repoName={repoData.name} />
-              <div className="ov-head">
-                <div>
-                  <div className="ov-eyebrow">
-                    <FolderKanban size={13} /> 仓库
-                  </div>
-                  <h1 className="ov-title">
-                    <AnimatedGradientText
-                      className="ov-gradient-title"
-                      colorFrom="#3871e1"
-                      colorTo="#8b5cf6"
-                      speed={0.7}
-                    >
-                      {repoData.name}
-                    </AnimatedGradientText>
-                  </h1>
-                  <div className="ov-sub">
-                    <span className="ov-mono">
-                      /{org}/{repo}
-                    </span>
-                    <span>·</span>
-                    <span>{ROLE_LABEL[orgData.role]}</span>
-                    <span>·</span>
-                    <span>{latest > 0 ? `main @ r${latest}` : '尚无修订'}</span>
-                    <span>·</span>
-                    <span>{entries.length} 个素材</span>
-                  </div>
-                </div>
-                <ShimmerButton
-                  type="button"
-                  className="ov-shimmer"
-                  background="#3871e1"
-                  shimmerColor="#ffffff"
-                  shimmerSize="0.08em"
-                  shimmerDuration="2.6s"
-                  borderRadius="8px"
-                  onClick={() => navigate(workspaceHref)}
-                >
-                  进入仓库资源 <ArrowRight size={14} />
-                </ShimmerButton>
-              </div>
-            </BlurFade>
-          </div>
-
+              <small>
+                {ROLE_LABEL[orgData.role]} · {latest > 0 ? `主线 r${latest}` : '尚无修订'} ·{' '}
+                {entries.length} 个素材
+              </small>
+            </div>
+            <nav aria-label="仓库快捷操作">
+              <Button size="sm" variant="outline" asChild>
+                <Link to={'/' + org}>我的资源包</Link>
+              </Button>
+              <Button size="sm" variant="outline" asChild>
+                <Link to={'/' + org + '/' + repo + '/staging'}>我的暂存</Link>
+              </Button>
+              <Button size="sm" asChild>
+                <Link to={workspaceHref}>
+                  浏览文件 <ArrowRight size={14} />
+                </Link>
+              </Button>
+            </nav>
+          </header>
           <nav className="rp-tabs" aria-label="仓库视图" role="tablist">
             {REPO_TABS.map((item) => (
               <Link
@@ -326,7 +290,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                 <div className="rp-toolbar">
                   <div>
                     <h2>仓库内容</h2>
-                    <p>按分类筛选素材，点击选择、Ctrl/⌘ 点选、Shift 连选，右键打开操作菜单。</p>
+                    <p>双击打开素材。要合并多个目录并导出 ZIP，请进入成品编排。</p>
                   </div>
                   <div className="rp-toolbar-right">
                     <label className="rp-search">
@@ -755,6 +719,11 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
             </div>
           )}
 
+          {tab === 'products' && (
+            <div className="rp-tabpanel" key="products">
+              <ProductHub key={org + '/' + repo} org={org} repo={repo} role={orgData.role} />
+            </div>
+          )}
           {tab === 'releases' && (
             <RepoReleases
               key={org + '/' + repo}

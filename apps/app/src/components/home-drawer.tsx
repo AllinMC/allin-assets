@@ -50,7 +50,7 @@ export function HomeDrawer({
 
   if (!currentSlug) {
     return (
-      <DockPane id="repositories" title="仓库">
+      <DockPane id="repositories" title="素材仓库">
         <div className="ds-side-scroll gh-drawer">
           <div className="gh-drawer-empty-state">
             <FolderKanban size={22} />
@@ -64,7 +64,7 @@ export function HomeDrawer({
 
   return (
     <>
-      <DockPane id="repositories" title={'仓库 ' + repos.length}>
+      <DockPane id="repositories" title={'素材仓库 ' + repos.length}>
         <div className="ds-side-scroll gh-drawer">
           <div className="gh-drawer-pane" role="tabpanel" aria-label="仓库列表">
             <label className="gh-drawer-filter">
