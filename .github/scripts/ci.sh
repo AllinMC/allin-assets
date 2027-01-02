@@ -12,6 +12,21 @@ quiet() {
     echo "Passed $label"
   else
     local code=$?
+    # Only static error categories and the numeric test line may leave the runner.
+    if [[ "$label" = 'browser regression' ]]; then
+      python3 -I - "$scratch/log" <<'PYTHON'
+from pathlib import Path
+import re
+import sys
+
+output = Path(sys.argv[1]).read_text(errors="replace")
+categories = ("TimeoutError", "AssertionError", "strict mode violation", "browserType.launch", "TypeError", "SyntaxError", "ReferenceError")
+category = next((kind for kind in categories if kind in output), "uncategorized")
+match = re.search(r"web-smoke[.]ts:([0-9]{1,5}):[0-9]+", output)
+line = match[1] if match else "unknown"
+print(f"Failure marker {category} at web-smoke.ts:{line}")
+PYTHON
+    fi
     echo "::error::$label failed (exit $code). Reproduce locally using docs/CI.md."
     exit "$code"
   fi
