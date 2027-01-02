@@ -16,6 +16,8 @@ export function useMediaQuery(query: string): boolean {
 }
 
 /** 手机 / 小屏断点（≤820px） */
+export const MOBILE_QUERY = '(max-width: 820px)'
+
 export function useIsMobile(): boolean {
-  return useMediaQuery('(max-width: 820px)')
+  return useMediaQuery(MOBILE_QUERY)
 }

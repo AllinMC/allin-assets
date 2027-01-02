@@ -63,7 +63,7 @@ import { RepoUploadDialog } from '@/components/repo/repo-upload-dialog'
 import { SettingsSidebar } from '@/components/settings/settings-sidebar'
 import { MembersDialog } from '@/components/members-dialog'
 import { TokenDialog } from '@/components/token-dialog'
-import { useIsMobile } from '@/lib/use-media-query'
+import { MOBILE_QUERY, useIsMobile } from '@/lib/use-media-query'
 import { can, ROLE_LABEL } from '@/lib/permissions'
 
 function initials(name: string): string {
@@ -126,15 +126,17 @@ export function AppShell() {
   // 两种外壳的 Outlet 位置不同。等弹窗关闭再切换，避免丢失规则、版本选择或一次性密钥。
   useEffect(() => {
     if (isMobile === narrow) return
+    // 弹窗关闭时媒体查询的 change 事件可能尚未送达。按当前视口决定，避免短暂切换外壳导致工作台重挂载。
+    const syncViewport = () => setMobile(window.matchMedia(MOBILE_QUERY).matches)
     const hasDialog = () => document.querySelector('[role="dialog"],[data-unsaved=true]')
     if (!hasDialog()) {
-      setMobile(narrow)
+      syncViewport()
       return
     }
     const observer = new MutationObserver(() => {
       if (!hasDialog()) {
         observer.disconnect()
-        setMobile(narrow)
+        syncViewport()
       }
     })
     observer.observe(document.body, {

@@ -73,6 +73,7 @@ async function assertModal(page: Page, fullScreen = false) {
 async function checkSearch(page: Page) {
   const search = page.getByRole('combobox', { name: '全局搜索' })
   const initial = page.viewportSize()!
+  const rail = await page.locator('.ds-rail').elementHandle()
   const close = async () => {
     await page.keyboard.press('Escape')
     await page.locator('.ide-search-dialog').waitFor({ state: 'detached' })
@@ -107,6 +108,7 @@ async function checkSearch(page: Page) {
   assert.equal(await page.locator('.ide-search-item[aria-selected=true]').count(), 1)
   await button(page, '关闭搜索').click()
   await page.locator('.ide-search-dialog').waitFor({ state: 'detached' })
+  assert.ok(await rail!.evaluate((el) => el.isConnected), '搜索跨越窄屏断点后重建了侧栏')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   console.log('全局搜索居中、长输入、窄屏、减少动画、键盘与关闭通过')
 }
