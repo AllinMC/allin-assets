@@ -43,7 +43,7 @@ packages/
 docs/          # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 ```
 
-> 已实现：server / app / cli / protocol / api-client / ui（M1–M7）；`apps/admin` 仍为骨架（M8），`apps/desktop` 为 P2。
+> 管理端在 `/admin/` 独立登录，支持组织、成员、角色、配额、平台配置和审计。先执行 `bun run --cwd apps/admin build`，再启动服务。首次初始化和访问控制见[运维手册](docs/OPERATIONS.md)。
 
 ## 文档导航
 

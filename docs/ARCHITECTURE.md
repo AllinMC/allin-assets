@@ -14,7 +14,7 @@ AllinAssets 是一个**集中式、多租户的游戏资产管理平台**：服�
 ## 2. 模块与依赖
 
 ```
-apps/server     Bun + Hono：HTTP API + 静态资源（用户端 SPA，管理端界面规划在 M8）
+apps/server     Bun + Hono：HTTP API + 静态资源（用户端与独立管理端 SPA）
 apps/app        用户端 SPA（React + Vite + Tailwind v4 + shadcn/ui + Magic UI）
 apps/admin      管理端 SPA（独立用户体系）
 apps/cli        CLI `aa`（TypeScript，bun build --compile 单文件）
@@ -165,7 +165,9 @@ AllinAssets/
 
 ### 5.11 管理端权限范围
 
-管理端（独立账号体系）可管理**所有组织**：组织本身、组织用户及其角色权限、组织配额、平台配置（注册开关、默认配额）与审计日志。
+独立的 `apps/admin` 挂载在 `/admin/`。管理端只接受独立管理员会话，显式的 Authorization 请求不能降级为 Cookie 身份。登录后按管理员标识隔离内存缓存，失效或退出后清理。用户端和管理端都经服务端校验组织与成员，只有所有者和平台管理员可以指派或修改所有者，最后一名所有者不能被移除或降级。
+
+平台管理员可管理全部组织、成员角色及配额，调整平台设置，查看管理员与审计列表。变更与成功记录共用 SQLite 写事务。业务拒绝在回滚后单独记录失败，不存原始请求。审计表增加结果、摘要和时间索引，旧记录按原本的成功事件迁移。用量合计去重对象与个人暂存文件。详见 [M8 规格](specs/m8-admin.md)。
 
 ### 5.12 管理员引导（bootstrap）
 

@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "build:web": "bun run --cwd apps/app build",
-    "test:web": "bun run build:web && bun run apps/server/test/web-smoke.ts",
+    "test:web": "bun run build:web && bun run --cwd apps/admin build && bun run apps/server/test/web-smoke.ts && bun run apps/server/test/admin-smoke.ts",
     "dev:server": "bun run apps/server/src/index.ts",
     "test": "bun test",
     "lint": "eslint .",

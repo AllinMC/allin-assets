@@ -1,18 +1,16 @@
 import { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { eq } from 'drizzle-orm'
-import {
-  adminBootstrapRequestSchema,
-  adminLoginRequestSchema,
-  patchPlatformSettingsRequestSchema,
-} from '@allin-assets/protocol'
+import { adminBootstrapRequestSchema, adminLoginRequestSchema } from '@allin-assets/protocol'
 import type { AppDb } from '../../../infrastructure/db/client'
 import { adminSessions, adminUsers } from '../../../infrastructure/db/schema'
 import { randomToken, sha256Hex } from '../../../infrastructure/crypto'
 import { apiError } from '../http-error'
 import { getAdminUser, ADMIN_SESSION_COOKIE } from '../admin-context'
 import { countAdmins, createAdmin } from '../../../application/admin/bootstrap'
-import { getPlatformSettings, patchPlatformSettings } from '../../../application/settings/settings'
+import { account } from '../../../application/admin/console'
+import { recordAudit } from '../../../application/audit/audit'
+import { consoleRoutes } from './admin-console'
 
 const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -20,16 +18,41 @@ const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 export function adminRoutes(db: AppDb) {
   const app = new Hono()
 
+  app.use('*', async (c, next) => {
+    c.header('Cache-Control', 'no-store')
+    if (c.req.header('authorization') !== undefined)
+      return apiError(c, 401, 'UNAUTHENTICATED', '请使用管理端会话')
+    if (c.req.method !== 'GET') {
+      const origin = c.req.header('origin')
+      const site = c.req.header('sec-fetch-site')
+      if (
+        (origin && origin !== new URL(c.req.url).origin) ||
+        (site && site !== 'same-origin' && site !== 'none')
+      )
+        return apiError(c, 403, 'FORBIDDEN', '请求来源无效')
+    }
+    await next()
+  })
+  app.get('/session', (c) => {
+    const admin = getAdminUser(c, db)
+    return c.json({ admin: admin ? account(admin) : null, needsBootstrap: countAdmins(db) === 0 })
+  })
+
   // 管理端登录
   app.post('/login', async (c) => {
     const parsed = adminLoginRequestSchema.safeParse(await c.req.json().catch(() => null))
     if (!parsed.success) return apiError(c, 422, 'VALIDATION_FAILED', '请求体校验失败')
 
     const row = db.select().from(adminUsers).where(eq(adminUsers.email, parsed.data.email)).get()
-    if (!row) return apiError(c, 401, 'UNAUTHENTICATED', '邮箱或密码不正确')
-
-    const ok = await Bun.password.verify(parsed.data.password, row.passwordHash)
-    if (!ok) return apiError(c, 401, 'UNAUTHENTICATED', '邮箱或密码不正确')
+    if (!row || !(await Bun.password.verify(parsed.data.password, row.passwordHash))) {
+      recordAudit(db, {
+        actor: 'anonymous',
+        action: 'admin.login',
+        result: 'failure',
+        detail: '登录失败',
+      })
+      return apiError(c, 401, 'UNAUTHENTICATED', '邮箱或密码不正确')
+    }
 
     const token = randomToken()
     const now = new Date()
@@ -44,21 +67,26 @@ export function adminRoutes(db: AppDb) {
 
     setCookie(c, ADMIN_SESSION_COOKIE, token, {
       httpOnly: true,
-      sameSite: 'Lax',
-      path: '/',
+      sameSite: 'Strict',
+      secure: new URL(c.req.url).protocol === 'https:',
+      path: '/api/v1/admin',
       maxAge: Math.floor(ADMIN_SESSION_TTL_MS / 1000),
     })
 
-    return c.json({ admin: { id: row.id, email: row.email, displayName: row.displayName } })
+    recordAudit(db, { actor: row.id, action: 'admin.login' })
+    return c.json({ admin: account(row) })
   })
 
   // 管理端登出
   app.post('/logout', (c) => {
+    const admin = getAdminUser(c, db)
+    if (admin) recordAudit(db, { actor: admin.id, action: 'admin.logout' })
     const cookie = getCookie(c, ADMIN_SESSION_COOKIE)
     if (cookie)
       db.delete(adminSessions)
         .where(eq(adminSessions.id, sha256Hex(cookie)))
         .run()
+    deleteCookie(c, ADMIN_SESSION_COOKIE, { path: '/api/v1/admin' })
     deleteCookie(c, ADMIN_SESSION_COOKIE, { path: '/' })
     return c.json({ ok: true })
   })
@@ -73,29 +101,10 @@ export function adminRoutes(db: AppDb) {
     if (!parsed.success) return apiError(c, 422, 'VALIDATION_FAILED', '请求体校验失败')
 
     const admin = await createAdmin(db, parsed.data)
-    return c.json({ admin }, 201)
+    if (!admin) return apiError(c, 409, 'CONFLICT', '已有管理员，请登录')
+    return c.json({ admin: account(admin) }, 201)
   })
 
-  // 读取平台配置（需管理端会话）
-  app.get('/settings', (c) => {
-    const admin = getAdminUser(c, db)
-    if (!admin) return apiError(c, 401, 'UNAUTHENTICATED', '未登录')
-    return c.json(getPlatformSettings(db))
-  })
-
-  // 修改平台配置（注册开关、默认组织配额）
-  app.patch('/settings', async (c) => {
-    const admin = getAdminUser(c, db)
-    if (!admin) return apiError(c, 401, 'UNAUTHENTICATED', '未登录')
-
-    const parsed = patchPlatformSettingsRequestSchema.safeParse(
-      await c.req.json().catch(() => null),
-    )
-    if (!parsed.success) return apiError(c, 422, 'VALIDATION_FAILED', '请求体校验失败')
-
-    patchPlatformSettings(db, parsed.data)
-    return c.json(getPlatformSettings(db))
-  })
-
+  app.route('/', consoleRoutes(db))
   return app
 }

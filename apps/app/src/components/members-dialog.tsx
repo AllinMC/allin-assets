@@ -47,6 +47,8 @@ export function MembersDialog({
   const meQuery = useQuery({ queryKey: ['me'], queryFn: api.me, enabled: open })
   const members = membersQuery.data?.items ?? []
   const me = meQuery.data?.user
+  const owner = members.some((m) => m.userId === me?.id && m.role === 'owner')
+  const assignable = owner ? ROLES : ROLES.filter((r) => r !== 'owner')
 
   const addMember = useMutation({
     mutationFn: () => api.addMember(org, { email: email.trim(), role }),
@@ -110,7 +112,7 @@ export function MembersDialog({
                   <div className="truncate text-xs font-medium">{member.displayName}</div>
                   <div className="truncate text-[11px] text-muted-foreground">{member.email}</div>
                 </div>
-                {canManage && member.userId !== me?.id ? (
+                {canManage && member.userId !== me?.id && (owner || member.role !== 'owner') ? (
                   <>
                     <Select
                       value={member.role}
@@ -123,7 +125,7 @@ export function MembersDialog({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {ROLES.map((item) => (
+                        {assignable.map((item) => (
                           <SelectItem key={item} value={item}>
                             {ROLE_LABEL[item]}
                           </SelectItem>
@@ -170,7 +172,7 @@ export function MembersDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {ROLES.map((item) => (
+                  {assignable.map((item) => (
                     <SelectItem key={item} value={item}>
                       {ROLE_LABEL[item]}
                     </SelectItem>

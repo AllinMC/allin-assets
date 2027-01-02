@@ -1,10 +1,15 @@
+import { sql } from 'drizzle-orm'
+import { recordAudit } from '../audit/audit'
 import type { AppDb } from '../../infrastructure/db/client'
 import { adminUsers } from '../../infrastructure/db/schema'
 import { newId } from '../../infrastructure/ids'
 
 /** 管理端管理员数量 */
 export function countAdmins(db: AppDb): number {
-  return db.select().from(adminUsers).all().length
+  return db
+    .select({ n: sql<number>`count(*)` })
+    .from(adminUsers)
+    .get()!.n
 }
 
 export interface CreateAdminInput {
@@ -17,16 +22,25 @@ export interface CreateAdminInput {
 export async function createAdmin(db: AppDb, input: CreateAdminInput) {
   const id = newId()
   const displayName = input.displayName ?? 'Admin'
-  db.insert(adminUsers)
-    .values({
-      id,
-      email: input.email,
-      displayName,
-      passwordHash: await Bun.password.hash(input.password),
-      createdAt: new Date().toISOString(),
-    })
-    .run()
-  return { id, email: input.email, displayName }
+  const passwordHash = await Bun.password.hash(input.password)
+  // 哈希计算期间其他请求也可能通过初检，首个管理员只能在写事务内决定。
+  return db.transaction(
+    () => {
+      if (countAdmins(db) > 0) return null
+      db.insert(adminUsers)
+        .values({
+          id,
+          email: input.email,
+          displayName,
+          passwordHash,
+          createdAt: new Date().toISOString(),
+        })
+        .run()
+      recordAudit(db, { actor: id, action: 'admin.bootstrap', target: id })
+      return { id, email: input.email, displayName }
+    },
+    { behavior: 'immediate' },
+  )
 }
 
 /**

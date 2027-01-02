@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import {
   addOrgMemberRequestSchema,
   createOrgRequestSchema,
@@ -10,7 +10,8 @@ import { orgMembers, orgs, users } from '../../../infrastructure/db/schema'
 import { apiError } from '../http-error'
 import { newId } from '../../../infrastructure/ids'
 import { hasPermission } from '../../../domain/org/permissions'
-import { recordAudit } from '../../../application/audit/audit'
+import { changeMember, resolveMember, OperationError } from '../../../application/org/member-change'
+import type { Context } from 'hono'
 import { getAuthUser } from '../auth-context'
 import { getOrgMembership } from '../../../application/org/membership'
 import { getOrgObjectStats } from '../../../application/object/object'
@@ -127,112 +128,45 @@ export function orgRoutes(db: AppDb) {
     return c.json({ items })
   })
 
-  // 添加成员（需要 member.manage 权限点）
-  app.post('/:org/members', async (c) => {
+  const edit = async (c: Context, op: 'add' | 'role' | 'remove') => {
     const user = getAuthUser(c, db)
     if (!user) return apiError(c, 401, 'UNAUTHENTICATED', '未登录')
-
-    const membership = getOrgMembership(db, user.id, c.req.param('org'))
+    const membership = getOrgMembership(db, user.id, c.req.param('org')!)
     if (!membership) return apiError(c, 404, 'NOT_FOUND', '组织不存在')
-    if (!hasPermission(membership.role, 'member.manage')) {
+    if (!hasPermission(membership.role, 'member.manage'))
       return apiError(c, 403, 'FORBIDDEN', '无权管理组织成员')
+    const body: unknown = op === 'remove' ? null : await c.req.json().catch(() => null)
+    try {
+      return db.transaction(
+        () => {
+          const orgId = membership.org.id
+          if (op === 'add') {
+            const parsed = addOrgMemberRequestSchema.safeParse(body)
+            if (!parsed.success) return apiError(c, 422, 'VALIDATION_FAILED', '请求体校验失败')
+            const { email, userId, role } = parsed.data
+            const id = resolveMember(db, userId, email)
+            changeMember(db, orgId, id, { op, role }, user.id)
+            return c.json({ userId: id, role }, 201)
+          }
+          const id = c.req.param('userId')!
+          if (op === 'remove') {
+            changeMember(db, orgId, id, { op }, user.id)
+            return c.json({ ok: true })
+          }
+          const parsed = patchOrgMemberRequestSchema.safeParse(body)
+          if (!parsed.success) return apiError(c, 422, 'VALIDATION_FAILED', '请求体校验失败')
+          changeMember(db, orgId, id, { op, role: parsed.data.role }, user.id)
+          return c.json({ userId: id, role: parsed.data.role })
+        },
+        { behavior: 'immediate' },
+      )
+    } catch (e) {
+      if (e instanceof OperationError) return apiError(c, e.status, e.code, e.message)
+      throw e
     }
-
-    const parsed = addOrgMemberRequestSchema.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return apiError(c, 422, 'VALIDATION_FAILED', '请求体校验失败')
-
-    const { email, userId, role } = parsed.data
-    const target = userId
-      ? db.select().from(users).where(eq(users.id, userId)).get()
-      : email
-        ? db.select().from(users).where(eq(users.email, email)).get()
-        : undefined
-    if (!target) return apiError(c, 404, 'NOT_FOUND', '用户不存在')
-
-    const exists = db
-      .select()
-      .from(orgMembers)
-      .where(and(eq(orgMembers.orgId, membership.org.id), eq(orgMembers.userId, target.id)))
-      .get()
-    if (exists) return apiError(c, 409, 'CONFLICT', '该用户已是组织成员')
-
-    db.insert(orgMembers).values({ orgId: membership.org.id, userId: target.id, role }).run()
-    recordAudit(db, {
-      orgId: membership.org.id,
-      actor: user.id,
-      action: 'member.add',
-      target: target.id,
-    })
-    return c.json({ userId: target.id, role }, 201)
-  })
-
-  // 修改成员角色
-  app.patch('/:org/members/:userId', async (c) => {
-    const user = getAuthUser(c, db)
-    if (!user) return apiError(c, 401, 'UNAUTHENTICATED', '未登录')
-
-    const membership = getOrgMembership(db, user.id, c.req.param('org'))
-    if (!membership) return apiError(c, 404, 'NOT_FOUND', '组织不存在')
-    if (!hasPermission(membership.role, 'member.manage')) {
-      return apiError(c, 403, 'FORBIDDEN', '无权管理组织成员')
-    }
-
-    const parsed = patchOrgMemberRequestSchema.safeParse(await c.req.json().catch(() => null))
-    if (!parsed.success) return apiError(c, 422, 'VALIDATION_FAILED', '请求体校验失败')
-
-    const targetId = c.req.param('userId')
-    const target = db
-      .select()
-      .from(orgMembers)
-      .where(and(eq(orgMembers.orgId, membership.org.id), eq(orgMembers.userId, targetId)))
-      .get()
-    if (!target) return apiError(c, 404, 'NOT_FOUND', '成员不存在')
-
-    db.update(orgMembers)
-      .set({ role: parsed.data.role })
-      .where(and(eq(orgMembers.orgId, membership.org.id), eq(orgMembers.userId, targetId)))
-      .run()
-
-    recordAudit(db, {
-      orgId: membership.org.id,
-      actor: user.id,
-      action: 'member.role',
-      target: targetId,
-    })
-    return c.json({ userId: targetId, role: parsed.data.role })
-  })
-
-  // 移除成员
-  app.delete('/:org/members/:userId', (c) => {
-    const user = getAuthUser(c, db)
-    if (!user) return apiError(c, 401, 'UNAUTHENTICATED', '未登录')
-
-    const membership = getOrgMembership(db, user.id, c.req.param('org'))
-    if (!membership) return apiError(c, 404, 'NOT_FOUND', '组织不存在')
-    if (!hasPermission(membership.role, 'member.manage')) {
-      return apiError(c, 403, 'FORBIDDEN', '无权管理组织成员')
-    }
-
-    const targetId = c.req.param('userId')
-    const target = db
-      .select()
-      .from(orgMembers)
-      .where(and(eq(orgMembers.orgId, membership.org.id), eq(orgMembers.userId, targetId)))
-      .get()
-    if (!target) return apiError(c, 404, 'NOT_FOUND', '成员不存在')
-
-    db.delete(orgMembers)
-      .where(and(eq(orgMembers.orgId, membership.org.id), eq(orgMembers.userId, targetId)))
-      .run()
-
-    recordAudit(db, {
-      orgId: membership.org.id,
-      actor: user.id,
-      action: 'member.remove',
-      target: targetId,
-    })
-    return c.json({ ok: true })
-  })
-
+  }
+  app.post('/:org/members', (c) => edit(c, 'add'))
+  app.patch('/:org/members/:userId', (c) => edit(c, 'role'))
+  app.delete('/:org/members/:userId', (c) => edit(c, 'remove'))
   return app
 }

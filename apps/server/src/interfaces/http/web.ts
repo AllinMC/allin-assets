@@ -27,3 +27,26 @@ export function mountUserWeb(app: Hono, root: string) {
     })
   })
 }
+
+/** 管理端使用独立产物和哈希导航，明确限制访问入口和静态文件名。 */
+export function mountAdminWeb(app: Hono, root: string) {
+  app.get('/admin', (c) => c.redirect('/admin/'))
+  app.get('/admin/*', async (c) => {
+    const path = c.req.path.slice('/admin/'.length)
+    if (path && !/^assets\/[A-Za-z0-9_.-]+\.(?:js|css|woff2|png|svg)$/.test(path))
+      return c.notFound()
+    const file = Bun.file(join(root, path || 'index.html'))
+    if (!(await file.exists())) return c.notFound()
+    return new Response(file, {
+      headers: {
+        'Content-Type': file.type,
+        'Cache-Control': path ? 'public, max-age=31536000, immutable' : 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'no-referrer',
+        'Content-Security-Policy':
+          "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      },
+    })
+  })
+}

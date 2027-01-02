@@ -159,6 +159,8 @@ export const auditLogs = sqliteTable('audit_logs', {
   actor: text('actor').notNull(),
   action: text('action').notNull(),
   target: text('target'),
+  result: text('result').notNull().default('success'),
+  detail: text('detail'),
   createdAt: text('created_at').notNull(),
 })
 
