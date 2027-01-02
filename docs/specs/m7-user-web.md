@@ -2,6 +2,8 @@
 
 > 状态：开发中（待 wxys233 验收前端）　·　关联 PRD：FR-11、FR-13　·　分支：feature/m7-user-web
 
+> 桌面端布局、页签、预览与编辑以 [M7 工作区与素材调试](m7-workbench.md) 为准。下文保留基础能力与迭代记录。
+
 ## 1. 背景与目标
 
 第一期 M7：用 **shadcn/ui**（radix-nova，经 shadcn CLI 管理）+ Tailwind v4 + **Magic UI**（组件保留在 `packages/ui`）做用户端 Web SPA：登录 / 注册、组织与仓库、文件浏览与预览（图片 / bbmodel / 音频）、上传并提交审批单、审批（通过 / 拒绝 / 合并）、修订历史与差异。

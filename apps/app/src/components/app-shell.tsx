@@ -49,6 +49,7 @@ import {
   type Theme,
 } from '@allin-assets/ui'
 import { CreateRepoDialog } from '@/components/create-repo-dialog'
+import { Workbench, DockArea, DockPane, MainDock } from './studio/workbench'
 import { HomeDrawer } from '@/components/home-drawer'
 import { SearchEverywhere } from '@/components/ide/search-everywhere'
 import { LocksDialog } from '@/components/repo/locks-dialog'
@@ -121,7 +122,7 @@ export function AppShell() {
   // 两种外壳的 Outlet 位置不同。等弹窗关闭再切换，避免丢失规则、版本选择或一次性密钥。
   useEffect(() => {
     if (isMobile === narrow) return
-    const hasDialog = () => document.querySelector('[role="dialog"]')
+    const hasDialog = () => document.querySelector('[role="dialog"],[data-unsaved=true]')
     if (!hasDialog()) {
       setMobile(narrow)
       return
@@ -132,7 +133,12 @@ export function AppShell() {
         setMobile(narrow)
       }
     })
-    observer.observe(document.body, { childList: true, subtree: true })
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-unsaved'],
+    })
     return () => observer.disconnect()
   }, [isMobile, narrow])
   const { theme, setTheme } = useTheme()
@@ -569,82 +575,98 @@ export function AppShell() {
   }
 
   return (
-    <div className="ds-app">
-      <nav className="ds-rail" aria-label="主导航" onClick={handleRailClick}>
-        <button
-          type="button"
-          className="ds-rail-logo ds-rail-toggle"
-          onClick={() => setSidebarOpen((open) => !open)}
-          aria-label={sidebarOpen ? '收起侧边栏' : '展开侧边栏'}
-          title={sidebarOpen ? '收起侧边栏 (Ctrl B)' : '展开侧边栏 (Ctrl B)'}
-        >
-          <span className="ds-logo-mark">
-            <img className="ide-logo" src="/allin-assets.png" alt="" />
-          </span>
-          <span className="ds-logo-toggle">
-            {sidebarOpen ? <PanelLeftClose size={17} /> : <PanelLeft size={17} />}
-          </span>
-        </button>
-        <div className="ds-rail-main">
-          <Link
-            to="/"
-            className={cn('ds-rail-btn', (location.pathname === '/' || !!orgPathMatch) && 'active')}
-            aria-label="概览"
-            title="组织首页"
-          >
-            <Home size={17} />
-          </Link>
-          <Link
-            to={railRepoHref}
-            className={cn('ds-rail-btn', !!overviewMatch && 'active')}
-            aria-label="仓库概览"
-            title="仓库概览"
-          >
-            <Boxes size={17} />
-          </Link>
-          <Link
-            to={railExplorerHref}
-            className={cn('ds-rail-btn', !!explorerContextMatch && 'active')}
-            aria-label="资源管理器"
-            title="资源管理器"
-          >
-            <FolderOpen size={17} />
-          </Link>
+    <Workbench
+      key={user.id + '/' + (orgSlug ?? activeOrgSlug) + '/' + (repoSlug ?? 'home')}
+      storageKey={
+        'allin:workbench:v1:' +
+        user.id +
+        ':' +
+        (orgSlug ?? activeOrgSlug) +
+        '/' +
+        (repoSlug ?? 'home')
+      }
+      leftOpen={sidebarOpen}
+      onLeft={() => setSidebarOpen(true)}
+      resetWidth={() => setSidebarWidth(250)}
+    >
+      <div className="ds-app">
+        <nav className="ds-rail" aria-label="主导航" onClick={handleRailClick}>
           <button
             type="button"
-            className={cn('ds-rail-btn', searchOpen && 'active')}
-            onClick={() => setSearchOpen(true)}
-            aria-label="搜索"
-            title="搜索（⌘K）"
+            className="ds-rail-logo ds-rail-toggle"
+            onClick={() => setSidebarOpen((open) => !open)}
+            aria-label={sidebarOpen ? '收起侧边栏' : '展开侧边栏'}
+            title={sidebarOpen ? '收起侧边栏 (Ctrl B)' : '展开侧边栏 (Ctrl B)'}
           >
-            <Search size={17} />
+            <span className="ds-logo-mark">
+              <img className="ide-logo" src="/allin-assets.png" alt="" />
+            </span>
+            <span className="ds-logo-toggle">
+              {sidebarOpen ? <PanelLeftClose size={17} /> : <PanelLeft size={17} />}
+            </span>
           </button>
-        </div>
-        <div className="ds-rail-bottom">
-          <ThemeMenu />
-          <Link
-            to="/settings"
-            className={cn('ds-rail-btn', settingsActive && 'active')}
-            aria-label="设置"
-            title="设置"
-          >
-            <Settings size={17} />
-          </Link>
-        </div>
-      </nav>
+          <div className="ds-rail-main">
+            <Link
+              to="/"
+              className={cn(
+                'ds-rail-btn',
+                (location.pathname === '/' || !!orgPathMatch) && 'active',
+              )}
+              aria-label="概览"
+              title="组织首页"
+            >
+              <Home size={17} />
+            </Link>
+            <Link
+              to={railRepoHref}
+              className={cn('ds-rail-btn', !!overviewMatch && 'active')}
+              aria-label="仓库概览"
+              title="仓库概览"
+            >
+              <Boxes size={17} />
+            </Link>
+            <Link
+              to={railExplorerHref}
+              className={cn('ds-rail-btn', !!explorerContextMatch && 'active')}
+              aria-label="资源管理器"
+              title="资源管理器"
+            >
+              <FolderOpen size={17} />
+            </Link>
+            <button
+              type="button"
+              className={cn('ds-rail-btn', searchOpen && 'active')}
+              onClick={() => setSearchOpen(true)}
+              aria-label="搜索"
+              title="搜索（⌘K）"
+            >
+              <Search size={17} />
+            </button>
+          </div>
+          <div className="ds-rail-bottom">
+            <ThemeMenu />
+            <Link
+              to="/settings"
+              className={cn('ds-rail-btn', settingsActive && 'active')}
+              aria-label="设置"
+              title="设置"
+            >
+              <Settings size={17} />
+            </Link>
+          </div>
+        </nav>
 
-      {!sidebarOpen && (
-        <div
-          className="ds-rail-edge"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="拖动展开侧边栏"
-          title="拖动展开并调整侧边栏"
-          onPointerDown={(event) => startResize(event, true)}
-        />
-      )}
+        {!sidebarOpen && (
+          <div
+            className="ds-rail-edge"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="拖动展开侧边栏"
+            title="拖动展开并调整侧边栏"
+            onPointerDown={(event) => startResize(event, true)}
+          />
+        )}
 
-      {sidebarOpen && (
         <aside
           className="ds-sidebar"
           aria-label={
@@ -658,7 +680,11 @@ export function AppShell() {
                     ? '仓库概览侧边栏'
                     : '首页侧边栏'
           }
-          style={{ width: sidebarWidth, flexBasis: sidebarWidth }}
+          style={{
+            display: sidebarOpen ? undefined : 'none',
+            width: sidebarWidth,
+            flexBasis: sidebarWidth,
+          }}
         >
           <div
             className="ds-side-resizer"
@@ -794,7 +820,9 @@ export function AppShell() {
           </div>
 
           {settingsActive ? (
-            <SettingsSidebar />
+            <DockPane id="settings" title="设置">
+              <SettingsSidebar />
+            </DockPane>
           ) : explorerContextMatch ? (
             <RepoExplorerSidebar org={orgSlug ?? ''} repo={repoSlug ?? ''} />
           ) : overviewMatch ? (
@@ -813,6 +841,7 @@ export function AppShell() {
             />
           )}
 
+          <DockArea zone="left" />
           <div className="ds-side-foot" ref={orgMenuRef}>
             {orgMenuOpen && (
               <div className="ds-org-pop" role="dialog" aria-label="组织与账号">
@@ -978,53 +1007,66 @@ export function AppShell() {
             </button>
           </div>
         </aside>
-      )}
-
-      <div className="ds-main">
-        <div className="ds-main-body">
+        <MainDock
+          title={
+            settingsActive
+              ? '设置'
+              : stagingMatch
+                ? '暂存区'
+                : workspaceMatch
+                  ? new URLSearchParams(location.search).get('view') === 'git'
+                    ? '版本管理'
+                    : new URLSearchParams(location.search).get('view') === 'review'
+                      ? '审批中心'
+                      : '资源管理器'
+                  : overviewMatch
+                    ? (repoName ?? '仓库')
+                    : (orgName ?? '组织首页')
+          }
+        >
           <Outlet />
-        </div>
+        </MainDock>
+
+        {overviewMatch && orgSlug && repoSlug && (
+          <>
+            <RepoUploadDialog
+              open={repoUploadOpen}
+              onOpenChange={setRepoUploadOpen}
+              org={orgSlug}
+              repo={repoSlug}
+            />
+            <LocksDialog
+              open={repoLocksOpen}
+              onOpenChange={setRepoLocksOpen}
+              org={orgSlug}
+              repo={repoSlug}
+              canWrite={canUploadRepo}
+              canForce={canForceRepoLock}
+              currentUserId={user.id}
+              memberNames={repoMemberNames}
+            />
+          </>
+        )}
+
+        <SearchEverywhere open={searchOpen} onClose={() => setSearchOpen(false)} />
+        <TokenDialog open={tokensOpen} onOpenChange={setTokensOpen} />
+        {activeOrgSlug && (
+          <CreateRepoDialog
+            open={createRepoOpen}
+            onOpenChange={setCreateRepoOpen}
+            org={orgSlug ?? activeOrgSlug}
+            orgName={orgQuery.data?.org.name ?? activeOrg?.name}
+          />
+        )}
+        {activeOrg && (
+          <MembersDialog
+            open={membersOpen}
+            onOpenChange={setMembersOpen}
+            org={activeOrg.slug}
+            canManage={can(activeOrg.role, 'member.manage')}
+          />
+        )}
       </div>
-
-      {overviewMatch && orgSlug && repoSlug && (
-        <>
-          <RepoUploadDialog
-            open={repoUploadOpen}
-            onOpenChange={setRepoUploadOpen}
-            org={orgSlug}
-            repo={repoSlug}
-          />
-          <LocksDialog
-            open={repoLocksOpen}
-            onOpenChange={setRepoLocksOpen}
-            org={orgSlug}
-            repo={repoSlug}
-            canWrite={canUploadRepo}
-            canForce={canForceRepoLock}
-            currentUserId={user.id}
-            memberNames={repoMemberNames}
-          />
-        </>
-      )}
-
-      <SearchEverywhere open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <TokenDialog open={tokensOpen} onOpenChange={setTokensOpen} />
-      {activeOrgSlug && (
-        <CreateRepoDialog
-          open={createRepoOpen}
-          onOpenChange={setCreateRepoOpen}
-          org={orgSlug ?? activeOrgSlug}
-          orgName={orgQuery.data?.org.name ?? activeOrg?.name}
-        />
-      )}
-      {activeOrg && (
-        <MembersDialog
-          open={membersOpen}
-          onOpenChange={setMembersOpen}
-          org={activeOrg.slug}
-          canManage={can(activeOrg.role, 'member.manage')}
-        />
-      )}
-    </div>
+    </Workbench>
   )
 }

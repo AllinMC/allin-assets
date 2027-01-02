@@ -54,6 +54,10 @@ docs/          # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 - 演进与维护：[`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md)
 - 变更史：[`CHANGELOG.md`](CHANGELOG.md)
 
+## 工作区
+
+参见 [M7 工作区与素材调试](docs/specs/m7-workbench.md)。桌面端支持跨区拖动面板、双击打开素材页签、BBModel 三维动作、OGG 波形、字体试排及基础编辑。修改进入暂存区，经审批合并后发行。
+
 ## 快速开始
 
 ```bash

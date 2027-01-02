@@ -1,3 +1,5 @@
+import { AudioPreview } from '../studio/audio-preview'
+import { FontPreview } from '../studio/font-preview'
 import { useEffect, useState } from 'react'
 import { Box, File as FileIcon, FileText, Music } from 'lucide-react'
 import { objectUrl, type TreeEntry } from '@allin-assets/api-client'
@@ -9,7 +11,7 @@ import { ZoomableImagePreview } from '@/components/repo/zoomable-image-preview'
 
 /** 拉取对象 Blob 并生成本地 URL（下载接口统一 octet-stream，按扩展名拼 MIME） */
 function useBlobUrl(url: string, mime: string | null): string | null {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const [result, setBlobUrl] = useState<{ key: string; src: string } | null>(null)
   useEffect(() => {
     if (!mime) return
     let cancelled = false
@@ -20,8 +22,9 @@ function useBlobUrl(url: string, mime: string | null): string | null {
         const res = await fetch(url, { credentials: 'include' })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         const blob = new Blob([await res.arrayBuffer()], { type: mime })
+        if (cancelled) return
         created = URL.createObjectURL(blob)
-        if (!cancelled) setBlobUrl(created)
+        setBlobUrl({ key: url, src: created })
       } catch {
         // 加载失败则保持占位
       }
@@ -31,7 +34,7 @@ function useBlobUrl(url: string, mime: string | null): string | null {
       if (created) URL.revokeObjectURL(created)
     }
   }, [url, mime])
-  return blobUrl
+  return result?.key === url ? result.src : null
 }
 
 /** 读取文本对象内容；超长文件只展示前若干行 */
@@ -168,10 +171,7 @@ export function FilePreview({
 }) {
   const kind = previewKind(entry.path)
   const href = objectUrl(org, repo, entry.sha256)
-  const blobUrl = useBlobUrl(
-    href,
-    kind === 'image' || kind === 'audio' ? mimeForPath(entry.path) : null,
-  )
+  const blobUrl = useBlobUrl(href, mimeForPath(entry.path))
   const isHtml = kind === 'other' && isHtmlPath(entry.path)
   const isText = kind === 'other' && isTextPath(entry.path) && !isHtml
   const textState = useObjectText(href, isText)
@@ -183,22 +183,18 @@ export function FilePreview({
     return <ZoomableImagePreview src={blobUrl} alt={entry.path} compact={compact} />
   }
 
-  if (kind === 'audio') {
-    return (
-      <div className={compact ? 'ide-pane-audio' : 'ide-audio-block'}>
-        <div className="ide-audio-icon">
-          <Music size={compact ? 18 : 26} />
-        </div>
-        {blobUrl ? (
-          <audio controls src={blobUrl} className="ide-audio-player" preload="metadata" />
-        ) : (
-          <span className="ide-muted" style={{ fontSize: 11 }}>
-            正在加载音频…
-          </span>
-        )}
-      </div>
+  if (kind === 'audio')
+    return blobUrl ? (
+      <AudioPreview key={blobUrl} url={blobUrl} />
+    ) : (
+      <div className="studio-loading">读取音频…</div>
     )
-  }
+  if (/\.(ttf|otf|woff2?)$/i.test(entry.path))
+    return blobUrl ? (
+      <FontPreview key={blobUrl} url={blobUrl} />
+    ) : (
+      <div className="studio-loading">读取字体…</div>
+    )
 
   if (kind === 'model') {
     return (

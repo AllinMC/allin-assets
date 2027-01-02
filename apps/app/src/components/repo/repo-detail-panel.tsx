@@ -1,3 +1,4 @@
+import { useWorkbench, current } from '../studio/workbench'
 import { useState, type ReactNode } from 'react'
 import {
   Calendar,
@@ -54,7 +55,7 @@ function detailInfoIcon(label: string): ReactNode {
 }
 
 /**
- * 三页统一右侧详情面板：单个预览框 + 文件标题 + 可折叠信息列表 + 页面自定义操作。
+ * 工作台共用的可停靠详情面板：单个预览框 + 文件标题 + 可折叠信息列表 + 页面自定义操作。
  * 版本选择统一由顶部页眉下拉承担，右侧不再提供版本页签。
  */
 export function RepoDetailPanel({
@@ -74,6 +75,8 @@ export function RepoDetailPanel({
   extra?: ReactNode
   empty?: ReactNode
 }) {
+  const studio = useWorkbench()
+  const showingEditor = studio && current(studio, 'center')?.startsWith('doc:')
   const [infoOpen, setInfoOpen] = useState(true)
 
   if (empty) {
@@ -88,7 +91,8 @@ export function RepoDetailPanel({
 
   return (
     <div className="ws-detail-panel">
-      <div className="ws-detail-preview ide-details-preview">{preview}</div>
+      {!showingEditor && <div className="ws-detail-preview ide-details-preview">{preview}</div>}
+      {showingEditor && <div className="wb-file-caption">资源管理器所选文件</div>}
       <div className="ws-detail-file">
         {icon && <span className="ws-detail-file-icon">{icon}</span>}
         <span className="ws-detail-file-name" title={typeof name === 'string' ? name : undefined}>

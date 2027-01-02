@@ -1,0 +1,346 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Archive, Braces, Download, FlipHorizontal2, RotateCw, Undo2, ScanEye } from 'lucide-react'
+import { toast } from 'sonner'
+import { objectUrl, type TreeEntry } from '@allin-assets/api-client'
+import { isTextPath, previewKind } from '@/lib/format'
+import { staging, useStagingState } from '@/lib/staging'
+import { AudioPreview } from './audio-preview'
+import { usePanelVisible } from './workbench'
+
+type Save = (path: string, file: Blob) => void
+function Picture({ url, path, save }: { url: string; path: string; save: Save }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [angle, rotate] = useState(0)
+  const [flipped, flip] = useState(false)
+  const [error, setError] = useState('')
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    let dead = false
+    const img = new Image()
+    img.onload = () => {
+      const c = canvas.current
+      if (dead || !c) return
+      const { naturalWidth: w, naturalHeight: h } = img
+      if (w * h > 16777216) {
+        setError('图片过大，请在本地编辑')
+        return
+      }
+      c.width = angle % 2 ? h : w
+      c.height = angle % 2 ? w : h
+      const ctx = c.getContext('2d')!
+      ctx.translate(c.width / 2, c.height / 2)
+      ctx.scale(flipped ? -1 : 1, 1)
+      ctx.rotate((angle * Math.PI) / 2)
+      ctx.drawImage(img, -w / 2, -h / 2)
+      setReady(true)
+    }
+    img.onerror = () => {
+      if (!dead) setError('图片无法解码')
+    }
+    img.src = url
+    return () => {
+      dead = true
+    }
+  }, [angle, flipped, url])
+  if (error)
+    return (
+      <div className="studio-error" role="alert">
+        {error}
+      </div>
+    )
+  return (
+    <div className="studio-content">
+      <div className="studio-row studio-bar">
+        <button
+          onClick={() => {
+            setReady(false)
+            rotate((angle + 1) % 4)
+          }}
+        >
+          <RotateCw />
+          旋转 90°
+        </button>
+        <button
+          aria-pressed={flipped}
+          onClick={() => {
+            setReady(false)
+            flip(!flipped)
+          }}
+        >
+          <FlipHorizontal2 />
+          水平翻转
+        </button>
+        <button
+          onClick={() => {
+            rotate(0)
+            flip(false)
+          }}
+        >
+          <Undo2 />
+          重置
+        </button>
+        <button
+          className="studio-primary"
+          disabled={!ready}
+          onClick={() =>
+            canvas.current?.toBlob(
+              (blob) =>
+                blob
+                  ? save(path.replace(/\.[^.]+$/, '.edited.png'), blob)
+                  : toast.error('无法生成图片'),
+              'image/png',
+            )
+          }
+        >
+          暂存 PNG 副本
+        </button>
+      </div>
+      <div className="studio-picture">
+        <canvas ref={canvas} />
+      </div>
+    </div>
+  )
+}
+
+function TextEditor({
+  url,
+  path,
+  save,
+  initial,
+}: {
+  url: string
+  path: string
+  save: Save
+  initial?: File
+}) {
+  const [text, setText] = useState('')
+  const [saved, setSaved] = useState<string>()
+  const [error, setError] = useState('')
+  const [file] = useState(initial)
+  const json = /\.(json|bbmodel|mcmeta)$/i.test(path)
+  useEffect(() => {
+    const ctrl = new AbortController()
+    async function load() {
+      const res = file ? new Response(file) : await fetch(url, { signal: ctrl.signal })
+      if (!res.ok) throw Error('读取失败')
+      const doc = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+        await res.arrayBuffer(),
+      )
+      if (ctrl.signal.aborted) return
+      setText(doc)
+      setSaved(doc)
+    }
+    void load().catch(() => {
+      if (!ctrl.signal.aborted) setError('读取失败，仅支持 UTF-8 文本')
+    })
+    return () => ctrl.abort()
+  }, [url, file])
+  function commit() {
+    try {
+      if (json) {
+        const data = JSON.parse(text.replace(/^\uFEFF/, ''))
+        if (/\.bbmodel$/i.test(path) && !Array.isArray(data?.elements))
+          throw Error('模型缺少 elements')
+      }
+      save(path, new Blob([text], { type: 'text/plain;charset=utf-8' }))
+      setSaved(text)
+      setError('')
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  useEffect(() => {
+    if (saved === undefined || saved === text) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [text, saved])
+  if (saved === undefined) return <div className="studio-hint">{error || '读取中…'}</div>
+  return (
+    <div className="studio-content" data-unsaved={saved !== text}>
+      <div className="studio-row studio-bar">
+        <span>{text === saved ? '无待保存改动' : '● 未暂存'}</span>
+        {json && (
+          <button
+            onClick={() => {
+              try {
+                setText(JSON.stringify(JSON.parse(text), null, 2) + '\n')
+                setError('')
+              } catch (e) {
+                setError((e as Error).message)
+              }
+            }}
+          >
+            <Braces />
+            格式化
+          </button>
+        )}
+        <button
+          onClick={() => {
+            setText(saved)
+            setError('')
+          }}
+          disabled={text === saved}
+        >
+          <Undo2 />
+          撤销更改
+        </button>
+        <button className="studio-primary" onClick={commit} disabled={text === saved}>
+          保存到暂存区
+        </button>
+      </div>
+      {error && (
+        <div role="alert" className="studio-hint studio-invalid">
+          {error}
+        </div>
+      )}
+      <textarea
+        className="studio-source"
+        spellCheck={false}
+        value={text}
+        aria-label="编辑源文件"
+        onChange={(e) => {
+          setText(e.target.value)
+          setError('')
+        }}
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+            e.preventDefault()
+            if (text !== saved) commit()
+          }
+        }}
+      />
+      <div className="studio-hint">
+        UTF-8 · {text.split('\n').length} 行 · Ctrl S 暂存 ·
+        暂存内容仅保留在当前页面，刷新前请提交审批。
+      </div>
+    </div>
+  )
+}
+
+export function AssetEditor({
+  org,
+  repo,
+  entry,
+  writable,
+  children,
+}: {
+  org: string
+  repo: string
+  entry: TreeEntry
+  writable: boolean
+  children: ReactNode
+}) {
+  const { path, sha256 } = entry
+  const [params] = useSearchParams()
+  const readOnly =
+    !writable ||
+    params.has('rev') ||
+    params.has('commit') ||
+    ['review', 'git'].includes(params.get('view') ?? '')
+  const kind = previewKind(path)
+  const isText = isTextPath(path) || kind === 'model'
+  const picture = /\.(png|jpe?g|webp|bmp)$/i.test(path)
+  const [editing, setEditing] = useState(false)
+  const [opened, setOpened] = useState(false)
+  const [last, setLast] = useState('')
+  const state = useStagingState()
+  const visible = usePanelVisible()
+  const url = objectUrl(org, repo, sha256)
+  const current = state.batches
+    .find((b) => b.id === state.activeBatchId)
+    ?.rows.find((r) => r.path === path)
+  const save: Save = (target, blob) => {
+    if (readOnly) throw Error('此视图只读')
+    const file = new File([blob], target.split('/').pop()!, { type: blob.type })
+    staging.edit(org + '/' + repo, target, file, target === path ? sha256 : null)
+    setLast(target)
+    toast.success('已保存到暂存区，提交审批后才会更新主线')
+  }
+  const copy = (blob: Blob) => {
+    try {
+      save(path.replace(/\.[^.]+$/, '.clip.wav'), blob)
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+  const editAllowed = !readOnly && (picture || (isText && entry.size <= 8 * 1024 ** 2))
+  return (
+    <div className="studio-editor">
+      <div className="studio-row studio-bar">
+        <span className="studio-filename" title={path}>
+          {path}
+        </span>
+        {readOnly && <span>只读</span>}
+        {editAllowed && (
+          <button
+            aria-pressed={editing}
+            onClick={() => {
+              setOpened(true)
+              setEditing(!editing)
+            }}
+          >
+            {editing ? (
+              <>
+                <ScanEye />
+                预览原件
+              </>
+            ) : (
+              <>
+                <Braces />
+                {picture ? '编辑图片' : '编辑源码'}
+              </>
+            )}
+          </button>
+        )}
+        <a
+          className="studio-button"
+          aria-label="下载原件"
+          title="下载原件"
+          href={url}
+          download={path.split('/').pop()}
+        >
+          <Download />
+        </a>
+        {!readOnly && (
+          <Link to={'/' + org + '/' + repo + '/staging'} className="studio-button">
+            <Archive />
+            暂存区
+          </Link>
+        )}
+      </div>
+      {last && state.batches.some((b) => b.rows.some((r) => r.path === last)) && (
+        <div className="studio-hint studio-saved">已暂存 · {last}</div>
+      )}
+      {opened && (
+        <div hidden={!editing || readOnly} className="studio-mode">
+          {picture ? (
+            <Picture
+              url={url}
+              path={path}
+              save={(name, blob) => {
+                try {
+                  save(name, blob)
+                } catch (e) {
+                  toast.error((e as Error).message)
+                }
+              }}
+            />
+          ) : (
+            <TextEditor url={url} path={path} initial={current?.file} save={save} />
+          )}
+        </div>
+      )}
+      {(!editing || readOnly) &&
+        (kind === 'audio' ? (
+          <AudioPreview url={url} save={readOnly ? undefined : copy} />
+        ) : (
+          visible && children
+        ))}
+    </div>
+  )
+}

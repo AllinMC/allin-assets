@@ -173,7 +173,7 @@ export function SettingsPage() {
         <>
           <InfoRow label="导航层级">首页概览 → 仓库概览 → 仓库资源</InfoRow>
           <InfoRow label="视图模式">缩略图 / 图标 / 列表</InfoRow>
-          <InfoRow label="支持预览">图片 / bbmodel / 音频 / 文本</InfoRow>
+          <InfoRow label="支持预览">图片 / BBModel 三维与动作 / 音频波形 / 字体 / 文本</InfoRow>
           <div className="set-actions-row">
             <Button asChild size="sm" variant="outline">
               <Link to="/">查看首页概览</Link>

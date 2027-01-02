@@ -1,3 +1,4 @@
+import { DockPane, useWorkbench } from '@/components/studio/workbench'
 import {
   useCallback,
   useRef,
@@ -202,6 +203,26 @@ export function usePreviewWindows(): PreviewWindowsController {
 
 /** 浮动预览窗口层：渲染在页面主区域内部，不遮挡页眉 / 底部工具栏 */
 export function PreviewWindowsLayer({ controller }: { controller: PreviewWindowsController }) {
+  const ctx = useWorkbench()
+  if (!ctx) return <FloatingLayer controller={controller} />
+  return (
+    <>
+      {controller.windows.map((win) => (
+        <DockPane
+          key={win.id}
+          id={'doc:' + win.id}
+          title={win.title}
+          hint={win.path}
+          close={() => controller.closeWindow(win.id)}
+          focusKey={win.id === controller.activeId ? win.z : undefined}
+        >
+          <div className="wb-document">{win.preview}</div>
+        </DockPane>
+      ))}
+    </>
+  )
+}
+function FloatingLayer({ controller }: { controller: PreviewWindowsController }) {
   const { windows, activeId, layerRef, focusWindow, minimizeWindow, closeWindow } = controller
 
   const startDrag = (event: ReactPointerEvent<HTMLElement>, win: PreviewWindowState) => {
@@ -349,7 +370,8 @@ export function PreviewWindowsDock({ controller }: { controller: PreviewWindowsC
     arrangeWindows,
   } = controller
 
-  if (windows.length === 0) return null
+  const ctx = useWorkbench()
+  if (ctx || windows.length === 0) return null
 
   return (
     <div className="ws-pv-dock" role="region" aria-label="预览窗口坞">

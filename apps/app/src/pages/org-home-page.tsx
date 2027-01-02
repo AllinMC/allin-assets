@@ -1,8 +1,9 @@
+import { ReleaseFeed } from '../components/studio/release-feed'
+import { DockPane } from '../components/studio/workbench'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight,
   Boxes,
-  ChevronRight,
   Gauge,
   KeyRound,
   Search,
@@ -384,54 +385,7 @@ export function OrgHomePage() {
           ) : (
             <div className="gh-org-layout">
               <div className="gh-org-main">
-                {tab === 'overview' && (
-                  <>
-                    {repos.length > 0 && (
-                      <BlurFade delay={0.06}>
-                        <section className="gh-section">
-                          <div className="gh-section-head">
-                            <h2>热门仓库</h2>
-                          </div>
-                          <div className="gh-repo-cards">
-                            {repos.slice(0, 2).map((repo) => (
-                              <Link
-                                key={repo.id}
-                                to={`/${org}/${repo.slug}`}
-                                className="gh-repo-card"
-                              >
-                                <div className="gh-repo-card-head">
-                                  <span className="ov-repo-ic">
-                                    <Boxes size={14} />
-                                  </span>
-                                  <Badge variant="outline" className="ide-rev-chip">
-                                    r{repo.latestRevision}
-                                  </Badge>
-                                </div>
-                                <div className="gh-repo-card-name">{repo.name}</div>
-                                <div className="gh-repo-card-slug">
-                                  /{org}/{repo.slug}
-                                </div>
-                                <div className="gh-repo-card-foot">
-                                  <span>最新修订 r{repo.latestRevision}</span>
-                                  <ArrowRight size={13} />
-                                </div>
-                              </Link>
-                            ))}
-                          </div>
-                        </section>
-                      </BlurFade>
-                    )}
-                    <BlurFade delay={0.09}>
-                      <section className="gh-section">
-                        <div className="gh-section-head">
-                          <h2>仓库</h2>
-                          <span>{repos.length} 个仓库</span>
-                        </div>
-                        {renderRepoList()}
-                      </section>
-                    </BlurFade>
-                  </>
-                )}
+                {tab === 'overview' && <ReleaseFeed org={org} repos={repos} />}
 
                 {tab === 'repositories' && (
                   <BlurFade delay={0.06}>
@@ -479,68 +433,64 @@ export function OrgHomePage() {
                 )}
               </div>
 
-              <aside className="gh-org-aside" aria-label="组织信息">
-                <BlurFade delay={0.08}>
-                  <section className="gh-aside-card">
-                    <h2>组织信息</h2>
-                    <div className="ov-data-kv">
-                      <div>
-                        <span>组织</span>
-                        <b>{orgInfo.name}</b>
+              <DockPane id="organization" title="组织信息">
+                <aside className="gh-org-aside" aria-label="组织信息">
+                  <BlurFade delay={0.08}>
+                    <section className="gh-aside-card">
+                      <h2>存储与权限</h2>
+                      <div className="wb-usage">
+                        <Gauge size={18} />
+                        <strong>
+                          {orgData.usage ? formatBytes(orgData.usage.storageUsed) : '—'}
+                        </strong>
+                        <span>{orgData.usage?.objectCount.toLocaleString()} 个对象</span>
                       </div>
-                      <div>
-                        <span>我的角色</span>
-                        <b>{role ? ROLE_LABEL[role] : '—'}</b>
+                      <div className="ov-data-kv">
+                        <div>
+                          <span>组织</span>
+                          <b>{orgInfo.name}</b>
+                        </div>
+                        <div>
+                          <span>我的角色</span>
+                          <b>{role ? ROLE_LABEL[role] : '—'}</b>
+                        </div>
+                        <div>
+                          <span>成员</span>
+                          <b>{membersQuery.isLoading ? '…' : `${members.length} 人`}</b>
+                        </div>
+                        <div>
+                          <span>单对象上限</span>
+                          <b>{quotaText(orgInfo.quotaObjectSize)}</b>
+                        </div>
+                        <div>
+                          <span>存储容量上限</span>
+                          <b>{quotaText(orgInfo.quotaStorage)}</b>
+                        </div>
                       </div>
-                      <div>
-                        <span>成员</span>
-                        <b>{membersQuery.isLoading ? '…' : `${members.length} 人`}</b>
+                    </section>
+                  </BlurFade>
+                  <BlurFade delay={0.11}>
+                    <section className="gh-aside-card">
+                      <h2>成员</h2>
+                      <div className="gh-avatar-stack">
+                        {members.slice(0, 8).map((member) => (
+                          <span
+                            className="gh-avatar-item"
+                            key={member.userId}
+                            title={member.displayName}
+                          >
+                            {member.displayName.slice(0, 1).toUpperCase()}
+                          </span>
+                        ))}
+                        {members.length === 0 && <span className="gh-aside-empty">还没有成员</span>}
                       </div>
-                      <div>
-                        <span>单对象上限</span>
-                        <b>{quotaText(orgInfo.quotaObjectSize)}</b>
-                      </div>
-                      <div>
-                        <span>存储容量上限</span>
-                        <b>{quotaText(orgInfo.quotaStorage)}</b>
-                      </div>
-                    </div>
-                  </section>
-                </BlurFade>
-                <BlurFade delay={0.11}>
-                  <section className="gh-aside-card">
-                    <h2>成员</h2>
-                    <div className="gh-avatar-stack">
-                      {members.slice(0, 8).map((member) => (
-                        <span
-                          className="gh-avatar-item"
-                          key={member.userId}
-                          title={member.displayName}
-                        >
-                          {member.displayName.slice(0, 1).toUpperCase()}
-                        </span>
-                      ))}
-                      {members.length === 0 && <span className="gh-aside-empty">还没有成员</span>}
-                    </div>
-                    <Button size="sm" variant="outline" onClick={() => setMembersOpen(true)}>
-                      <Users size={13} /> 管理成员
-                    </Button>
-                  </section>
-                </BlurFade>
-                <BlurFade delay={0.14}>
-                  <section className="gh-aside-card">
-                    <h2>快速入口</h2>
-                    <Link className="gh-aside-link" to={`/${org}?tab=settings`}>
-                      组织设置 <ChevronRight size={13} />
-                    </Link>
-                    {repos[0] && (
-                      <Link className="gh-aside-link" to={`/${org}/${repos[0].slug}`}>
-                        最近仓库 <ChevronRight size={13} />
-                      </Link>
-                    )}
-                  </section>
-                </BlurFade>
-              </aside>
+                      <Button size="sm" variant="outline" onClick={() => setMembersOpen(true)}>
+                        <Users size={13} /> 管理成员
+                      </Button>
+                    </section>
+                  </BlurFade>
+                </aside>
+              </DockPane>
             </div>
           )}
         </div>

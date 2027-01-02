@@ -1,3 +1,13 @@
+import { DockPane, useWorkbench } from '@/components/studio/workbench'
+export function ResizableDetailDock(props: { storageKey: string; children: ReactNode }) {
+  const ctx = useWorkbench()
+  if (!ctx) return <LegacyDetailDock {...props} />
+  return (
+    <DockPane id="details" title="详情">
+      {props.children}
+    </DockPane>
+  )
+}
 import {
   useEffect,
   useRef,
@@ -23,13 +33,7 @@ function readDetailWidth(storageKey: string): number | null {
 }
 
 /** 可拖拽调整宽度的右侧详情停靠栏（按仓库持久化宽度，双击手柄恢复默认） */
-export function ResizableDetailDock({
-  storageKey,
-  children,
-}: {
-  storageKey: string
-  children: ReactNode
-}) {
+function LegacyDetailDock({ storageKey, children }: { storageKey: string; children: ReactNode }) {
   const [width, setWidth] = useState<number | null>(() => readDetailWidth(storageKey))
   const wrapRef = useRef<HTMLDivElement>(null)
 

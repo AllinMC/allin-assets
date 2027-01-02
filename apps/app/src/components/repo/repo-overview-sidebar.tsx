@@ -3,18 +3,11 @@ import { Boxes, GitPullRequest, Lock, LockOpen } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '@allin-assets/api-client'
-import { cn } from '@allin-assets/ui'
+import { DockPane } from '@/components/studio/workbench'
 import { LocksDialog } from '@/components/repo/locks-dialog'
 import { formatTime } from '@/lib/format'
 import { can } from '@/lib/permissions'
 
-type DrawerMode = 'pending' | 'locks'
-
-/**
- * 仓库概览抽屉：两段式待办收件箱
- * 【待审批】本仓库待审批提交，点击进入对应评审
- * 【文件锁】生效中的路径锁 + 「管理文件锁」弹窗入口
- */
 export function RepoOverviewSidebar({
   org,
   repo,
@@ -24,7 +17,6 @@ export function RepoOverviewSidebar({
   repo: string
   repoName: string
 }) {
-  const [mode, setMode] = useState<DrawerMode>('pending')
   const [locksOpen, setLocksOpen] = useState(false)
 
   const repoQuery = useQuery({
@@ -65,40 +57,18 @@ export function RepoOverviewSidebar({
     (membersQuery.data?.items ?? []).map((member) => [member.userId, member.displayName]),
   )
 
-  const pendingActive = mode === 'pending'
-
   return (
     <>
-      <div className="ds-side-scroll rp-side">
-        <div className="rp-context" title={`/${orgName} / ${repoName || repo}`}>
-          <Boxes size={13} />
-          <span>
-            /{orgName} / {repoName || repo} · r{repoQuery.isLoading ? '…' : (latestRevision ?? '—')}
-          </span>
-        </div>
+      <DockPane id="repoPending" title={'待审批 ' + pending.length}>
+        <div className="ds-side-scroll rp-side">
+          <div className="rp-context" title={`/${orgName} / ${repoName || repo}`}>
+            <Boxes size={13} />
+            <span>
+              /{orgName} / {repoName || repo} · r
+              {repoQuery.isLoading ? '…' : (latestRevision ?? '—')}
+            </span>
+          </div>
 
-        <div className="rp-seg" role="tablist" aria-label="仓库抽屉视图">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={pendingActive}
-            className={cn('rp-seg-btn', pendingActive && 'active')}
-            onClick={() => setMode('pending')}
-          >
-            待审批 <span>{submissionsQuery.isLoading ? '…' : pending.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!pendingActive}
-            className={cn('rp-seg-btn', !pendingActive && 'active')}
-            onClick={() => setMode('locks')}
-          >
-            文件锁 <span>{locksQuery.isLoading ? '…' : locks.length}</span>
-          </button>
-        </div>
-
-        {pendingActive ? (
           <div className="rp-pane" role="tabpanel" aria-label="待审批提交">
             {submissionsQuery.isLoading ? (
               <div className="gh-drawer-loading">正在加载待审批…</div>
@@ -130,7 +100,10 @@ export function RepoOverviewSidebar({
               </div>
             )}
           </div>
-        ) : (
+        </div>
+      </DockPane>
+      <DockPane id="locks" title={'文件锁 ' + locks.length}>
+        <div className="ds-side-scroll rp-side">
           <div className="rp-pane" role="tabpanel" aria-label="文件锁">
             <button type="button" className="rp-manage-btn" onClick={() => setLocksOpen(true)}>
               <Lock size={13} />
@@ -160,8 +133,8 @@ export function RepoOverviewSidebar({
               </div>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      </DockPane>
 
       <LocksDialog
         open={locksOpen}

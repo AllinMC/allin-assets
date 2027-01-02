@@ -6,6 +6,7 @@ export interface StagedAsset {
   file: File
   path: string
   source: 'file' | 'folder' | 'zip'
+  editBase?: { path: string; sha256: string | null }
 }
 
 /** 暂存区内的一个修改列表（changelist）：可创建多个，并可分批提交审批 */
@@ -72,6 +73,37 @@ export const staging = {
   getSnapshot: () => state,
   /** 切换当前暂存区所属仓库（不同仓库之间互相隔离） */
   setScope: activateScope,
+  edit(scope: string, path: string, file: File, sha256: string | null) {
+    if (scope !== currentScope) throw Error('仓库已切换，请重新打开文件')
+    const id = staging.ensureBatch()
+    const target = state.batches.find((b) => b.id === id)!
+    const existing = target.rows.find((r) => r.path === path)
+    if (
+      existing &&
+      (!existing.editBase || existing.editBase.sha256 !== sha256 || existing.editBase.path !== path)
+    )
+      throw Error('暂存区已有同名修改，请先处理该文件')
+    const item: StagedAsset = {
+      id: existing?.id ?? 'asset-' + Date.now() + '-' + assetCounter++,
+      file,
+      path,
+      source: 'file',
+      editBase: { path, sha256 },
+    }
+    emit({
+      ...state,
+      batches: state.batches.map((b) =>
+        b.id !== id
+          ? b
+          : {
+              ...b,
+              rows: existing
+                ? b.rows.map((r) => (r.id === existing.id ? item : r))
+                : [...b.rows, item],
+            },
+      ),
+    })
+  },
   createBatch: createBatchInternal,
   /** 幂等保证当前仓库至少存在一个暂存区（StrictMode 重复 effect 不会创建多个） */
   ensureBatch: (): string => {

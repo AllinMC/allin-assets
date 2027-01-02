@@ -1,3 +1,4 @@
+import { DockPane } from '@/components/studio/workbench'
 import { useQuery } from '@tanstack/react-query'
 import {
   Archive,
@@ -713,277 +714,308 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   const reviewTreeCollapsed = !!collapsedSections['review-tree']
 
   return (
-    <div className="ds-side-scroll ws-ds-nav">
-      <nav className="win-nav ws-sidebar-nav" aria-label="资源管理器导航">
-        <button
-          type="button"
-          className="ws-side-home"
-          onClick={() => navigate(`/${org}/${repo}?tab=overview`)}
-          title="打开仓库概览"
-        >
-          <Home size={15} />
-          <span className="ws-side-home-label">主页</span>
-          <span className="ws-side-home-meta">仓库概览</span>
-        </button>
-        <section
-          className={cn('win-nav-group', 'ws-fav-section', favoriteDropActive && 'drag-over')}
-          aria-label="快速访问收藏"
-          onDragOver={handleFavoritesDragOver}
-          onDragLeave={handleFavoritesDragLeave}
-          onDrop={handleFavoritesDrop}
-        >
-          <SidebarSectionHeading
-            collapsed={favoritesCollapsed}
-            onToggle={() => toggleSection('favorites')}
-            icon={<Star size={12} />}
-            label="快速访问 · 收藏"
-            meta={favorites.length}
-            title="点击展开 / 收起；拖拽收藏可排序，把导航或目录拖到这里可固定"
-          />
-          {!favoritesCollapsed &&
-            (favorites.length === 0 ? (
-              <div className="ws-fav-empty">暂无收藏 · 点击 ☆ 或拖拽导航 / 目录到这里固定</div>
-            ) : (
-              favorites.map((item) => (
-                <SidebarNavRow
-                  key={item.id}
-                  icon={favoriteIcon(item.kind)}
-                  label={item.label}
-                  title={`${item.kind === 'dir' ? `/${item.value}` : item.label} · 拖拽可排序`}
-                  active={favoriteActive(item)}
-                  favorite
-                  draggable
-                  dragging={draggingFavoriteId === item.id}
-                  dropOver={dragOverFavoriteId === item.id}
-                  onOpen={() => openFavorite(item)}
-                  onToggleFavorite={() =>
-                    toggleFavorite({ kind: item.kind, value: item.value, label: item.label })
-                  }
-                  onDragStart={(event) => startFavoriteReorderDrag(event, item)}
-                  onDragEnd={endFavoriteDrag}
-                  onDragOver={(event) => handleFavoriteRowDragOver(event, item.id)}
-                  onDragLeave={(event) => handleFavoriteRowDragLeave(event, item.id)}
-                  onDrop={(event) => handleFavoriteRowDrop(event, item.id)}
+    <>
+      <DockPane id="tree" title="目录">
+        <div className="ds-side-scroll ws-ds-nav">
+          <nav className="win-nav ws-sidebar-nav" aria-label="目录导航">
+            <div className="wb-shortcuts">
+              <button type="button" onClick={() => navigate('/' + org + '/' + repo)}>
+                <Home size={14} />
+                仓库首页
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/' + org + '/' + repo + '?tab=releases')}
+              >
+                <Boxes size={14} />
+                资源发行
+              </button>
+            </div>
+            <section className="win-nav-group" aria-label="此仓库导航">
+              <SidebarSectionHeading
+                collapsed={repoSectionCollapsed}
+                onToggle={() => toggleSection('repo')}
+                icon={<Boxes size={12} />}
+                label="此仓库"
+                meta={repoName}
+                title="点击展开 / 收起此仓库导航"
+              />
+              {!repoSectionCollapsed && (
+                <>
+                  <SidebarNavRow
+                    icon={<FolderOpen size={14} className="win-ic folder" />}
+                    label="全部素材"
+                    meta={entries.length}
+                    active={allActive}
+                    favorite={favoriteSet.has(favoriteId('dir', ''))}
+                    onOpen={openAll}
+                    onToggleFavorite={() =>
+                      toggleFavorite({ kind: 'dir', value: '', label: '全部素材' })
+                    }
+                    draggable
+                    onDragStart={(event) =>
+                      startFavoriteDrag(event, { kind: 'dir', value: '', label: '全部素材' })
+                    }
+                  />
+                  <SidebarNavRow
+                    icon={<Archive size={14} className="ws-fold-ic" />}
+                    label="暂存区"
+                    meta={`${stagedCount} 项`}
+                    active={isStagingPage}
+                    favorite={favoriteSet.has(favoriteId('staging', 'staging'))}
+                    onOpen={() => openStaging()}
+                    onToggleFavorite={() =>
+                      toggleFavorite({ kind: 'staging', value: 'staging', label: '暂存区' })
+                    }
+                    draggable
+                    onDragStart={(event) =>
+                      startFavoriteDrag(event, {
+                        kind: 'staging',
+                        value: 'staging',
+                        label: '暂存区',
+                      })
+                    }
+                  />
+                  <SidebarNavRow
+                    icon={<GitBranch size={14} className="win-ic model" />}
+                    label="版本管理"
+                    meta={`r${latest}`}
+                    active={versionsActive}
+                    favorite={favoriteSet.has(favoriteId('versions', 'versions'))}
+                    onOpen={openVersions}
+                    onToggleFavorite={() =>
+                      toggleFavorite({ kind: 'versions', value: 'versions', label: '版本管理' })
+                    }
+                    draggable
+                    onDragStart={(event) =>
+                      startFavoriteDrag(event, {
+                        kind: 'versions',
+                        value: 'versions',
+                        label: '版本管理',
+                      })
+                    }
+                  />
+                  <SidebarNavRow
+                    icon={<Inbox size={14} className="win-ic" />}
+                    label="审批"
+                    meta={`${pendingReviewCount} 待审`}
+                    active={reviewActive}
+                    favorite={favoriteSet.has(favoriteId('reviews', 'reviews'))}
+                    onOpen={openReviews}
+                    onToggleFavorite={() =>
+                      toggleFavorite({ kind: 'reviews', value: 'reviews', label: '审批' })
+                    }
+                    draggable
+                    onDragStart={(event) =>
+                      startFavoriteDrag(event, {
+                        kind: 'reviews',
+                        value: 'reviews',
+                        label: '审批',
+                      })
+                    }
+                  />
+                </>
+              )}
+            </section>
+
+            {reviewActive ? (
+              <section className="win-nav-group" aria-label="变更列表导航">
+                <SidebarSectionHeading
+                  collapsed={reviewTreeCollapsed}
+                  onToggle={() => toggleSection('review-tree')}
+                  icon={<FolderOpen size={12} />}
+                  label="变更列表"
+                  meta={reviewChanges.length}
+                  title="点击展开 / 收起变更列表导航"
                 />
-              ))
-            ))}
-        </section>
-
-        <section className="win-nav-group" aria-label="此仓库导航">
-          <SidebarSectionHeading
-            collapsed={repoSectionCollapsed}
-            onToggle={() => toggleSection('repo')}
-            icon={<Boxes size={12} />}
-            label="此仓库"
-            meta={repoName}
-            title="点击展开 / 收起此仓库导航"
-          />
-          {!repoSectionCollapsed && (
-            <>
-              <SidebarNavRow
-                icon={<FolderOpen size={14} className="win-ic folder" />}
-                label="全部素材"
-                meta={entries.length}
-                active={allActive}
-                favorite={favoriteSet.has(favoriteId('dir', ''))}
-                onOpen={openAll}
-                onToggleFavorite={() =>
-                  toggleFavorite({ kind: 'dir', value: '', label: '全部素材' })
-                }
-                draggable
-                onDragStart={(event) =>
-                  startFavoriteDrag(event, { kind: 'dir', value: '', label: '全部素材' })
-                }
-              />
-              <SidebarNavRow
-                icon={<Archive size={14} className="ws-fold-ic" />}
-                label="暂存区"
-                meta={`${stagedCount} 项`}
-                active={isStagingPage}
-                favorite={favoriteSet.has(favoriteId('staging', 'staging'))}
-                onOpen={() => openStaging()}
-                onToggleFavorite={() =>
-                  toggleFavorite({ kind: 'staging', value: 'staging', label: '暂存区' })
-                }
-                draggable
-                onDragStart={(event) =>
-                  startFavoriteDrag(event, { kind: 'staging', value: 'staging', label: '暂存区' })
-                }
-              />
-              <SidebarNavRow
-                icon={<GitBranch size={14} className="win-ic model" />}
-                label="版本管理"
-                meta={`r${latest}`}
-                active={versionsActive}
-                favorite={favoriteSet.has(favoriteId('versions', 'versions'))}
-                onOpen={openVersions}
-                onToggleFavorite={() =>
-                  toggleFavorite({ kind: 'versions', value: 'versions', label: '版本管理' })
-                }
-                draggable
-                onDragStart={(event) =>
-                  startFavoriteDrag(event, {
-                    kind: 'versions',
-                    value: 'versions',
-                    label: '版本管理',
-                  })
-                }
-              />
-              <SidebarNavRow
-                icon={<Inbox size={14} className="win-ic" />}
-                label="审批"
-                meta={`${pendingReviewCount} 待审`}
-                active={reviewActive}
-                favorite={favoriteSet.has(favoriteId('reviews', 'reviews'))}
-                onOpen={openReviews}
-                onToggleFavorite={() =>
-                  toggleFavorite({ kind: 'reviews', value: 'reviews', label: '审批' })
-                }
-                draggable
-                onDragStart={(event) =>
-                  startFavoriteDrag(event, {
-                    kind: 'reviews',
-                    value: 'reviews',
-                    label: '审批',
-                  })
-                }
-              />
-            </>
-          )}
-        </section>
-
-        <section className="win-nav-group" aria-label="素材分类">
-          <SidebarSectionHeading
-            collapsed={categoriesCollapsed}
-            onToggle={() => toggleSection('categories')}
-            icon={<LayoutGrid size={12} />}
-            label="分类"
-            meta={categoryCounts.all}
-            title="点击展开 / 收起分类导航"
-          />
-          {!categoriesCollapsed && (
-            <>
-              <SidebarNavRow
-                icon={<LayoutGrid size={14} className="win-ic" />}
-                label="全部分类"
-                meta={categoryCounts.all}
-                active={browseActive && catParam === 'all'}
-                favorite={favoriteSet.has(favoriteId('category', 'all'))}
-                onOpen={() => openCategory('all')}
-                onToggleFavorite={() =>
-                  toggleFavorite({ kind: 'category', value: 'all', label: '全部分类' })
-                }
-                draggable
-                onDragStart={(event) =>
-                  startFavoriteDrag(event, { kind: 'category', value: 'all', label: '全部分类' })
-                }
-              />
-              {CATEGORY_KEYS.filter((key) => categoryCounts[key] > 0).map((key) => (
-                <SidebarNavRow
-                  key={key}
-                  icon={
-                    <span
-                      className="ws-cat-dot"
-                      style={{ background: CATEGORY_META[key].color }}
-                      aria-hidden="true"
+                {!reviewTreeCollapsed && (
+                  <>
+                    <ReviewFileTree
+                      key={reviewSubmissionId ?? 'none'}
+                      changes={reviewChanges}
+                      selectedPath={reviewFileParam}
+                      selectedDir={reviewDirParam}
+                      onSelectFile={selectReviewFile}
+                      onSelectDir={selectReviewDir}
+                      emptyText={
+                        !reviewSubmissionId
+                          ? '请选择审批单查看变更列表'
+                          : reviewSubmissionQuery.isLoading
+                            ? '正在加载变更列表…'
+                            : '当前审批单没有变更文件'
+                      }
                     />
-                  }
-                  label={CATEGORY_META[key].label}
-                  meta={categoryCounts[key]}
-                  active={browseActive && catParam === key}
-                  favorite={favoriteSet.has(favoriteId('category', key))}
-                  onOpen={() => openCategory(key)}
-                  onToggleFavorite={() =>
-                    toggleFavorite({
-                      kind: 'category',
-                      value: key,
-                      label: CATEGORY_META[key].label,
-                    })
-                  }
-                  draggable
-                  onDragStart={(event) =>
-                    startFavoriteDrag(event, {
-                      kind: 'category',
-                      value: key,
-                      label: CATEGORY_META[key].label,
-                    })
-                  }
+                    <div className="ws-nav-hint">
+                      变更列表随当前审批单的变更路径生成；点击文件可在右侧预览，支持全部展开 /
+                      全部收缩。
+                    </div>
+                  </>
+                )}
+              </section>
+            ) : (
+              <section className="win-nav-group" aria-label="目录树导航">
+                <SidebarSectionHeading
+                  collapsed={treeCollapsed}
+                  onToggle={() => toggleSection('tree')}
+                  icon={<FolderOpen size={12} />}
+                  label={isStagingPage ? '暂存目录' : '目录'}
+                  meta={sidebarTreeEntries.length}
+                  title="点击展开 / 收起目录树导航"
                 />
-              ))}
-            </>
-          )}
-        </section>
-
-        {reviewActive ? (
-          <section className="win-nav-group" aria-label="变更列表导航">
-            <SidebarSectionHeading
-              collapsed={reviewTreeCollapsed}
-              onToggle={() => toggleSection('review-tree')}
-              icon={<FolderOpen size={12} />}
-              label="变更列表"
-              meta={reviewChanges.length}
-              title="点击展开 / 收起变更列表导航"
-            />
-            {!reviewTreeCollapsed && (
-              <>
-                <ReviewFileTree
-                  key={reviewSubmissionId ?? 'none'}
-                  changes={reviewChanges}
-                  selectedPath={reviewFileParam}
-                  selectedDir={reviewDirParam}
-                  onSelectFile={selectReviewFile}
-                  onSelectDir={selectReviewDir}
-                  emptyText={
-                    !reviewSubmissionId
-                      ? '请选择审批单查看变更列表'
-                      : reviewSubmissionQuery.isLoading
-                        ? '正在加载变更列表…'
-                        : '当前审批单没有变更文件'
-                  }
-                />
-                <div className="ws-nav-hint">
-                  变更列表随当前审批单的变更路径生成；点击文件可在右侧预览，支持全部展开 /
-                  全部收缩。
-                </div>
-              </>
+                {!treeCollapsed && (
+                  <>
+                    <WorkspaceTree
+                      entries={sidebarTreeEntries}
+                      rootLabel={isStagingPage ? '全部暂存素材' : undefined}
+                      selectedDir={
+                        isStagingPage
+                          ? stagingDirParam
+                          : browseActive && !catParam
+                            ? dirParam
+                            : null
+                      }
+                      statusByPath={sidebarStatusByPath}
+                      lockedPaths={sidebarLockedPaths}
+                      favoritePaths={sidebarFavoritePaths}
+                      onSelectDir={selectSidebarDir}
+                      onToggleFavorite={toggleTreeFavorite}
+                      onFavoriteDragStart={startTreeFavoriteDrag}
+                      emptyText={isStagingPage ? '当前修改列表还没有暂存素材' : undefined}
+                    />
+                    <div className="ws-nav-hint">
+                      {isStagingPage
+                        ? '暂存目录随当前修改列表的目标路径生成；拖拽目录到快速访问可固定。'
+                        : '拖拽导航或目录到快速访问固定；收藏可拖拽排序，折叠状态按仓库保存在本地。'}
+                    </div>
+                  </>
+                )}
+              </section>
             )}
-          </section>
-        ) : (
-          <section className="win-nav-group" aria-label="目录树导航">
-            <SidebarSectionHeading
-              collapsed={treeCollapsed}
-              onToggle={() => toggleSection('tree')}
-              icon={<FolderOpen size={12} />}
-              label={isStagingPage ? '暂存目录' : '目录'}
-              meta={sidebarTreeEntries.length}
-              title="点击展开 / 收起目录树导航"
-            />
-            {!treeCollapsed && (
-              <>
-                <WorkspaceTree
-                  entries={sidebarTreeEntries}
-                  rootLabel={isStagingPage ? '全部暂存素材' : undefined}
-                  selectedDir={
-                    isStagingPage ? stagingDirParam : browseActive && !catParam ? dirParam : null
-                  }
-                  statusByPath={sidebarStatusByPath}
-                  lockedPaths={sidebarLockedPaths}
-                  favoritePaths={sidebarFavoritePaths}
-                  onSelectDir={selectSidebarDir}
-                  onToggleFavorite={toggleTreeFavorite}
-                  onFavoriteDragStart={startTreeFavoriteDrag}
-                  emptyText={isStagingPage ? '当前修改列表还没有暂存素材' : undefined}
-                />
-                <div className="ws-nav-hint">
-                  {isStagingPage
-                    ? '暂存目录随当前修改列表的目标路径生成；拖拽目录到快速访问可固定。'
-                    : '拖拽导航或目录到快速访问固定；收藏可拖拽排序，折叠状态按仓库保存在本地。'}
-                </div>
-              </>
-            )}
-          </section>
-        )}
-      </nav>
-    </div>
+          </nav>
+        </div>
+      </DockPane>
+      <DockPane id="categories" title="分类">
+        <div className="ds-side-scroll ws-ds-nav">
+          <nav className="win-nav ws-sidebar-nav" aria-label="分类导航">
+            {' '}
+            <section className="win-nav-group" aria-label="素材分类">
+              <SidebarSectionHeading
+                collapsed={categoriesCollapsed}
+                onToggle={() => toggleSection('categories')}
+                icon={<LayoutGrid size={12} />}
+                label="分类"
+                meta={categoryCounts.all}
+                title="点击展开 / 收起分类导航"
+              />
+              {!categoriesCollapsed && (
+                <>
+                  <SidebarNavRow
+                    icon={<LayoutGrid size={14} className="win-ic" />}
+                    label="全部分类"
+                    meta={categoryCounts.all}
+                    active={browseActive && catParam === 'all'}
+                    favorite={favoriteSet.has(favoriteId('category', 'all'))}
+                    onOpen={() => openCategory('all')}
+                    onToggleFavorite={() =>
+                      toggleFavorite({ kind: 'category', value: 'all', label: '全部分类' })
+                    }
+                    draggable
+                    onDragStart={(event) =>
+                      startFavoriteDrag(event, {
+                        kind: 'category',
+                        value: 'all',
+                        label: '全部分类',
+                      })
+                    }
+                  />
+                  {CATEGORY_KEYS.filter((key) => categoryCounts[key] > 0).map((key) => (
+                    <SidebarNavRow
+                      key={key}
+                      icon={
+                        <span
+                          className="ws-cat-dot"
+                          style={{ background: CATEGORY_META[key].color }}
+                          aria-hidden="true"
+                        />
+                      }
+                      label={CATEGORY_META[key].label}
+                      meta={categoryCounts[key]}
+                      active={browseActive && catParam === key}
+                      favorite={favoriteSet.has(favoriteId('category', key))}
+                      onOpen={() => openCategory(key)}
+                      onToggleFavorite={() =>
+                        toggleFavorite({
+                          kind: 'category',
+                          value: key,
+                          label: CATEGORY_META[key].label,
+                        })
+                      }
+                      draggable
+                      onDragStart={(event) =>
+                        startFavoriteDrag(event, {
+                          kind: 'category',
+                          value: key,
+                          label: CATEGORY_META[key].label,
+                        })
+                      }
+                    />
+                  ))}
+                </>
+              )}
+            </section>
+          </nav>
+        </div>
+      </DockPane>
+      <DockPane id="favorites" title="收藏">
+        <div className="ds-side-scroll ws-ds-nav">
+          <nav className="win-nav ws-sidebar-nav" aria-label="收藏导航">
+            {' '}
+            <section
+              className={cn('win-nav-group', 'ws-fav-section', favoriteDropActive && 'drag-over')}
+              aria-label="快速访问收藏"
+              onDragOver={handleFavoritesDragOver}
+              onDragLeave={handleFavoritesDragLeave}
+              onDrop={handleFavoritesDrop}
+            >
+              <SidebarSectionHeading
+                collapsed={favoritesCollapsed}
+                onToggle={() => toggleSection('favorites')}
+                icon={<Star size={12} />}
+                label="快速访问 · 收藏"
+                meta={favorites.length}
+                title="点击展开 / 收起；拖拽收藏可排序，把导航或目录拖到这里可固定"
+              />
+              {!favoritesCollapsed &&
+                (favorites.length === 0 ? (
+                  <div className="ws-fav-empty">暂无收藏 · 点击 ☆ 或拖拽导航 / 目录到这里固定</div>
+                ) : (
+                  favorites.map((item) => (
+                    <SidebarNavRow
+                      key={item.id}
+                      icon={favoriteIcon(item.kind)}
+                      label={item.label}
+                      title={`${item.kind === 'dir' ? `/${item.value}` : item.label} · 拖拽可排序`}
+                      active={favoriteActive(item)}
+                      favorite
+                      draggable
+                      dragging={draggingFavoriteId === item.id}
+                      dropOver={dragOverFavoriteId === item.id}
+                      onOpen={() => openFavorite(item)}
+                      onToggleFavorite={() =>
+                        toggleFavorite({ kind: item.kind, value: item.value, label: item.label })
+                      }
+                      onDragStart={(event) => startFavoriteReorderDrag(event, item)}
+                      onDragEnd={endFavoriteDrag}
+                      onDragOver={(event) => handleFavoriteRowDragOver(event, item.id)}
+                      onDragLeave={(event) => handleFavoriteRowDragLeave(event, item.id)}
+                      onDrop={(event) => handleFavoriteRowDrop(event, item.id)}
+                    />
+                  ))
+                ))}
+            </section>
+          </nav>
+        </div>
+      </DockPane>
+    </>
   )
 }

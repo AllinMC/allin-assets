@@ -1,5 +1,7 @@
+import { AudioPreview } from '../studio/audio-preview'
+import { FontPreview } from '../studio/font-preview'
 import { useEffect, useState } from 'react'
-import { File as FileIcon, Music } from 'lucide-react'
+import { File as FileIcon } from 'lucide-react'
 import { isHtmlPath, isTextPath, previewKind } from '@/lib/format'
 import type { StagedAsset } from '@/lib/staging'
 import { HtmlSandboxFrame } from '@/components/repo/html-sandbox-frame'
@@ -98,22 +100,18 @@ export function StagedFilePreview({
     )
   }
 
-  if (kind === 'audio') {
-    return (
-      <div className={compact ? 'ide-pane-audio' : 'ide-audio-block'}>
-        <div className="ide-audio-icon">
-          <Music size={compact ? 18 : 26} />
-        </div>
-        {url ? (
-          <audio controls src={url} className="ide-audio-player" preload="metadata" />
-        ) : (
-          <span className="ide-muted" style={{ fontSize: 11 }}>
-            正在加载音频…
-          </span>
-        )}
-      </div>
+  if (kind === 'audio')
+    return url ? (
+      <AudioPreview key={url} url={url} />
+    ) : (
+      <div className="studio-loading">读取音频…</div>
     )
-  }
+  if (/\.(ttf|otf|woff2?)$/i.test(row.path))
+    return url ? (
+      <FontPreview key={url} url={url} />
+    ) : (
+      <div className="studio-loading">读取字体…</div>
+    )
 
   if (kind === 'model') {
     return url ? (

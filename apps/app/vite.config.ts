@@ -9,6 +9,7 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
+            { name: 'three-core', test: /three\.core\.js$/ },
             {
               name: 'react-runtime',
               test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,

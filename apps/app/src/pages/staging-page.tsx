@@ -1,3 +1,4 @@
+import { ActivityPanes } from '@/components/studio/workbench'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
@@ -180,8 +181,7 @@ export function StagingPage() {
   const [moveTarget, setMoveTarget] = useState('__new__')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [detailsOpen, setDetailsOpen] = useState(true)
-  const [drawerTab, setDrawerTab] = useState<'changes' | 'history' | 'review'>('changes')
-  const [drawerOpen, setDrawerOpen] = useState(false)
+
   const [activeRowId, setActiveRowId] = useState<string | null>(null)
   const [submitOpen, setSubmitOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -295,7 +295,10 @@ export function StagingPage() {
     : 'add'
   const activeRowPreviewKind = activeRow ? previewKind(activeRow.path) : null
   const activeRowCanPreview =
-    activeRow !== null && (activeRowPreviewKind !== 'other' || isTextPath(activeRow.path))
+    activeRow !== null &&
+    (activeRowPreviewKind !== 'other' ||
+      isTextPath(activeRow.path) ||
+      /\.(otf|ttf|woff2?)$/i.test(activeRow.path))
 
   useEffect(() => {
     setSelectedIds(new Set())
@@ -871,6 +874,7 @@ export function StagingPage() {
             activeId={directoryTabs.activeId}
             secondaryId={directoryTabs.secondaryId}
             split={directoryTabs.split}
+            onReorder={directoryTabs.reorder}
             onActivate={directoryTabs.activateTab}
             onClose={directoryTabs.closeTab}
             onAdd={() => directoryTabs.addTab('')}
@@ -1580,46 +1584,14 @@ export function StagingPage() {
 
       <PreviewWindowsDock controller={previewWindows} />
 
-      <div className={cn('ws-drawer', !drawerOpen && 'collapsed')}>
-        <div className="ws-drawer-head">
-          {(
-            [
-              { value: 'changes', label: '变更', count: diffEntries.length },
-              { value: 'history', label: '历史', count: revisions.length },
-              { value: 'review', label: '审批', count: submissions.length },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              className={cn('ws-drawer-tab', drawerTab === item.value && 'on')}
-              onClick={() => {
-                setDrawerTab(item.value)
-                setDrawerOpen(true)
-              }}
-            >
-              {item.label}
-              <span className="ws-drawer-count">{item.count}</span>
-            </button>
-          ))}
-          <span className="ide-grow" />
-          <span className="ws-drawer-meta">当前修订 r{latest} · 可提交</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={drawerOpen ? '收起底部面板' : '展开底部面板'}
-            onClick={() => setDrawerOpen((open) => !open)}
-          >
-            <span
-              className="ws-drawer-chev"
-              style={{ transform: drawerOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}
-            >
-              <ChevronDown size={13} />
-            </span>
-          </Button>
-        </div>
-        {drawerOpen && (
+      <ActivityPanes
+        counts={{
+          changes: diffEntries.length,
+          history: revisions.length,
+          review: submissions.length,
+        }}
+      >
+        {(drawerTab) => (
           <div className="ws-drawer-body">
             {drawerTab === 'changes' &&
               (diffEntries.length === 0 ? (
@@ -1766,7 +1738,7 @@ export function StagingPage() {
               ))}
           </div>
         )}
-      </div>
+      </ActivityPanes>
 
       <div className="staging-statusbar">
         <span>

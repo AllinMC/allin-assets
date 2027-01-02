@@ -43,6 +43,17 @@ export async function submitStagedRows({
   existingPaths: Set<string>
   rows: StagedAsset[]
 }): Promise<{ submission: Submission }> {
+  if (rows.some((r) => r.editBase)) {
+    const snapshot = await api.tree(org, repo, latestRevision)
+    const entries = new Map(snapshot.entries.map((e) => [e.path, e.sha256]))
+    for (const row of rows) {
+      if (!row.editBase) continue
+      const path = row.path.trim()
+      const expected = path === row.editBase.path ? row.editBase.sha256 : null
+      if ((entries.get(path) ?? null) !== expected)
+        throw new Error('目标文件已存在或内容已改变，请核对后另存：' + path)
+    }
+  }
   const prepared = []
   for (const row of rows) {
     const path = row.path.trim()

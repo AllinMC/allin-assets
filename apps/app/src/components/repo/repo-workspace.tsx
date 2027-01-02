@@ -1,3 +1,4 @@
+import { ActivityPanes, useWorkbench } from '@/components/studio/workbench'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -58,6 +59,7 @@ import { ACTION_META, fileTypeLabel, formatBytes, formatTime, STATUS_META } from
 import { can } from '@/lib/permissions'
 import { NewSubmissionDialog } from '@/components/new-submission-dialog'
 import { AssetContextMenu } from '@/components/repo/asset-context-menu'
+import { AssetEditor } from '../studio/asset-editor'
 import { FilePreview } from '@/components/repo/file-preview'
 import { FileTypeIcon } from '@/components/repo/file-type-icon'
 import { StatusPopover } from '@/components/ide/status-popover'
@@ -97,7 +99,6 @@ import {
 } from '@/lib/repo-explorer'
 import { useAssetSelection } from '@/lib/use-asset-selection'
 
-type DrawerTab = 'changes' | 'history' | 'review'
 type ViewMode = 'thumb' | 'icon' | 'list'
 
 const EMPTY_ENTRIES: TreeEntry[] = []
@@ -270,10 +271,7 @@ export function RepoWorkspace() {
   const [sortKey, setSortKey] = useState<RepoSortKey>('name')
   const [sortDir, setSortDir] = useState<RepoSortDir>('asc')
   const [searchQuery, setSearchQuery] = useState('')
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>(() =>
-    viewParam === 'review' ? 'review' : viewParam === 'git' ? 'history' : 'changes',
-  )
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const showPane = useWorkbench()?.focus
   const [commitDetailRev, setCommitDetailRev] = useState<number | null>(null)
   const [commitSelectedPath, setCommitSelectedPath] = useState<string | null>(null)
   const [commitDialogOpen, setCommitDialogOpen] = useState(false)
@@ -303,19 +301,9 @@ export function RepoWorkspace() {
     commitDiffEntries[0] ??
     null
 
-  // URL 上的 view 参数（来自 Search Everywhere 或旧链接）映射到底部抽屉 / 版本管理页
   useEffect(() => {
-    if (viewParam === 'review') {
-      setDrawerTab('review')
-      setDrawerOpen(true)
-    } else if (viewParam === 'git') {
-      setDrawerTab('history')
-      setDrawerOpen(false)
-    } else if (!viewParam || viewParam === 'files') {
-      setDrawerTab('changes')
-    }
-  }, [viewParam])
-
+    if (viewParam === 'review') showPane?.('review')
+  }, [viewParam, showPane])
   // 进入审批页但未指定审批单时，自动选中第一张待处理审批单
   useEffect(() => {
     if (viewParam !== 'review' || reviewParam) return
@@ -583,10 +571,19 @@ export function RepoWorkspace() {
 
   const openPreviewTreeWindow = (entry: TreeEntry) => {
     previewWindows.openWindow({
-      id: `asset:${entry.path}`,
+      id: `asset:${entry.sha256}:${entry.path}`,
       path: entry.path,
       title: basename(entry.path),
-      preview: <FilePreview org={orgSlug} repo={repoSlug} entry={entry} />,
+      preview: (
+        <AssetEditor
+          org={orgSlug}
+          repo={repoSlug}
+          entry={entry}
+          writable={canWrite && !historical && !isVersionPage && !isReviewPage}
+        >
+          <FilePreview org={orgSlug} repo={repoSlug} entry={entry} />
+        </AssetEditor>
+      ),
     })
   }
 
@@ -668,8 +665,7 @@ export function RepoWorkspace() {
   const handleSubmitted = () => {
     void queryClient.invalidateQueries({ queryKey: ['submissions', orgSlug, repoSlug] })
     void queryClient.invalidateQueries({ queryKey: ['repo', orgSlug, repoSlug] })
-    setDrawerTab('review')
-    setDrawerOpen(true)
+    showPane?.('review')
   }
 
   const onDragEnter = (event: DragEvent<HTMLElement>) => {
@@ -965,6 +961,7 @@ export function RepoWorkspace() {
               activeId={directoryTabs.activeId}
               secondaryId={directoryTabs.secondaryId}
               split={directoryTabs.split}
+              onReorder={directoryTabs.reorder}
               onActivate={directoryTabs.activateTab}
               onClose={directoryTabs.closeTab}
               onAdd={() => directoryTabs.addTab('')}
@@ -1400,8 +1397,8 @@ export function RepoWorkspace() {
                           variant="ghost"
                           size="icon-xs"
                           onClick={() => openPreviewTreeWindow(previewEntry)}
-                          aria-label="窗口预览"
-                          title="窗口预览"
+                          aria-label="打开素材页签"
+                          title="打开素材页签"
                         >
                           <ExternalLink size={14} />
                         </Button>
@@ -1449,15 +1446,26 @@ export function RepoWorkspace() {
                       : []
                   }
                   extra={
-                    previewEntry && previewEntryLock ? (
-                      <div className="ws-lock-box">
-                        <Lock size={12} /> 该路径已被锁定，解锁后才能提交或合并。
-                      </div>
+                    previewEntry ? (
+                      <>
+                        <button
+                          type="button"
+                          className="wb-open"
+                          onClick={() => openPreviewTreeWindow(previewEntry)}
+                        >
+                          <ExternalLink size={14} />
+                          {historical ? '打开只读页签' : '在编辑区打开'}
+                        </button>
+                        {previewEntryLock && (
+                          <div className="ws-lock-box">
+                            <Lock size={12} />
+                            文件已锁定，解锁后才能提交或合并。
+                          </div>
+                        )}
+                      </>
                     ) : undefined
                   }
-                  empty={
-                    !previewEntry ? <span>选择素材查看右侧预览 · 双击打开预览窗口</span> : undefined
-                  }
+                  empty={!previewEntry ? <span>单击查看详情，双击打开素材页签</span> : undefined}
                 />
               </div>
             </ToolWindow>
@@ -1480,46 +1488,14 @@ export function RepoWorkspace() {
 
       <PreviewWindowsDock controller={previewWindows} />
 
-      <div className={cn('ws-drawer', !drawerOpen && 'collapsed')}>
-        <div className="ws-drawer-head">
-          {[
-            { value: 'changes' as const, label: '变更', count: diffEntries.length },
-            { value: 'history' as const, label: '历史', count: revisions.length },
-            { value: 'review' as const, label: '审批', count: submissions.length },
-          ].map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              className={cn('ws-drawer-tab', drawerTab === item.value && 'on')}
-              onClick={() => {
-                setDrawerTab(item.value)
-                setDrawerOpen(true)
-              }}
-            >
-              {item.label}
-              <span className="ws-drawer-count">{item.count}</span>
-            </button>
-          ))}
-          <span className="ide-grow" />
-          <span className="ws-drawer-meta">
-            {historical ? `历史版本 r${viewRev}（只读）` : `当前修订 r${viewRev} · 可提交`}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={drawerOpen ? '收起底部面板' : '展开底部面板'}
-            onClick={() => setDrawerOpen((open) => !open)}
-          >
-            <span
-              className="ws-drawer-chev"
-              style={{ transform: drawerOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}
-            >
-              <ChevronDown size={13} />
-            </span>
-          </Button>
-        </div>
-        {drawerOpen && (
+      <ActivityPanes
+        counts={{
+          changes: diffEntries.length,
+          history: revisions.length,
+          review: submissions.length,
+        }}
+      >
+        {(drawerTab) => (
           <div className="ws-drawer-body">
             {drawerTab === 'review' && (
               <div className="ws-review-tools">
@@ -1666,7 +1642,7 @@ export function RepoWorkspace() {
               ))}
           </div>
         )}
-      </div>
+      </ActivityPanes>
 
       <StatusBar
         left={
@@ -1859,8 +1835,7 @@ export function RepoWorkspace() {
               ariaLabel="待审批"
               trigger={<>待审批 {pendingCount}</>}
               onClick={() => {
-                setDrawerTab('review')
-                setDrawerOpen(true)
+                showPane?.('review')
               }}
               popover={(close) => (
                 <div className="st-pop">
@@ -1902,8 +1877,7 @@ export function RepoWorkspace() {
                       variant="outline"
                       onClick={() => {
                         close()
-                        setDrawerTab('review')
-                        setDrawerOpen(true)
+                        showPane?.('review')
                       }}
                     >
                       打开审批面板
@@ -2007,8 +1981,7 @@ export function RepoWorkspace() {
                       variant="outline"
                       onClick={() => {
                         close()
-                        setDrawerTab('history')
-                        setDrawerOpen(true)
+                        showPane?.('history')
                       }}
                     >
                       打开历史面板

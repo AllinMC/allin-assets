@@ -25,6 +25,7 @@ export interface DirectoryTabsController extends DirectoryTabsState {
   secondaryTab: DirectoryTab | null
   addTab: (path?: string) => void
   activateTab: (id: string) => void
+  reorder: (id: string, before: string) => void
   closeTab: (id: string) => void
   toggleSplit: () => void
   setFocusedPane: (pane: DirectoryPane) => void
@@ -277,6 +278,15 @@ export function useDirectoryTabs({
       : null,
     addTab,
     activateTab,
+    reorder: (id, before) =>
+      setState((prev) => {
+        const index = prev.tabs.findIndex((t) => t.id === before)
+        const from = prev.tabs.findIndex((t) => t.id === id)
+        if (from < 0 || index < 0 || from === index) return prev
+        const tabs = [...prev.tabs]
+        tabs.splice(index, 0, ...tabs.splice(from, 1))
+        return { ...prev, tabs }
+      }),
     closeTab,
     toggleSplit,
     setFocusedPane,
@@ -296,6 +306,7 @@ export function DirectoryTabsBar({
   activeId,
   secondaryId,
   split,
+  onReorder,
   onActivate,
   onClose,
   onAdd,
@@ -306,6 +317,7 @@ export function DirectoryTabsBar({
   activeId: string
   secondaryId: string | null
   split: boolean
+  onReorder: (id: string, before: string) => void
   onActivate: (id: string) => void
   onClose: (id: string) => void
   onAdd: () => void
@@ -321,7 +333,27 @@ export function DirectoryTabsBar({
           const label = tabLabel(tab.path, rootLabel)
           const fullPath = tab.path ? `${rootLabel} / ${tab.path}` : rootLabel
           return (
-            <div key={tab.id} className={cn('ws-dir-tab', active && 'on')}>
+            <div
+              key={tab.id}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData('application/x-allin-directory', tab.id)
+                e.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes('application/x-allin-directory'))
+                  e.preventDefault()
+              }}
+              onDrop={(e) => {
+                const id = e.dataTransfer.getData('application/x-allin-directory')
+                if (id) {
+                  e.stopPropagation()
+                  e.preventDefault()
+                  onReorder(id, tab.id)
+                }
+              }}
+              className={cn('ws-dir-tab', active && 'on')}
+            >
               <button
                 type="button"
                 role="tab"
