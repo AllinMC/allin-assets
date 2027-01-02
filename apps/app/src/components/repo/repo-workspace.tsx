@@ -24,6 +24,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -307,7 +308,7 @@ export function RepoWorkspace() {
   const pendingNavRef = useRef<{ dir: string; pos: number } | null>(null)
   const nav = navState.key === navKey ? navState : { key: navKey, stack: [dirParam], pos: 0 }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     queryClient.setQueryData(['explorer-ui', orgSlug, repoSlug], {
       view: viewMode,
       sort: sortKey,
