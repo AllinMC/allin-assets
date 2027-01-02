@@ -1046,3 +1046,238 @@
 .wb-host .wb-file-caption {
   padding-top: 0;
 }
+.draft-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--ide-success);
+  line-height: 1.5;
+}
+.draft-status.error {
+  color: var(--destructive);
+  background: var(--ide-editor);
+  white-space: normal;
+}
+.draft-status button {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+}
+
+.wb-stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.wb-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 30px;
+  flex: 0 0 30px;
+  border-top: 1px solid var(--ide-border);
+}
+.wb-section.expanded {
+  flex: 1 1 0;
+  min-height: 128px;
+}
+.wb-section.expanded[data-part='navigation'] {
+  flex: 0 0 auto;
+  min-height: auto;
+}
+.wb-section[data-part='navigation'] > .wb-mount,
+.wb-section[data-part='navigation'] .wb-host {
+  flex: auto;
+  container-type: normal;
+}
+.wb-section-title.wb-head,
+.wb-stack-top.wb-head {
+  flex: 0 0 29px;
+  height: 29px;
+  gap: 0;
+  padding: 0 5px 0 0;
+  background: var(--ide-panel);
+  border: 0;
+}
+.wb-section-title.wb-head:hover,
+.wb-section-title.wb-head:focus-within {
+  background: var(--ide-hover);
+}
+.wb-fold,
+.wb-stack-top button:first-child {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+  flex: 1;
+  gap: 5px;
+  padding: 0 8px;
+  height: 100%;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ide-text);
+}
+.wb-fold svg,
+.wb-stack-top svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--ide-text-soft);
+}
+.wb-fold span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-section .wb-menu {
+  opacity: 0.55;
+}
+.wb-section-title:hover .wb-menu,
+.wb-section-title:focus-within .wb-menu {
+  opacity: 1;
+}
+.wb-section .ds-side-scroll.ws-ds-nav {
+  padding: 3px 7px 6px;
+}
+.wb-section .win-nav-group {
+  border: 0;
+  padding: 0;
+}
+.wb-stack.folded .wb-section {
+  display: none;
+}
+.wb-area:has(.wb-stack) > .wb-target {
+  inset: 32px 4px 4px;
+  pointer-events: none;
+}
+.wb-area:has(.wb-stack) .wb-insert {
+  box-shadow: inset 0 2px var(--ide-accent) !important;
+}
+.wb-layout-tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding-inline: 4px;
+  border-right: 1px solid var(--ide-border);
+}
+.wb-layout-tools .wb-icon {
+  height: 26px;
+  width: 27px;
+}
+.wb-layout-tools .wb-icon svg {
+  height: 17px;
+  width: 17px;
+  stroke-width: 1.65;
+}
+.wb-layout-tools [aria-pressed='true'] svg path:last-child {
+  stroke-width: 3;
+}
+.wb-layout-tools .wb-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.wb-layout-tools .wb-icon[aria-pressed='false'] {
+  color: var(--ide-muted);
+}
+.wb-tab[draggable='true'] > button[role='tab'] {
+  padding-left: 11px;
+}
+.wb-tab {
+  border-right: 0;
+}
+.wb-area:not(.wb-center) .wb-tab:has([aria-selected='true']) {
+  background: none;
+  box-shadow: inset 0 -2px var(--ide-accent);
+}
+.wb-center .wb-tab {
+  border-right: 1px solid var(--ide-border);
+}
+.wb-area.wb-right .wb-section:first-child {
+  border: 0;
+}
+.wb-host .ws-detail-panel {
+  min-height: 0;
+}
+.wb-stack .wb-host > .ide-tw.right > .ide-tw-head {
+  position: absolute;
+  right: 33px;
+  top: 1px;
+  z-index: 2;
+}
+.wb-stack .wb-section {
+  position: relative;
+}
+.wb-stack .wb-section[data-part='details'] .wb-fold {
+  padding-right: 30px;
+}
+.wb-stack .wb-section.expanded[data-part='navigation'] {
+  max-height: 48%;
+  overflow: auto;
+}
+.wb-stack .wb-section-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.wb-section .wb-menu button {
+  border-radius: 3px;
+}
+.wb-layout-tools .wb-icon[aria-pressed='true'] {
+  background: var(--ide-hover);
+}
+.wb-layout-tools .wb-icon[aria-pressed='true'] svg {
+  color: var(--ide-text);
+}
+.wb-stack .wb-section[data-part='details'] > .wb-head {
+  z-index: 1;
+}
+.wb-stack .wb-section[data-part='details'] .ide-tw-head {
+  height: 25px;
+  background: transparent;
+}
+.wb-stack .wb-section[data-part='details'] .wb-host .ide-tw-body {
+  padding-top: 8px;
+}
+.wb-stack .wb-section.expanded[data-part='details'] .wb-mount {
+  overflow: hidden;
+}
+.wb-stack .wb-section.expanded[data-part='navigation'] .wb-mount {
+  min-height: 148px;
+}
+.wb-stack .wb-section .wb-head .wb-fold {
+  cursor: grab;
+}
+.wb-stack .wb-section .wb-head .wb-fold:active {
+  cursor: grabbing;
+}
+.wb-bottom .wb-stack .wb-section.expanded {
+  flex-direction: column;
+}
+.wb-bottom .wb-stack.folded .wb-stack-top {
+  justify-content: space-between;
+}
+.wb-mount[data-unsaved='true'] {
+  outline: none;
+}
+.studio-editor .studio-saved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.draft-status.error {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.staging-statusbar:has(.draft-status.error) {
+  height: auto;
+  min-height: 40px;
+}

@@ -1,3 +1,4 @@
+import { reserveDraft } from './draft-session'
 import { api, sha256Hex, type Submission, type SubmissionChange } from '@allin-assets/api-client'
 import type { StagedAsset } from '@/lib/staging'
 
@@ -43,6 +44,7 @@ export async function submitStagedRows({
   existingPaths: Set<string>
   rows: StagedAsset[]
 }): Promise<{ submission: Submission }> {
+  await reserveDraft()
   if (rows.some((r) => r.editBase)) {
     const snapshot = await api.tree(org, repo, latestRevision)
     const entries = new Map(snapshot.entries.map((e) => [e.path, e.sha256]))

@@ -1,3 +1,4 @@
+import { DraftStatus } from '@/components/studio/draft-status'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FileUp, FolderOpen, Plus, Upload, X } from 'lucide-react'
 import {
@@ -58,8 +59,6 @@ export function NewSubmissionDialog({
 }) {
   const stagingState = useStagingState()
   const queryClient = useQueryClient()
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
   const [dragActive, setDragActive] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
@@ -68,15 +67,17 @@ export function NewSubmissionDialog({
   const batches = stagingState.batches
   const activeBatch =
     batches.find((batch) => batch.id === stagingState.activeBatchId) ?? batches[0] ?? null
+  const title = activeBatch?.title ?? ''
+  const description = activeBatch?.description ?? ''
+  const setTitle = (title: string) => {
+    if (activeBatch) staging.describe(activeBatch.id, { title })
+  }
+  const setDescription = (description: string) => {
+    if (activeBatch) staging.describe(activeBatch.id, { description })
+  }
   const rows = activeBatch?.rows ?? []
   const totalSize = rows.reduce((sum, row) => sum + row.file.size, 0)
 
-  // 每个仓库拥有独立暂存区，避免切换仓库后误提交其他仓库素材
-  useEffect(() => {
-    staging.setScope(`${org}/${repo}`)
-  }, [org, repo])
-
-  // 每次打开上传弹窗时保证至少有一个暂存区
   useEffect(() => {
     if (open && stagingState.batches.length === 0) staging.ensureBatch()
   }, [open, org, repo, stagingState.batches.length])
@@ -89,8 +90,9 @@ export function NewSubmissionDialog({
   }, [open, initialFiles, initialDir, onInitialFilesUsed])
 
   const mutation = useMutation({
-    mutationFn: () =>
-      submitStagedRows({
+    mutationFn: async () => {
+      const id = activeBatch?.id
+      await submitStagedRows({
         org,
         repo,
         title: title.trim(),
@@ -98,12 +100,12 @@ export function NewSubmissionDialog({
         latestRevision,
         existingPaths,
         rows,
-      }),
-    onSuccess: () => {
+      })
+      return { id, rows }
+    },
+    onSuccess: (submitted) => {
       toast.success('已创建审批单，等待评审')
-      if (activeBatch) staging.removeBatch(activeBatch.id)
-      setTitle('')
-      setDescription('')
+      if (submitted.id) staging.finishSubmission(submitted.id, submitted.rows)
       void queryClient.invalidateQueries({ queryKey: ['org', org] })
       void queryClient.invalidateQueries({ queryKey: ['repos', org] })
       void queryClient.invalidateQueries({ queryKey: ['repo', org, repo] })
@@ -159,6 +161,7 @@ export function NewSubmissionDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>上传并提交</DialogTitle>
+          <DraftStatus />
           <DialogDescription>
             素材先放进暂存区调整路径，再上传到对象存储并创建审批单（基线 r{latestRevision}
             ）。可用多个修改列表分批整理与提交，已存在的路径会自动按“修改”提交，支持多选文件、整文件夹与
@@ -205,7 +208,10 @@ export function NewSubmissionDialog({
                       type="button"
                       className="staging-tab-close"
                       aria-label={`删除 ${batch.name}`}
-                      onClick={() => staging.removeBatch(batch.id)}
+                      onClick={() => {
+                        if (!batch.rows.length || window.confirm('删除此修改列表及其本地草稿？'))
+                          staging.removeBatch(batch.id)
+                      }}
                     >
                       <X size={11} />
                     </button>

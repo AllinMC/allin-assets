@@ -1,3 +1,5 @@
+import { StagedRig } from '@/components/studio/asset-editor'
+import { DraftStatus } from '@/components/studio/draft-status'
 import { ActivityPanes } from '@/components/studio/workbench'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -171,8 +173,6 @@ export function StagingPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const currentDir = (searchParams.get('dir') ?? '').replace(/^\/+|\/+$/g, '')
   const stagingState = useStagingState()
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
   const [dragActive, setDragActive] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [sortKey, setSortKey] = useState<StagingSortKey>('name')
@@ -248,10 +248,6 @@ export function StagingPage() {
   const canWrite = !!orgQuery.data && can(orgQuery.data.role, 'repo.write')
 
   useEffect(() => {
-    if (org && repo) staging.setScope(`${org}/${repo}`)
-  }, [org, repo])
-
-  useEffect(() => {
     if (org && repo && stagingState.batches.length === 0) staging.ensureBatch()
   }, [org, repo, stagingState.batches.length])
 
@@ -259,6 +255,14 @@ export function StagingPage() {
   const activeBatch =
     batches.find((batch) => batch.id === stagingState.activeBatchId) ?? batches[0] ?? null
   const activeBatchId = activeBatch?.id ?? null
+  const title = activeBatch?.title ?? ''
+  const description = activeBatch?.description ?? ''
+  const setTitle = (title: string) => {
+    if (activeBatch) staging.describe(activeBatch.id, { title })
+  }
+  const setDescription = (description: string) => {
+    if (activeBatch) staging.describe(activeBatch.id, { description })
+  }
   const rows = activeBatch?.rows ?? EMPTY_STAGED_ROWS
   const searchActive = searchQuery.trim().length > 0
   const filteredRows = useMemo(() => {
@@ -343,21 +347,11 @@ export function StagingPage() {
           ? `已提交所选 ${variables.rows.length} 项，等待评审`
           : '已创建审批单，等待评审',
       )
-      const currentBatch = staging
-        .getSnapshot()
-        .batches.find((batch) => batch.id === variables.batchId)
-      if (currentBatch) {
-        const submittedIds = new Set(variables.rows.map((row) => row.id))
-        const remaining = currentBatch.rows.filter((row) => !submittedIds.has(row.id))
-        if (remaining.length === 0) staging.removeBatch(currentBatch.id)
-        else staging.removeRows(currentBatch.id, [...submittedIds])
-      }
+      staging.finishSubmission(variables.batchId, variables.rows)
       setSelectedIds(new Set())
       setMoveTarget('__new__')
       setActiveRowId(null)
       setSubmitOpen(false)
-      setTitle('')
-      setDescription('')
       if (!variables.partial) updateStagingDir('')
       void queryClient.invalidateQueries({ queryKey: ['org', org] })
       void queryClient.invalidateQueries({ queryKey: ['repos', org] })
@@ -790,7 +784,12 @@ export function StagingPage() {
       id: `staged:${row.id}`,
       path: row.path,
       title: row.file.name,
-      preview: <StagedFilePreview row={row} />,
+      preview:
+        canWrite && /\.bbmodel$/i.test(row.path) ? (
+          <StagedRig row={row} scope={org + '/' + repo} />
+        ) : (
+          <StagedFilePreview row={row} />
+        ),
     })
   }
 
@@ -970,7 +969,13 @@ export function StagingPage() {
                 {activeBatch && batches.length > 1 && (
                   <DropdownMenuItem
                     className="staging-changelist-delete"
-                    onSelect={() => staging.removeBatch(activeBatch.id)}
+                    onSelect={() => {
+                      if (
+                        !activeBatch.rows.length ||
+                        window.confirm('删除此修改列表及其本地草稿？')
+                      )
+                        staging.removeBatch(activeBatch.id)
+                    }}
                   >
                     <X size={13} /> 删除当前修改列表
                   </DropdownMenuItem>
@@ -1741,6 +1746,7 @@ export function StagingPage() {
       </ActivityPanes>
 
       <div className="staging-statusbar">
+        <DraftStatus />
         <span>
           {batches.length} 个修改列表 · {totalStaged} 项待提交
         </span>

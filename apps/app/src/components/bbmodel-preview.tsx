@@ -147,11 +147,12 @@ function Viewer({ url }: { url: string }) {
           </button>
         </div>
       </div>
-      {!!duration && (
+      {!!doc?.clips.length && (
         <div className="studio-playback">
           <div className="studio-row">
             <button
               className="studio-primary"
+              disabled={!duration}
               aria-label={playing ? '暂停动画' : '播放动画'}
               onClick={() => {
                 if (time >= duration) seek(0)
@@ -164,6 +165,7 @@ function Viewer({ url }: { url: string }) {
               aria-label="动画片段"
               value={clip}
               onChange={(e) => {
+                play(false)
                 setClip(Number(e.target.value))
                 seek(0)
               }}
@@ -187,6 +189,7 @@ function Viewer({ url }: { url: string }) {
           <div className="studio-row">
             <input
               aria-label="动画进度"
+              disabled={!duration}
               type="range"
               min="0"
               max={duration}
@@ -198,7 +201,7 @@ function Viewer({ url }: { url: string }) {
               }}
             />
             <output>
-              {time.toFixed(2)} / {duration.toFixed(2)}s
+              {duration ? time.toFixed(2) + ' / ' + duration.toFixed(2) + 's' : '静态姿态'}
             </output>
           </div>
         </div>

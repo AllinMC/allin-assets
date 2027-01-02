@@ -16,6 +16,8 @@ export async function importBrowserFiles(
   files: File[],
   options?: { baseDir?: string },
 ): Promise<ImportFilesResult> {
+  const scope = staging.scope()
+  const target = staging.getSnapshot().activeBatchId
   const baseDir = (options?.baseDir ?? '').trim().replace(/^\/+|\/+$/g, '')
   const withBase = (path: string) => {
     const clean = path.replace(/^\/+/, '')
@@ -40,6 +42,11 @@ export async function importBrowserFiles(
       failed.push(file.name)
     }
   }
-  if (inputs.length > 0) staging.addRows(inputs)
+  if (
+    staging.scope() !== scope ||
+    (target && !staging.getSnapshot().batches.some((b) => b.id === target))
+  )
+    return { added: 0, failed: files.map((f) => f.name) }
+  if (inputs.length > 0) staging.addRows(inputs, target ?? undefined)
   return { added: inputs.length, failed }
 }

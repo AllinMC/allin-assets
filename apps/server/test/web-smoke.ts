@@ -42,9 +42,10 @@ try {
     ['/team/repos', { slug: 'textures', name: '测试贴图' }],
   ] as const)
     assert.ok((await postJson(app, '/api/v1/orgs' + path, body, { cookie })).ok)
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   try {
-    const artist = await browser.newPage()
+    const artistContext = await browser.newContext()
+    const artist = await artistContext.newPage()
     await login(artist, 'artist@example.com', '/staging')
     const bytes = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -64,9 +65,23 @@ try {
     await artist.getByText('无法解析 bbmodel', { exact: false }).waitFor()
     await button(artist, '提交审批').click()
     await artist.locator('#staging-submit-title').fill('原稿和运行贴图')
+    await artist.locator('#staging-submit-desc').fill('草稿说明')
+    await artist.locator('[role=dialog] [data-status=ready]').waitFor()
+    await artist.reload()
+    await artist.locator('.staging-file-card[title^="draft.bbmodel"]').click()
+    await artist.getByText('无法解析 bbmodel', { exact: false }).waitFor()
+    await button(artist, '提交审批').click()
+    assert.equal(await artist.locator('#staging-submit-title').inputValue(), '原稿和运行贴图')
+    assert.equal(await artist.locator('#staging-submit-desc').inputValue(), '草稿说明')
     await button(artist, '提交当前修改列表').click()
     await artist.locator('#staging-submit-title').waitFor({ state: 'hidden' })
-    console.log('美术账号登录、深链返回、ZIP 暂存、异常预览和提交通过')
+    await artist.locator('.staging-statusbar [data-status=ready]').waitFor()
+    await artist.reload()
+    await artist
+      .getByText(/0 项待提交/)
+      .first()
+      .waitFor()
+    console.log('美术账号登录、深链、ZIP 文件与说明刷新保留、异常预览和提交后清理通过')
     const lead = await browser.newPage()
     await login(lead, 'owner@example.com', '')
     await lead.locator('[aria-label="去评审 原稿和运行贴图"]').click()
@@ -146,10 +161,19 @@ try {
     await button(lead, '接入 Gradle').click()
     assert.match(await exported(lead, 'allin-assets.properties'), /recipe=resource-bundle-v1/)
     await artist.goto(base + project + '/assets?file=draft.bbmodel')
+    await button(artist, '横向页签').click()
+    await artist.locator('.wb-right [data-tab=details] [role=tab]').waitFor()
+    await button(artist, '纵向折叠').click()
+    await artist.locator('.wb-left [data-tab=categories] .wb-fold').click()
+    assert.equal(
+      await artist.locator('[data-tab=categories] .wb-fold').getAttribute('aria-expanded'),
+      'true',
+    )
     await artist.locator('[data-tab=details]').dragTo(artist.locator('.wb-bottom .wb-head'))
     await artist.locator('.wb-bottom [data-tab=details]').waitFor()
     await artist.reload()
     await artist.locator('.wb-bottom [data-tab=details]').waitFor()
+    await artist.locator('[data-tab=categories] [aria-expanded=true]').waitFor()
     await button(artist, '底部布局').click()
     await artist.getByRole('menuitem', { name: '重置工作区' }).click()
     await artist.locator('.wb-right [data-tab=details]').waitFor()
@@ -160,7 +184,7 @@ try {
     await button(artist, '保存到暂存区').click()
     await artist.locator('.studio-invalid').waitFor()
     await editor.fill('{"elements":[]}')
-    await artist.locator('[data-tab^="doc:"]').dragTo(artist.locator('.wb-right .wb-head'))
+    await artist.locator('[data-tab^="doc:"]').dragTo(artist.locator('.wb-right .wb-head').first())
     await artist.locator('.wb-right .studio-source').waitFor()
     assert.equal(await editor.inputValue(), '{"elements":[]}')
     await button(artist, '保存到暂存区').click()
@@ -171,6 +195,79 @@ try {
       .first()
       .waitFor()
     console.log('面板跨区拖放、刷新恢复、重置、JSON 拦截、移动后保留编辑和暂存通过')
+    await artist.locator('.staging-statusbar [data-status=ready]').waitFor()
+    await artist.reload()
+    await artist
+      .getByText(/1 项待提交/)
+      .first()
+      .waitFor()
+    const stale = await artistContext.newPage()
+    stale.setDefaultTimeout(12000)
+    stale.on('pageerror', (e) => errors.push(e.message))
+    await stale.goto(base + project + '/staging')
+    await stale.locator('.staging-statusbar [data-status=ready]').waitFor()
+    const firstBatch = await artist.locator('.staging-changelist-name').innerText()
+    await button(artist, '切换修改列表').click()
+    await artist.getByRole('menuitem', { name: '新建修改列表' }).click()
+    await artist.locator('.staging-statusbar [data-status=ready]').waitFor()
+    const secondBatch = await artist.locator('.staging-changelist-name').innerText()
+    assert.notEqual(firstBatch, secondBatch)
+    await button(stale, '提交审批').click()
+    await stale.locator('#staging-submit-title').fill('并发修改')
+    await stale.locator('[role=dialog] [data-status=conflict]').waitFor()
+    await stale.close()
+    await artist.reload()
+    await artist.locator('.staging-statusbar [data-status=ready]').waitFor()
+    assert.equal(await artist.locator('.staging-changelist-name').innerText(), secondBatch)
+    await artist
+      .locator('.staging-subbar input[type=file]')
+      .first()
+      .setInputFiles({
+        name: 'rig.bbmodel',
+        mimeType: 'application/json',
+        buffer: Buffer.from(
+          JSON.stringify({
+            meta: { format_version: '5.0' },
+            elements: [{ type: 'cube', uuid: 'part', from: [0, 0, 0], to: [4, 8, 4] }],
+            groups: [{ name: 'body', uuid: 'bone', origin: [2, 0, 2] }],
+            outliner: [{ uuid: 'bone', children: ['part'] }],
+            animations: [
+              { name: 'pose', length: 0 },
+              { name: 'walk', length: 1 },
+            ],
+          }),
+        ),
+      })
+    const model = artist.locator('.staging-file-card[title^="rig.bbmodel"]')
+    await model.dblclick()
+    await artist.locator('.rig canvas').waitFor()
+    const angle = artist.getByLabel('旋转 Y', { exact: true })
+    await angle.fill('32')
+    await angle.press('Enter')
+    await button(artist, '动画').click()
+    assert.ok(await button(artist, '播放动作').isDisabled())
+    const action = artist.getByLabel('编辑动画片段')
+    await action.selectOption('1')
+    await angle.fill('40')
+    await angle.press('Enter')
+    await button(artist, '选择关键帧 0').waitFor()
+    assert.equal(await angle.inputValue(), '40')
+    await button(artist, '保存模型到暂存区').click()
+    await artist.locator('.studio-editor [data-status=ready]').waitFor()
+    await artist.reload()
+    await model.dblclick()
+    assert.equal(await angle.inputValue(), '32')
+    await button(artist, '动画').click()
+    await action.selectOption('1')
+    await button(artist, '选择关键帧 0').waitFor()
+    assert.equal(await angle.inputValue(), '40')
+    await artist.reload()
+    console.log('暂存模型可视化编辑、静态姿态、插帧及刷新重开通过')
+    await button(artist, '切换修改列表').click()
+    await artist.getByRole('menuitem').filter({ hasText: firstBatch }).click()
+    await artist.locator('.staging-file-card[title^="draft.bbmodel"]').waitFor()
+    await artist.locator('.staging-statusbar [data-status=ready]').waitFor()
+    console.log('多修改列表刷新恢复及阻止旧标签覆盖新草稿通过')
     await artist.goto(base + project + '?tab=releases')
     await button(artist, '接入 Gradle').waitFor()
     assert.equal(await button(artist, '构建密钥').count(), 0)

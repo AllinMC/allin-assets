@@ -1,6 +1,7 @@
+import { endSessions, saveDraft, selectSession } from './draft-session'
 import { useSyncExternalStore } from 'react'
 
-/** 暂存区里的单个待提交素材（保存在当前页面会话内存中） */
+/** 暂存区里的单个待提交素材（由 IndexedDB 保存文件和元数据） */
 export interface StagedAsset {
   id: string
   file: File
@@ -15,6 +16,8 @@ export interface StagingBatch {
   name: string
   rows: StagedAsset[]
   createdAt: number
+  title?: string
+  description?: string
 }
 
 export interface StagingState {
@@ -37,6 +40,7 @@ function notify() {
 function emit(next: StagingState) {
   state = next
   if (currentScope) scopes.set(currentScope, next)
+  saveDraft(next)
   notify()
 }
 
@@ -73,6 +77,31 @@ export const staging = {
   getSnapshot: () => state,
   /** 切换当前暂存区所属仓库（不同仓库之间互相隔离） */
   setScope: activateScope,
+  scope: () => currentScope,
+  restore(scope: string, key: string | undefined, snapshot?: StagingState) {
+    scopes.clear()
+    currentScope = scope
+    state = snapshot ?? EMPTY_STATE
+    batchCounter = Math.max(0, ...state.batches.map((b) => Number(b.name.match(/\d+$/)?.[0]) || 0))
+    selectSession(key)
+    notify()
+  },
+  describe(id: string, patch: { title?: string; description?: string }) {
+    if (!state.batches.some((b) => b.id === id)) return
+    emit({ ...state, batches: state.batches.map((b) => (b.id === id ? { ...b, ...patch } : b)) })
+  },
+  replaceFile(scope: string, id: string, file: File, expected: File) {
+    if (scope !== currentScope) throw Error('仓库已切换')
+    const row = state.batches.flatMap((b) => b.rows).find((r) => r.id === id)
+    if (!row || row.file !== expected) throw Error('原暂存文件已变更或移除，请先下载当前编辑副本')
+    emit({
+      ...state,
+      batches: state.batches.map((b) => ({
+        ...b,
+        rows: b.rows.map((r) => (r === row ? { ...r, file } : r)),
+      })),
+    })
+  },
   edit(scope: string, path: string, file: File, sha256: string | null) {
     if (scope !== currentScope) throw Error('仓库已切换，请重新打开文件')
     const id = staging.ensureBatch()
@@ -120,6 +149,16 @@ export const staging = {
   setActiveBatch: (id: string) => {
     if (!state.batches.some((batch) => batch.id === id)) return
     emit({ ...state, activeBatchId: id })
+  },
+  /** 提交过程中新增、改名或替换的文件不属于上一次提交。 */
+  finishSubmission(batchId: string, rows: StagedAsset[]) {
+    const batch = state.batches.find((b) => b.id === batchId)
+    if (!batch) return
+    const snapshot = new Set(rows)
+    const ids = batch.rows.filter((r) => snapshot.has(r)).map((r) => r.id)
+    if (!ids.length) return
+    if (ids.length === batch.rows.length) staging.removeBatch(batchId)
+    else staging.removeRows(batchId, ids)
   },
   removeBatch: (id: string) => {
     const batches = state.batches.filter((batch) => batch.id !== id)
@@ -221,8 +260,9 @@ export const staging = {
     })
     return moving.length
   },
-  /** 退出登录等场景清空所有仓库的暂存区，避免跨账号遗留文件 */
+  /** 退出时仅释放内存会话。当前浏览器的草稿保留在对应账号下 */
   clearAll: () => {
+    endSessions()
     scopes.clear()
     currentScope = ''
     state = EMPTY_STATE

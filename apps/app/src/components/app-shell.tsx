@@ -32,6 +32,7 @@ import {
 import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError } from '@allin-assets/api-client'
+import { flushSessions, loadSession, useDraftStatus } from '@/lib/draft-session'
 import { staging } from '@/lib/staging'
 import {
   Button,
@@ -202,6 +203,26 @@ export function AppShell() {
     enabled: authed && !!orgSlug && !!repoSlug,
   })
 
+  const scope = orgSlug && repoSlug ? orgSlug + '/' + repoSlug : ''
+  const draftKey =
+    meQuery.data && scope && repoQuery.data
+      ? meQuery.data.user.id + ':' + repoQuery.data.repo.id
+      : ''
+  const local = useDraftStatus()
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    let alive = true
+    if (!draftKey) {
+      staging.restore('', undefined)
+      return
+    }
+    void loadSession(draftKey).then((session) => {
+      if (alive) staging.restore(scope, draftKey, session.snapshot)
+    })
+    return () => {
+      alive = false
+    }
+  }, [draftKey, scope, retry])
   const memberships = meQuery.data?.orgs ?? []
   const activeOrg = memberships.find((item) => item.slug === orgSlug) ?? memberships[0] ?? null
   const activeOrgSlug = activeOrg?.slug ?? ''
@@ -322,6 +343,11 @@ export function AppShell() {
     )
 
   async function handleLogout() {
+    if (
+      !(await flushSessions()) &&
+      !window.confirm('有暂存内容未能保存到浏览器。退出会丢失未保存的修改，确认退出？')
+    )
+      return
     try {
       await api.logout()
     } catch {
@@ -365,6 +391,22 @@ export function AppShell() {
 
   if (!meQuery.data) return null
 
+  if (scope && !repoQuery.isError && (!draftKey || local?.key !== draftKey || !local.loaded)) {
+    return (
+      <main className="grid h-full place-items-center text-sm">
+        {local?.key === draftKey && local?.error ? (
+          <div role="alert">
+            {local.error} <Button onClick={() => setRetry((n) => n + 1)}>重试</Button>
+            <Button variant="outline" onClick={() => navigate('/')}>
+              返回首页
+            </Button>
+          </div>
+        ) : (
+          '正在恢复本地暂存…'
+        )}
+      </main>
+    )
+  }
   const user = meQuery.data.user
   const orgName = orgQuery.data?.org.name ?? orgSlug
   const repoName = repoQuery.data?.repo.name ?? repoSlug
@@ -587,6 +629,7 @@ export function AppShell() {
       }
       leftOpen={sidebarOpen}
       onLeft={() => setSidebarOpen(true)}
+      toggleLeft={() => setSidebarOpen((open) => !open)}
       resetWidth={() => setSidebarWidth(250)}
     >
       <div className="ds-app">

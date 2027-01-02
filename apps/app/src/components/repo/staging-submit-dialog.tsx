@@ -12,6 +12,7 @@ import {
   Textarea,
 } from '@allin-assets/ui'
 
+import { DraftStatus } from '../studio/draft-status'
 /** 提交当前修改列表 / 仅提交所选暂存素材的审批弹窗（Git 风格提交框） */
 export function StagingSubmitDialog({
   open,
@@ -59,6 +60,7 @@ export function StagingSubmitDialog({
             基于主线 r{latestRevision} 创建审批单。当前修改列表「{changelistName}」共 {rowCount} 项
             {selectedCount > 0 ? `，已勾选 ${selectedCount} 项` : ''}。
           </DialogDescription>
+          <DraftStatus />
         </DialogHeader>
         <form
           className="flex flex-col gap-4"

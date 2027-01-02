@@ -29,6 +29,24 @@ it('暂存编辑只覆盖自己之前的草稿并检查仓库，上传内容不�
   expect(() => staging.edit('team/a', 'one.json', file, 'original')).toThrow()
   resetStagingForTests()
 })
+it('提交完成只清理已上传的快照，保留提交中替换和新增的文件', () => {
+  resetStagingForTests()
+  staging.setScope('team/a')
+  const file = new File(['a'], 'a.json')
+  const next = new File(['b'], 'a.json')
+  const id = staging.ensureBatch()
+  staging.addRows([{ file }, { file, path: 'b.json' }])
+  const sent = staging.getSnapshot().batches[0]!.rows
+  staging.replaceFile('team/a', sent[0]!.id, next, file)
+  staging.addRows([{ file, path: 'c.json' }])
+  staging.finishSubmission(id, sent)
+  const remaining = staging.getSnapshot().batches[0]!.rows
+  expect(remaining.map((r) => r.path)).toEqual(['a.json', 'c.json'])
+  expect(remaining[0]!.file).toBe(next)
+  staging.finishSubmission(id, remaining)
+  expect(staging.getSnapshot().batches).toHaveLength(0)
+  resetStagingForTests()
+})
 it('WAV 选区以采样帧截取、应用音量并保留双声道顺序', async () => {
   const buffer = {
     length: 4,

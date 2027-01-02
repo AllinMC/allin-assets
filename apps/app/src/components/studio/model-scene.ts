@@ -1,15 +1,10 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
-type Vec = [number, number, number]
+import { axisNumber, type Vec, type Part, type Channel, type Rig } from './rig'
+import { makeBones, poseBones, rad } from './rig-pose'
+import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
 type Face = { texture?: number | string | null; uv?: number[]; rotation?: number }
-type Part = {
-  uuid?: string
-  origin?: Vec
-  rotation?: Vec
-  visibility?: boolean
-  children?: (string | Part)[]
-}
 type Cube = Part & { from: Vec; to: Vec; inflate?: number; faces?: Record<string, Face | null> }
 type PolygonMesh = Part & {
   vertices: Record<string, Vec>
@@ -19,41 +14,18 @@ type PolygonMesh = Part & {
   >
 }
 type Shape = Cube | PolygonMesh
-type Key = {
-  time: number
-  channel: string
-  interpolation?: string
-  data_points?: { x?: string | number; y?: string | number; z?: string | number }[]
-}
-type Clip = { name: string; length: number; animators?: Record<string, { keyframes?: Key[] }> }
-type Document = {
+type Document = Rig & {
   elements: Shape[]
   outliner?: (string | Part)[]
   groups?: Part[]
   textures?: { source?: string; uv_width?: number; uv_height?: number; id?: string }[]
   resolution?: { width?: number; height?: number }
-  animations?: Clip[]
 }
-type Bone = { group: T.Group; position: T.Vector3; angles: Vec }
-const rad = Math.PI / 180
 function vector(v: Vec | undefined) {
   if (!v) return new T.Vector3()
   if (!Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw Error('模型坐标无效')
   return new T.Vector3(...v)
 }
-function pose(group: T.Object3D, v: Vec) {
-  group.rotation.set(v[0] * rad, v[1] * rad, v[2] * rad, 'ZYX')
-}
-type Frame = { time: number; value: T.Vector3; step: boolean }
-function sample(keys: Frame[], time: number) {
-  let i = 1
-  while (i < keys.length && keys[i]!.time <= time) i++
-  const a = keys[i - 1]!,
-    b = keys[i]
-  if (!b || a.step || time <= a.time) return a.value
-  return a.value.clone().lerp(b.value, (time - a.time) / (b.time - a.time))
-}
-
 export function parseModel(raw: unknown) {
   const doc = raw as Document
   if (!Array.isArray(doc?.elements)) throw Error('模型坐标、材质或贴图尺寸无效')
@@ -87,7 +59,7 @@ export function parseModel(raw: unknown) {
     if (triangles > 300000) throw Error('面数过多，请在本地工具中查看')
   }
   const clips = (doc.animations ?? []).filter(
-    (a) => typeof a?.name === 'string' && Number.isFinite(a.length) && a.length > 0,
+    (a) => typeof a?.name === 'string' && Number.isFinite(a.length) && a.length >= 0,
   )
   return { ...doc, elements, clips, meshes }
 }
@@ -99,7 +71,7 @@ export function buildScene(container: HTMLDivElement, doc: ModelInfo) {
   scene.add(root)
   const textures: T.Texture[] = []
   const materials = new Map<number, T.MeshBasicMaterial>()
-  const bones = new Map<string, Bone>()
+  const bones = makeBones(doc, root)
   const lookup = new Map(doc.elements.map((c) => [c.uuid, c]))
   const groups = new Map(doc.groups?.map((g) => [g.uuid, g]))
   const used = new Set<Shape>()
@@ -108,7 +80,15 @@ export function buildScene(container: HTMLDivElement, doc: ModelInfo) {
   let dirty = true
   let disposed = false
   let untextured = 0
-  let unsupported = false
+  const unsupported = doc.clips.some((clip) =>
+    Object.values(clip.animators ?? {}).some((a) =>
+      a.keyframes?.some((k) =>
+        k.data_points?.some((p) =>
+          [p.x, p.y, p.z].some((n) => n != null && !Number.isFinite(axisNumber(n))),
+        ),
+      ),
+    ),
+  )
   const resolution = doc.resolution
   function material(id: number) {
     if (materials.has(id)) return materials.get(id)!
@@ -156,13 +136,11 @@ export function buildScene(container: HTMLDivElement, doc: ModelInfo) {
         if (typeof part === 'string') continue
         const node = { ...groups.get(part.uuid), ...part }
         const pivot = vector(node.origin)
-        const group = new T.Group()
-        group.position.copy(pivot).sub(origin)
-        group.visible = node.visibility !== false
-        const angles = vector(node.rotation).toArray()
-        pose(group, angles)
-        parent.add(group)
-        if (node.uuid) bones.set(node.uuid, { group, angles, position: group.position.clone() })
+        const group = part.uuid ? bones.get(part.uuid)?.group : undefined
+        if (!group) {
+          visit(node.children ?? [], parent, origin, depth + 1)
+          continue
+        }
         visit(node.children ?? [], group, pivot, depth + 1)
         continue
       }
@@ -252,53 +230,21 @@ export function buildScene(container: HTMLDivElement, doc: ModelInfo) {
     }
   }
   doc.elements.forEach((c, i) => {
-    if (!c.uuid) {
-      c.uuid = '__cube_' + i
-      lookup.set(c.uuid, c)
-    }
+    if (!c.uuid) lookup.set('__cube_' + i, c)
   })
   visit(doc.outliner ?? [], root, new T.Vector3())
   visit(
-    doc.elements.filter((c) => !used.has(c)).map((c) => c.uuid!),
+    doc.elements.flatMap((c, i) => (used.has(c) ? [] : [c.uuid ?? '__cube_' + i])),
     root,
     new T.Vector3(),
   )
-  const clips = doc.clips.map((clip) => {
-    const tracks: { bone: Bone; channel: string; frames: Frame[] }[] = []
-    for (const [id, animator] of Object.entries(clip.animators ?? {})) {
-      const bone = bones.get(id)
-      if (!bone) continue
-      for (const channel of ['position', 'rotation', 'scale']) {
-        const frames: Frame[] = []
-        for (const k of animator.keyframes ?? []) {
-          if (k.channel !== channel || !Number.isFinite(k.time)) continue
-          const p = k.data_points?.[0],
-            base = channel === 'scale' ? 1 : 0
-          const v = new T.Vector3(Number(p?.x ?? base), Number(p?.y ?? base), Number(p?.z ?? base))
-          if (!v.toArray().every(Number.isFinite)) {
-            unsupported = true
-            continue
-          }
-          frames.push({ time: k.time, value: v, step: k.interpolation === 'step' })
-        }
-        if (frames.length)
-          tracks.push({ bone, channel, frames: frames.sort((a, b) => a.time - b.time) })
-      }
-    }
-    return tracks
-  })
   function seek(index: number, t: number) {
-    for (const { group, position, angles } of bones.values()) {
-      group.position.copy(position)
-      group.scale.setScalar(1)
-      pose(group, angles)
+    for (const bone of bones.values()) {
+      const parent = bone.parent ? bones.get(bone.parent) : undefined
+      bone.offset.copy(vector(bone.node.origin))
+      if (parent) bone.offset.sub(vector(parent.node.origin))
     }
-    for (const { bone, channel, frames } of clips[index] ?? []) {
-      const v = sample(frames, t)
-      if (channel === 'position') bone.group.position.add(v)
-      if (channel === 'scale') bone.group.scale.copy(v)
-      if (channel === 'rotation') pose(bone.group, v.clone().add(vector(bone.angles)).toArray())
-    }
+    poseBones(doc, bones, doc.clips[index], t)
     dirty = true
   }
   seek(0, 0)
@@ -338,7 +284,7 @@ export function buildScene(container: HTMLDivElement, doc: ModelInfo) {
     camera.position
       .copy(center)
       .add(
-        new T.Vector3(front ? 0 : -0.55, front ? 0.03 : 0.28, -1)
+        new T.Vector3(front ? 0 : -0.75, front ? 0 : 0.4, -1)
           .normalize()
           .multiplyScalar((radius * 3.85) / Math.min(1, camera.aspect)),
       )
@@ -362,8 +308,106 @@ export function buildScene(container: HTMLDivElement, doc: ModelInfo) {
     dirty = true
   })
   resize.observe(container)
+  const marker = new T.Box3Helper(new T.Box3(), 0x448aff)
+  marker.visible = false
+  scene.add(marker)
+  let transform: TransformControls | undefined
+  let selection: string | undefined
+  let selectedChannel: Channel = 'rotation'
+  let onCommit: ((v: Vec) => void) | undefined
+  let onPick: ((id: string) => void) | undefined
+  let startPoint: T.Vector2 | undefined
+  function down(event: PointerEvent) {
+    startPoint = new T.Vector2(event.clientX, event.clientY)
+  }
+  function pick(event: PointerEvent) {
+    if (
+      !startPoint ||
+      !onPick ||
+      transform?.axis ||
+      startPoint.distanceTo(new T.Vector2(event.clientX, event.clientY)) > 4
+    )
+      return
+    const rect = renderer.domElement.getBoundingClientRect()
+    const ray = new T.Raycaster()
+    ray.setFromCamera(
+      new T.Vector2(
+        ((event.clientX - rect.left) * 2) / rect.width - 1,
+        1 - ((event.clientY - rect.top) * 2) / rect.height,
+      ),
+      camera,
+    )
+    for (const hit of ray.intersectObject(root, true)) {
+      let parent = hit.object.parent
+      while (parent && !bones.has(parent.name)) parent = parent.parent
+      if (parent) {
+        onPick(parent.name)
+        return
+      }
+    }
+  }
+  renderer.domElement.addEventListener('pointerdown', down)
+  renderer.domElement.addEventListener('pointerup', pick)
+  function edit(
+    id: string | undefined,
+    channel: Channel,
+    commit: ((value: Vec) => void) | undefined,
+    pickBone: (id: string) => void,
+  ) {
+    onPick = pickBone
+    onCommit = commit
+    selection = id
+    selectedChannel = channel
+    const bone = id ? bones.get(id) : undefined
+    if (!bone || !commit) {
+      transform?.detach()
+      dirty = true
+      return
+    }
+    if (!transform) {
+      transform = new TransformControls(camera, renderer.domElement)
+      transform.setSize(0.72)
+      transform.setSpace('local')
+      scene.add(transform.getHelper())
+      transform.addEventListener('change', () => {
+        dirty = true
+      })
+      transform.addEventListener('dragging-changed', (event) => {
+        controls.enabled = !event.value
+      })
+      transform.addEventListener('mouseUp', () => {
+        const target = selection ? bones.get(selection) : undefined
+        if (!target || !onCommit) return
+        const g = target.group
+        const result =
+          selectedChannel === 'rotation'
+            ? [g.rotation.x / rad, g.rotation.y / rad, g.rotation.z / rad]
+            : selectedChannel === 'position'
+              ? g.position.clone().sub(target.offset).toArray()
+              : g.scale.toArray()
+        onCommit(result.map((v) => Number(v.toFixed(4))) as Vec)
+      })
+    }
+    transform.setMode(
+      channel === 'rotation' ? 'rotate' : channel === 'scale' ? 'scale' : 'translate',
+    )
+    transform.attach(bone.group)
+    dirty = true
+  }
   return {
+    edit,
     reset,
+    direction(side: 'front' | 'back' | 'right' | 'top') {
+      const axis = { front: [0, 0, -1], back: [0, 0, 1], right: [1, 0, 0], top: [0, 1, 0.00001] }[
+        side
+      ]
+      camera.position
+        .copy(center)
+        .add(new T.Vector3(...axis).multiplyScalar((radius * 3.85) / Math.min(1, camera.aspect)))
+      controls.target.copy(center)
+      controls.update()
+      dirty = true
+    },
     seek,
     unsupported,
     get untextured() {
@@ -371,6 +415,13 @@ export function buildScene(container: HTMLDivElement, doc: ModelInfo) {
     },
     render() {
       if (dirty) {
+        const chosen = selection ? bones.get(selection) : undefined
+        marker.visible = !!chosen
+        if (chosen) {
+          root.updateMatrixWorld(true)
+          marker.box.setFromObject(chosen.group)
+          if (marker.box.isEmpty()) marker.visible = false
+        }
         renderer.render(scene, camera)
         dirty = false
       }
@@ -383,6 +434,10 @@ export function buildScene(container: HTMLDivElement, doc: ModelInfo) {
     dispose() {
       disposed = true
       resize.disconnect()
+      renderer.domElement.removeEventListener('pointerdown', down)
+      renderer.domElement.removeEventListener('pointerup', pick)
+      transform?.dispose()
+      marker.dispose()
       controls.dispose()
       grid.dispose()
       for (const geo of geometries) geo.dispose()

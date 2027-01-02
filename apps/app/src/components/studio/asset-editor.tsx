@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Archive, Braces, Download, FlipHorizontal2, RotateCw, Undo2, ScanEye } from 'lucide-react'
 import { toast } from 'sonner'
 import { objectUrl, type TreeEntry } from '@allin-assets/api-client'
 import { isTextPath, previewKind } from '@/lib/format'
-import { staging, useStagingState } from '@/lib/staging'
+import { staging, useStagingState, type StagedAsset } from '@/lib/staging'
+import { DraftStatus } from './draft-status'
 import { AudioPreview } from './audio-preview'
 import { usePanelVisible } from './workbench'
 
+const RigEditor = lazy(() => import('./rig-editor'))
 type Save = (path: string, file: Blob) => void
 function Picture({ url, path, save }: { url: string; path: string; save: Save }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -216,7 +218,7 @@ function TextEditor({
       />
       <div className="studio-hint">
         UTF-8 · {text.split('\n').length} 行 · Ctrl S 暂存 ·
-        暂存内容仅保留在当前页面，刷新前请提交审批。
+        暂存后保存在当前浏览器，合并审批后更新主线。
       </div>
     </div>
   )
@@ -245,6 +247,8 @@ export function AssetEditor({
   const kind = previewKind(path)
   const isText = isTextPath(path) || kind === 'model'
   const picture = /\.(png|jpe?g|webp|bmp)$/i.test(path)
+  const container = useRef<HTMLDivElement>(null)
+  const [visual, setVisual] = useState(false)
   const [editing, setEditing] = useState(false)
   const [opened, setOpened] = useState(false)
   const [last, setLast] = useState('')
@@ -270,13 +274,27 @@ export function AssetEditor({
   }
   const editAllowed = !readOnly && (picture || (isText && entry.size <= 8 * 1024 ** 2))
   return (
-    <div className="studio-editor">
+    <div className="studio-editor" ref={container}>
       <div className="studio-row studio-bar">
         <span className="studio-filename" title={path}>
           {path}
         </span>
         {readOnly && <span>只读</span>}
-        {editAllowed && (
+        {kind === 'model' && !readOnly && (
+          <button
+            aria-pressed={visual}
+            onClick={() => {
+              const el = container.current?.querySelector('[data-unsaved=true]')
+              if (el && !window.confirm('切换编辑模式将丢弃未暂存的修改，确认继续？')) return
+              setOpened(false)
+              setEditing(false)
+              setVisual(!visual)
+            }}
+          >
+            {visual ? '退出可视化' : '可视化编辑'}
+          </button>
+        )}
+        {editAllowed && !visual && (
           <button
             aria-pressed={editing}
             onClick={() => {
@@ -314,7 +332,9 @@ export function AssetEditor({
         )}
       </div>
       {last && state.batches.some((b) => b.rows.some((r) => r.path === last)) && (
-        <div className="studio-hint studio-saved">已暂存 · {last}</div>
+        <div className="studio-hint studio-saved">
+          已暂存 · {last} <DraftStatus />
+        </div>
       )}
       {opened && (
         <div hidden={!editing || readOnly} className="studio-mode">
@@ -335,12 +355,47 @@ export function AssetEditor({
           )}
         </div>
       )}
+      {visual && (
+        <div className="studio-mode" hidden={readOnly}>
+          <Suspense fallback={<div className="studio-loading">加载模型编辑器…</div>}>
+            <RigEditor
+              url={url}
+              initial={current?.file}
+              name={path.split('/').pop()!}
+              save={(blob) => save(path, blob)}
+            />
+          </Suspense>
+        </div>
+      )}
       {(!editing || readOnly) &&
+        (!visual || readOnly) &&
         (kind === 'audio' ? (
           <AudioPreview url={url} save={readOnly ? undefined : copy} />
         ) : (
           visible && children
         ))}
+    </div>
+  )
+}
+
+export function StagedRig({ row, scope }: { row: StagedAsset; scope: string }) {
+  const expected = useRef(row.file)
+  return (
+    <div className="studio-editor">
+      <DraftStatus />
+      <Suspense fallback={<div className="studio-loading">加载编辑器…</div>}>
+        <RigEditor
+          url=""
+          initial={row.file}
+          name={row.file.name}
+          save={(blob) => {
+            const file = new File([blob], row.file.name, { type: 'application/json' })
+            staging.replaceFile(scope, row.id, file, expected.current)
+            expected.current = file
+            toast.success('已更新暂存模型')
+          }}
+        />
+      </Suspense>
     </div>
   )
 }
