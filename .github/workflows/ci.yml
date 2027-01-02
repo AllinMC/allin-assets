@@ -3,7 +3,6 @@ name: CI
 on:
   pull_request:
     branches: [master]
-    types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     branches: [master]
   merge_group:
@@ -26,10 +25,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Scan source, metadata and commit range
+      - name: Check workflows
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
+      - name: Scan Git history
+        uses: docker://ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # 8.30.1
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        run: bash .github/scripts/ci.sh privacy
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: safe.directory
+          GIT_CONFIG_VALUE_0: /github/workspace
+        with:
+          args: git --redact=100 --no-banner --no-color .
+      - name: Check patch whitespace
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git diff --check "$BASE_SHA...HEAD" > /dev/null
 
   verify:
     name: Verify / ${{ matrix.task }}
@@ -52,22 +62,37 @@ jobs:
         with:
           bun-version: '1.5.0'
           no-cache: true
-      - name: Install locked dependencies
-        run: bash .github/scripts/ci.sh install
-      - name: Run checks
-        env:
-          TASK: ${{ matrix.task }}
-        run: bash .github/scripts/ci.sh "$TASK"
+      - run: bun install --frozen-lockfile --ignore-scripts > /dev/null 2>&1
+      - if: matrix.task == 'quality'
+        run: bun audit --audit-level=moderate > /dev/null 2>&1
+      - if: matrix.task == 'quality'
+        run: bun run typecheck > /dev/null 2>&1
+      - if: matrix.task == 'quality'
+        run: bun run lint > /dev/null 2>&1
+      - if: matrix.task == 'quality'
+        run: bun run format:check > /dev/null 2>&1
+      - if: matrix.task == 'test'
+        run: bun test --timeout 45000 > /dev/null 2>&1
+      - if: matrix.task == 'build'
+        run: bun run build:web > /dev/null 2>&1
+      - if: matrix.task == 'build'
+        run: bun run --cwd apps/admin build > /dev/null 2>&1
+      - if: matrix.task == 'build'
+        run: bun build apps/server/src/index.ts --target=bun --outfile=apps/server/dist/server.js > /dev/null 2>&1
+      - if: matrix.task == 'build'
+        run: bun run build:cli > /dev/null 2>&1
+      - if: matrix.task == 'build'
+        run: apps/cli/dist/aa --help > /dev/null 2>&1
+      - if: matrix.task == 'web'
+        run: node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium > /dev/null 2>&1
+      - if: matrix.task == 'web'
+        run: bun run test:web > /dev/null 2>&1
 
   result:
     name: CI passed
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     needs: [privacy, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Require all checks
-        env:
-          PRIVACY: ${{ needs.privacy.result }}
-          VERIFY: ${{ needs.verify.result }}
-        run: test "$PRIVACY" = success && test "$VERIFY" = success
+      - run: test "${{ needs.privacy.result }}" = success && test "${{ needs.verify.result }}" = success
