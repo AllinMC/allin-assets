@@ -34,10 +34,7 @@ export function StatusPopover({
   const popoverRef = useRef<HTMLDivElement>(null)
   const closeTimerRef = useRef<number | null>(null)
   const [open, setOpen] = useState(false)
-  const [pos, setPos] = useState<{ left?: number; right?: number; bottom: number }>({
-    left: 0,
-    bottom: 0,
-  })
+  const [pos, setPos] = useState({ left: 0, top: 0 })
   const popoverId = useId()
 
   const clearCloseTimer = () => {
@@ -66,18 +63,28 @@ export function StatusPopover({
 
   const updatePosition = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    const bottom = window.innerHeight - rect.top + 6
-    if (align === 'right') {
-      setPos({ right: Math.max(8, window.innerWidth - rect.right), bottom })
-    } else {
-      setPos({ left: Math.max(8, Math.min(rect.left, window.innerWidth - 300)), bottom })
-    }
+    const panel = popoverRef.current
+    if (!rect || !panel) return
+    const { width, height } = panel.getBoundingClientRect()
+    const left = align === 'right' ? rect.right - width : rect.left
+    const top = rect.top - height - 6
+    const fit = (n: number, max: number) => Math.max(8, Math.min(n, max - 8))
+    setPos({
+      left: fit(left, window.innerWidth - width),
+      top: fit(
+        top < 8 && rect.bottom + 6 + height <= window.innerHeight - 8 ? rect.bottom + 6 : top,
+        window.innerHeight - height,
+      ),
+    })
   }, [align])
 
   useLayoutEffect(() => {
     if (!open) return
     updatePosition()
+    const observer = new ResizeObserver(updatePosition)
+    if (popoverRef.current) observer.observe(popoverRef.current)
+    if (triggerRef.current) observer.observe(triggerRef.current)
+    return () => observer.disconnect()
   }, [open, updatePosition])
 
   useEffect(() => {

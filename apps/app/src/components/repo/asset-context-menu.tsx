@@ -79,7 +79,10 @@ export function AssetContextMenu({
         onClose()
       }
     }
-    const onScroll = () => onClose()
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return
+      onClose()
+    }
     window.addEventListener('pointerdown', onPointerDown, true)
     window.addEventListener('keydown', onKeyDown, true)
     window.addEventListener('scroll', onScroll, true)
@@ -94,7 +97,7 @@ export function AssetContextMenu({
 
   useEffect(() => {
     if (!open) return
-    const timer = window.setTimeout(() => menuRef.current?.focus(), 0)
+    const timer = window.setTimeout(() => menuRef.current?.focus({ preventScroll: true }), 0)
     return () => window.clearTimeout(timer)
   }, [open])
 

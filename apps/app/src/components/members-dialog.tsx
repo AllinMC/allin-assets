@@ -156,8 +156,9 @@ export function MembersDialog({
             <Label htmlFor="member-email" className="flex items-center gap-1.5">
               <UserPlus size={13} /> 添加成员
             </Label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Input
+                className="basis-full sm:flex-1"
                 id="member-email"
                 type="email"
                 placeholder="用户邮箱"

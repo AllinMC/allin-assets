@@ -273,6 +273,17 @@ export function AppShell() {
   useEffect(() => {
     let lastShiftAt = 0
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return
+      if (
+        document.querySelector(
+          '[data-slot="dialog-content"], [aria-modal="true"], [role="menu"][data-state="open"], .acm-menu',
+        )
+      ) {
+        lastShiftAt = 0
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')
+          event.preventDefault()
+        return
+      }
       if (
         event.key === 'Shift' &&
         !event.repeat &&
@@ -282,6 +293,7 @@ export function AppShell() {
       ) {
         const now = Date.now()
         if (now - lastShiftAt <= 450) {
+          setOrgMenuOpen(false)
           setSearchOpen(true)
           lastShiftAt = 0
         } else {
@@ -291,6 +303,7 @@ export function AppShell() {
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
+        setOrgMenuOpen(false)
         setSearchOpen(true)
         return
       }

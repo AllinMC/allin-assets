@@ -26,6 +26,91 @@ async function login(page: Page, email: string, route: string) {
   await page.waitForURL(base + project + route)
 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+// 检查真实布局边界，不能只断言弹窗已经挂载。动画和自适应宽度需要在最终布局中同时生效。
+async function assertModal(page: Page, fullScreen = false) {
+  const content = page.locator('[data-slot="dialog-content"]')
+  await content.waitFor()
+  const box = await content.evaluate(async (el) => {
+    const initial = el.getBoundingClientRect()
+    const inside =
+      initial.top >= -1 &&
+      initial.left >= -1 &&
+      initial.right <= innerWidth + 1 &&
+      initial.bottom <= innerHeight + 1
+    await Promise.allSettled(el.getAnimations().map((animation) => animation.finished))
+    const r = el.getBoundingClientRect()
+    return {
+      inside,
+      left: r.left,
+      top: r.top,
+      right: window.innerWidth - r.right,
+      bottom: window.innerHeight - r.bottom,
+      overflow: el.scrollWidth - el.clientWidth,
+      canReachBottom:
+        el.scrollHeight <= el.clientHeight + 1 ||
+        ['auto', 'scroll'].includes(getComputedStyle(el).overflowY),
+    }
+  })
+  assert.ok(box.inside, '弹窗动画或缩放期间越界')
+  const edges = [box.left, box.top, box.right, box.bottom]
+  assert.ok(
+    edges.every((v) => v >= -1),
+    '弹窗越出视口',
+  )
+  assert.ok(
+    Math.abs(box.left - box.right) <= 2 && Math.abs(box.top - box.bottom) <= 2,
+    '弹窗未居中',
+  )
+  assert.ok(box.overflow <= 1 && box.canReachBottom, '弹窗出现横向溢出或底部裁剪')
+  if (fullScreen)
+    assert.ok(
+      edges.every((v) => Math.abs(v) <= 1),
+      '文件预览未覆盖视口',
+    )
+  return box
+}
+
+async function checkSearch(page: Page) {
+  const search = page.getByRole('combobox', { name: '全局搜索' })
+  const initial = page.viewportSize()!
+  const close = async () => {
+    await page.keyboard.press('Escape')
+    await page.locator('.ide-search-dialog').waitFor({ state: 'detached' })
+  }
+  await page.keyboard.press('Control+k')
+  await search.waitFor()
+  const desktop = await assertModal(page)
+  assert.ok(await search.evaluate((el) => document.activeElement === el))
+  await search.fill('no-result-'.repeat(45))
+  await page.locator('.ide-search-empty').waitFor()
+  assert.deepEqual(await assertModal(page), desktop)
+  for (const [width, height] of [
+    [390, 700],
+    [320, 480],
+    [780, 330],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await assertModal(page)
+  }
+  await close()
+  await page.setViewportSize(initial)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.keyboard.press('Shift')
+  await page.keyboard.press('Shift')
+  await search.waitFor()
+  await assertModal(page)
+  await page.locator('.ide-search-tabs').getByRole('tab', { name: '文件', exact: true }).click()
+  await search.fill('project.json')
+  await page.locator('.ide-search-item').first().waitFor()
+  await search.press('ArrowDown')
+  assert.equal(await page.locator('.ide-search-item[aria-selected=true]').count(), 1)
+  await button(page, '关闭搜索').click()
+  await page.locator('.ide-search-dialog').waitFor({ state: 'detached' })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  console.log('全局搜索居中、长输入、窄屏、减少动画、键盘与关闭通过')
+}
+
 async function exported(page: Page, name: string) {
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, name).click()])
   assert.equal(download.suggestedFilename(), name)
@@ -77,6 +162,12 @@ try {
     await artist.locator('.staging-file-card[title^="draft.bbmodel"]').click()
     await artist.getByText('无法解析 bbmodel', { exact: false }).waitFor()
     await button(artist, '提交审批').click()
+    await assertModal(artist)
+    await artist.keyboard.press('Control+k')
+    assert.equal(await artist.locator('.ide-search-dialog').count(), 0)
+    await artist.setViewportSize({ width: 780, height: 330 })
+    await assertModal(artist)
+    await artist.setViewportSize({ width: 1280, height: 720 })
     await artist.locator('#staging-submit-title').fill('原稿和运行贴图')
     await artist.locator('#staging-submit-desc').fill('草稿说明')
     await artist.locator('[role=dialog] [data-status=ready]').waitFor()
@@ -99,6 +190,7 @@ try {
     await login(lead, 'owner@example.com', '')
     await lead.locator('[aria-label="去评审 原稿和运行贴图"]').click()
     await button(lead, '通过').click()
+    await assertModal(lead)
     await button(lead, '确认通过').click()
     await button(lead, '合并到主线').click()
     await lead.getByRole('link', { name: '资源发行' }).click()
@@ -107,6 +199,7 @@ try {
       .getByRole('dialog')
       .getByText(/1 个文件/)
       .waitFor()
+    await assertModal(lead)
     await button(lead, '确认发行').click()
     await button(lead, '接入 Gradle').click()
     const lock = await exported(lead, 'allin-assets.properties')
@@ -118,6 +211,7 @@ try {
       await Bun.file(resolve(import.meta.dir, '../../app/src/lib/allin-assets.gradle')).text(),
     )
     await button(lead, '管理构建密钥').click()
+    await assertModal(lead)
     await lead.locator('#token-name').fill('CI')
     const [res] = await Promise.all([
       lead.waitForResponse(
@@ -199,6 +293,7 @@ try {
     await artist.locator('.gh-repo-row').first().waitFor()
     await artist.locator('.gh-drawer-repo-work[href*="/team/textures/"]').click()
     await artist.locator('.ws-topbar').waitFor()
+    await checkSearch(artist)
     const titleBar = artist.locator('.wb-center > .wb-head')
     const inlineTools = artist.locator('.ws-header-row .wb-page-tools')
     await inlineTools.waitFor()
@@ -395,6 +490,7 @@ try {
       const dialog = artist.getByRole('dialog')
       await button(artist, 'Groovy').click()
       await dialog.getByText(/apply from:/).waitFor()
+      await assertModal(artist)
       assert.ok(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
         '弹窗溢出 ' + width,
@@ -406,6 +502,14 @@ try {
       await artist.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })
     }
+    await artist.goto(base + project + '/assets')
+    await artist.locator('.ide-file-name[title="project.json"]').click()
+    await artist.locator('.ide-viewer-dialog').waitFor()
+    await assertModal(artist, true)
+    await artist.setViewportSize({ width: 667, height: 320 })
+    await assertModal(artist, true)
+    await button(artist, '返回').click()
+    await artist.locator('.ide-viewer-dialog').waitFor({ state: 'detached' })
     assert.deepEqual(errors, [])
     console.log('美术权限、四种宽度和浏览器运行错误检查通过')
   } finally {

@@ -1183,7 +1183,7 @@ export function RepoPage() {
         }}
       >
         {viewerEntry && (
-          <DialogContent className="ide-viewer-dialog" showCloseButton={false}>
+          <DialogContent fullScreen className="ide-viewer-dialog" showCloseButton={false}>
             <DialogTitle className="sr-only">{viewerEntry.path}</DialogTitle>
             <DialogDescription className="sr-only">文件预览与详细信息</DialogDescription>
             <div className="ide-viewer-head">

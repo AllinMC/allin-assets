@@ -14,6 +14,7 @@ import {
   Music,
   Search,
   Sun,
+  X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useMatch, useNavigate } from 'react-router-dom'
@@ -21,7 +22,7 @@ import { api } from '@allin-assets/api-client'
 import { formatBytes, formatTime, previewKind, STATUS_META } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
 import {
-  Badge,
+  DialogClose,
   Button,
   cn,
   Dialog,
@@ -83,6 +84,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
   const [active, setActive] = useState(0)
   const [tab, setTab] = useState<SearchTab>('all')
   const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
 
   const location = useLocation()
   const ignoreRouteMatch =
@@ -143,8 +145,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
     setQuery('')
     setActive(0)
     setTab('all')
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
-    return () => window.clearTimeout(timer)
+    listRef.current?.scrollTo(0, 0)
   }, [open])
 
   // 从任意位置跳转到当前仓库工作台（资源管理器的深层视图）
@@ -332,6 +333,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
   // 查询或分类变化后把选中项复位
   useEffect(() => {
     setActive(0)
+    listRef.current?.scrollTo(0, 0)
   }, [query, tab])
 
   useEffect(() => {
@@ -340,8 +342,13 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
 
   useEffect(() => {
     if (!open) return
-    const el = document.getElementById(`ide-search-item-${active}`)
-    el?.scrollIntoView({ block: 'nearest' })
+    const list = listRef.current
+    const item = list?.querySelector<HTMLElement>(`#ide-search-item-${active}`)
+    if (!list || !item) return
+    const viewport = list.getBoundingClientRect()
+    const box = item.getBoundingClientRect()
+    if (box.top < viewport.top) list.scrollTop -= viewport.top - box.top
+    if (box.bottom > viewport.bottom) list.scrollTop += box.bottom - viewport.bottom
   }, [active, open])
 
   if (!open) return null
@@ -359,8 +366,15 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
         if (!next) onClose()
       }}
     >
-      <DialogContent className="ide-search-dialog" showCloseButton={false}>
-        <DialogTitle className="sr-only">Search Everywhere</DialogTitle>
+      <DialogContent
+        className="ide-search-dialog"
+        showCloseButton={false}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          inputRef.current?.focus({ preventScroll: true })
+        }}
+      >
+        <DialogTitle className="sr-only">全局搜索</DialogTitle>
         <DialogDescription className="sr-only">
           搜索文件、修订、审批单、仓库、组织或操作
         </DialogDescription>
@@ -369,11 +383,19 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
           <Search size={16} />
           <Input
             ref={inputRef}
+            aria-label="全局搜索"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="ide-search-results"
+            aria-expanded="true"
+            aria-activedescendant={filtered[active] ? `ide-search-item-${active}` : undefined}
+            autoComplete="off"
             className="ide-search-input"
             value={query}
             placeholder="搜索文件、修订、审批单、仓库、组织或操作…"
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return
               if (event.key === 'ArrowDown') {
                 event.preventDefault()
                 setActive((index) => (filtered.length ? (index + 1) % filtered.length : 0))
@@ -388,9 +410,18 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
               }
             }}
           />
-          <Badge variant="outline" className="ide-rev-chip">
-            双击 Shift
-          </Badge>
+          <DialogClose asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="ide-search-close"
+              aria-label="关闭搜索"
+              title="关闭搜索 (Esc)"
+            >
+              <X size={16} />
+            </Button>
+          </DialogClose>
         </div>
 
         <div className="ide-search-tabs" role="tablist" aria-label="搜索类别">
@@ -401,14 +432,23 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
               role="tab"
               aria-selected={tab === item.id}
               className={cn('ide-search-tab', tab === item.id && 'on')}
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                setTab(item.id)
+                inputRef.current?.focus({ preventScroll: true })
+              }}
             >
               {item.label}
             </button>
           ))}
         </div>
 
-        <div className="ide-search-list">
+        <div
+          id="ide-search-results"
+          role="listbox"
+          aria-label="搜索结果"
+          className="ide-search-list"
+          ref={listRef}
+        >
           {filtered.length === 0 ? (
             <div className="ide-search-empty">
               {query.trim() ? `没有找到与“${query.trim()}”匹配的结果` : '开始输入即可搜索'}
@@ -421,6 +461,9 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
                   {showGroup && <div className="ide-search-group">{item.group}</div>}
                   <Button
                     id={`ide-search-item-${index}`}
+                    tabIndex={-1}
+                    role="option"
+                    aria-selected={index === active}
                     variant="ghost"
                     className={cn('ide-search-item', index === active && 'on')}
                     onMouseMove={() => {
@@ -444,7 +487,7 @@ export function SearchEverywhere({ open, onClose }: { open: boolean; onClose: ()
           <span>↑↓ 选择</span>
           <span>↵ 打开</span>
           <span>esc 关闭</span>
-          <span style={{ marginLeft: 'auto' }}>
+          <span className="ide-search-scope">
             当前：{orgQuery.data?.org.name ?? org ?? '—'}
             {repo ? ` / ${repo}` : ''}
           </span>

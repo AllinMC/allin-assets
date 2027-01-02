@@ -21,6 +21,8 @@ export function SettingsSidebar() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.defaultPrevented || event.isComposing || document.querySelector('[role="dialog"]'))
+        return
       const target = event.target as HTMLElement | null
       if (
         target &&
