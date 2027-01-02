@@ -47,6 +47,8 @@ docs/          # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 
 ## 文档导航
 
+- [持续集成、隐私检查与本地复现](docs/CI.md)
+
 - 需求：[`docs/PRD.md`](docs/PRD.md)
 - 架构：[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - 接口：[`docs/API.md`](docs/API.md)
