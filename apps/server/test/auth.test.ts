@@ -70,5 +70,16 @@ describe('auth 令牌', () => {
       headers: { authorization: `Bearer ${createdBody.token}` },
     })
     expect(meAfterDelete.status).toBe(401)
+    expect(created.headers.get('cache-control')).toBe('no-store')
+    for (const authorization of [
+      'Bearer',
+      'bearer bad-token',
+      'Bearer invalid extra',
+      'Bearer ' + createdBody.token,
+    ]) {
+      expect(
+        (await app.request('/api/v1/auth/me', { headers: { cookie, authorization } })).status,
+      ).toBe(401)
+    }
   })
 })

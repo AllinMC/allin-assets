@@ -1,0 +1,159 @@
+// 在 Java 模块中本地引入。单仓库与多仓库共用同一同步任务。
+import java.security.MessageDigest
+import java.text.Normalizer
+import java.util.zip.ZipFile
+import groovy.json.JsonSlurper
+import org.gradle.api.credentials.HttpHeaderCredentials
+import org.gradle.authentication.http.HttpHeaderAuthentication
+
+abstract class AllinAssetPin {
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getArchiveFile()
+    @Input abstract Property<String> getExpectedSha256()
+    @Input abstract Property<String> getRecipe()
+    @Input abstract Property<String> getCoordinate()
+}
+
+abstract class SyncAllinAssets extends DefaultTask {
+    @Nested abstract ListProperty<AllinAssetPin> getPins()
+    @OutputDirectory abstract DirectoryProperty getTargetDirectory()
+    @Inject abstract FileSystemOperations getFileOps()
+
+    static void check(boolean ok, String message) {
+        if (!ok) throw new GradleException(message)
+    }
+
+    static void unpack(AllinAssetPin pin, File root, Map<String,String> seen) {
+        def file = pin.archiveFile.get().asFile
+        def label = pin.coordinate.get()
+        def digest = MessageDigest.getInstance("SHA-256")
+        file.eachByte(65536) { buffer, length -> digest.update(buffer, 0, length) }
+        check(digest.digest().encodeHex().toString() == pin.expectedSha256.get(),
+              label + " 的 SHA-256 与版本锁不一致")
+        new ZipFile(file).withCloseable { zip ->
+            def meta = zip.getEntry("META-INF/allin-assets.json")
+            check(meta != null, label + " 缺少清单")
+            def index = zip.getInputStream(meta).withCloseable { new JsonSlurper().parse(it, "UTF-8") }
+            check(index.recipe == pin.recipe.get() && index.files instanceof List &&
+                !index.files.isEmpty() && zip.size() == index.files.size() + 1, label + " 清单不匹配")
+            index.files.each { row ->
+                String name = row.path
+                def key = Normalizer.normalize(name, Normalizer.Form.NFC).toLowerCase(Locale.ROOT)
+                def parts = key.split("/", -1)
+                check(!key.contains("\\") && !key.contains(":") && !key.contains("\u0000") &&
+                    !parts.any { it in ["", ".", ".."] || it.endsWith(".") || it.endsWith(" ") } &&
+                    !(parts[0] in ["meta-inf","web-inf"]) && !key.endsWith(".class"),
+                    label + " 路径无效：" + name)
+                if (index.recipe == "minecraft-textures-v1") {
+                    check(name ==~ /assets\/[^\/]+\/textures\/.+\.png(\.mcmeta)?/, "贴图包包含无关文件：" + name)
+                }
+                check(!seen.containsKey(key), "资源路径冲突：" + name + "，来自 " + seen[key] + " 和 " + label)
+                seen[key] = label
+                def entry = zip.getEntry(name)
+                check(entry != null && !entry.directory && entry.size == row.size, label + " 缺失或大小异常：" + name)
+                def target = new File(root, name)
+                target.parentFile.mkdirs()
+                check(target.createNewFile(), "无法创建或存在同名路径：" + name)
+                target.withOutputStream { out ->
+                    zip.getInputStream(entry).withCloseable { input ->
+                        new java.security.DigestInputStream(input, digest).transferTo(out)
+                    }
+                }
+                check(digest.digest().encodeHex().toString() == row.sha256, "文件摘要不符：" + name)
+            }
+        }
+    }
+
+    @TaskAction void syncBundles() {
+        def stage = new File(temporaryDir, "checked")
+        fileOps.delete { delete stage }
+        def seen = [:]
+        try {
+            pins.get().each { pin -> SyncAllinAssets.unpack(pin, stage, seen) }
+            fileOps.sync {
+                from stage
+                into targetDirectory
+                includeEmptyDirs = false
+            }
+            logger.lifecycle("AllinAssets 已同步 {} 个仓库，{} 个资源", pins.get().size(), seen.size())
+        } finally {
+            fileOps.delete { delete stage }
+        }
+    }
+}
+
+def lock = new Properties()
+file("allin-assets.properties").withInputStream { lock.load(it) }
+def origin = providers.environmentVariable("ALLIN_ASSETS_URL").orNull
+if (!origin) throw new GradleException("需要 ALLIN_ASSETS_URL")
+def endpoint = new URI(origin)
+def local = endpoint.scheme == "http" && endpoint.host in ["localhost", "127.0.0.1", "[::1]"]
+if ((!local && endpoint.scheme != "https") || !endpoint.host || endpoint.rawUserInfo != null ||
+    !(endpoint.path in ["", "/"]) || endpoint.query != null || endpoint.fragment != null) {
+    throw new GradleException("只接受 HTTPS 服务根地址或本机回环地址")
+}
+def many = lock.containsKey("repositories")
+def ids = many ? lock.getProperty("repositories").split(",", -1).toList() : [""]
+if (ids.size() != ids.toSet().size() || (many && ids.any { !(it ==~ /[A-Z0-9_]+/) })) {
+    throw new GradleException("仓库别名重复或无效")
+}
+def coordinates = [] as Set
+def assetPins = ids.collect { id ->
+    def field = { key -> lock.getProperty((many ? id + "." : "") + key, "") }
+    def groupId = field("group")
+    def artifactId = field("artifact")
+    def release = field("version")
+    def recipe = field("recipe")
+    if (!(groupId ==~ /top\.wcpe\.allinassets\.[a-z0-9][a-z0-9-]{1,31}/) ||
+        !(artifactId ==~ /[a-z0-9][a-z0-9-]{1,31}/) ||
+        !(release ==~ /(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}/) ||
+        !(recipe in ["resource-bundle-v1", "minecraft-textures-v1"]) ||
+        !(field("sha256") ==~ /[0-9a-f]{64}/) || !(field("revision") ==~ /[1-9]\d*/) ||
+        !coordinates.add(groupId + ":" + artifactId)) {
+        throw new GradleException("版本锁无效或仓库重复：" + id)
+    }
+    def tokenKey = many ? "ALLIN_ASSETS_TOKEN_" + id : "ALLIN_ASSETS_TOKEN"
+    def secret = providers.environmentVariable(tokenKey).orNull
+    if (!gradle.startParameter.offline && !secret?.startsWith("aar_")) {
+        throw new GradleException("需要仓库只读密钥 " + tokenKey)
+    }
+    def orgSlug = groupId.tokenize(".").last()
+    def repoUri = endpoint.resolve("/api/v1/orgs/" + orgSlug + "/repos/" + artifactId + "/maven/")
+    if (!project.ext.has("allinAssetsSettingsRepositories") || project.ext.allinAssetsSettingsRepositories != true) repositories.exclusiveContent {
+        forRepository {
+            project.repositories.maven {
+                name = "AllinAssets" + id
+                url = repoUri
+                allowInsecureProtocol = local
+                metadataSources { artifact() }
+                if (secret) {
+                    credentials(HttpHeaderCredentials) {
+                        name = "Authorization"
+                        value = "Bearer " + secret
+                    }
+                    authentication { header(HttpHeaderAuthentication) }
+                }
+            }
+        }
+        filter { includeModule(groupId, artifactId) }
+    }
+    def coordinate = groupId + ":" + artifactId + ":" + release + "@zip"
+    def bundle = configurations.detachedConfiguration(dependencies.create(coordinate))
+    bundle.transitive = false
+    def pin = objects.newInstance(AllinAssetPin)
+    pin.archiveFile.set(layout.file(bundle.elements.map { it.iterator().next().asFile }))
+    pin.expectedSha256.set(field("sha256"))
+    pin.recipe.set(recipe)
+    pin.coordinate.set(coordinate)
+    pin
+}
+def syncAssets = tasks.register("syncAllinAssets", SyncAllinAssets) {
+    group = "build"
+    description = "核对各仓库版本、归档和文件摘要，统一同步资源"
+    pins.set(assetPins)
+    targetDirectory.set(layout.buildDirectory.dir("generated/allin-assets"))
+}
+if (project.ext.has("allinAssetsAttachToMain") && project.ext.allinAssetsAttachToMain == false) return
+plugins.withId("java") {
+    sourceSets.main.resources.srcDir(syncAssets)
+}

@@ -9,5 +9,8 @@
   "scripts": {
     "dev": "bun run src/index.ts",
     "build": "bun build --compile src/index.ts --outfile dist/aa"
+  },
+  "dependencies": {
+    "@allin-assets/protocol": "workspace:*"
   }
 }

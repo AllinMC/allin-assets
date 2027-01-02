@@ -14,14 +14,14 @@ AllinAssets 是一个**集中式、多租户的游戏资产管理平台**：服�
 ## 2. 模块与依赖
 
 ```
-apps/server     Bun + Hono：HTTP API + 静态资源（用户端 / 管理端 SPA）
-apps/app        用户端 SPA（React + Vite + shadcn/ui）
+apps/server     Bun + Hono：HTTP API + 静态资源（用户端 SPA，管理端界面规划在 M8）
+apps/app        用户端 SPA（React + Vite + Tailwind v4 + shadcn/ui + Magic UI）
 apps/admin      管理端 SPA（独立用户体系）
 apps/cli        CLI `aa`（TypeScript，bun build --compile 单文件）
 apps/desktop    Electron 壳（P2，加载 apps/app 的 SPA）
 packages/protocol    zod 契约（请求 / 响应 / 枚举），前后端共享
 packages/api-client  类型化 API 客户端（基于 protocol）
-packages/ui          shadcn/ui 组件 + Tailwind 主题（用户端与管理端共用）
+packages/ui          shadcn/ui 组件 + Magic UI 动效组件 + Tailwind 主题（用户端与管理端共用）
 ```
 
 依赖方向：`apps/* → packages/*`，单向，`packages/*` 不依赖 `apps/*`；`apps/app` 与 `apps/admin` 互不依赖。
@@ -38,14 +38,15 @@ AllinAssets/
 │   │       ├── application/   # 应用层：用例 / 数据访问（按上下文分目录）
 │   │       ├── infrastructure/# 基础设施：db / crypto / ids
 │   │       └── interfaces/http/# 接口层：app、*context、http-error、routes/
-│   ├── app/             # 用户端 SPA（React + Vite + shadcn/ui）
+│   ├── app/             # 用户端 SPA（React + Vite + Tailwind v4 + shadcn/ui + Magic UI）
+│   │   └── src/         # pages / components（ide 外壳与搜索、repo 工作台：资源管理器 × 版本管理）/ lib（业务：format / permissions 等）
 │   ├── admin/           # 管理端 SPA（独立用户体系）
 │   ├── cli/             # CLI `aa`（TypeScript → bun build --compile）
 │   └── desktop/         # Electron 壳（P2）
 ├── packages/
 │   ├── protocol/        # zod 契约：按上下文分目录（common/auth/admin/org/repo/submission/object/lock）
-│   ├── api-client/      # 类型化 API 客户端
-│   └── ui/              # shadcn/ui 组件 + Tailwind 主题
+│   ├── api-client/      # 类型化 API 客户端（api / 类型 / objectUrl / sha256Hex）
+│   └── ui/              # shadcn/ui + Magic UI 组件 + IDE 外壳通用组件（src/components/ide）+ Tailwind 主题（src/styles.css）
 └── docs/                # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 ```
 
@@ -236,7 +237,7 @@ flowchart LR
   end
   subgraph server["apps/server（Bun + Hono 单进程）"]
     API["/api/v1/* API"]
-    STATIC["/ 与 /admin 静态资源"]
+    STATIC["用户端工作台与版本化的 Vite 资源"]
     PIPE["认证 → org → 权限 → zod → handler"]
     DB[("bun:sqlite")]
     ST[("StorageDriver local / S3")]
@@ -319,8 +320,24 @@ AllinAssets/
 │   ├── cli/       # CLI `aa`
 │   └── desktop/   # Electron 壳（P2）
 ├── packages/
-│   ├── protocol/  # zod 契约
-│   ├── api-client/
-│   └── ui/        # shadcn/ui 组件
+│   └── protocol/  # zod 契约
 └── docs/
 ```
+
+## 仓库发行（ADR-0011）
+
+提交、评审与合并各使用独立的 SQLite immediate 写事务。发行只访问已合并修订的固定文件树。对象读取、摘要校验、生成和上传归档在发行事务外完成，随后在写事务内复查权限与唯一版本，写入 releases 和审计事件。build_tokens 只持有令牌摘要，下载时按组织、仓库、过期时间匹配，不进入用户身份解析。开始下发归档前复查机器凭据并更新最近请求版本及时间。浏览器预检和服务端复用 protocol 中的贴图筛选规则，文件内容只由服务端核验。通用资源包的规则存储在 releases.rules_json。工作台与服务端使用相同的路径映射和冲突检测。服务端分块验证并暂存 ZIP，组织配额检查和对象登记复用上传路径。工作台导出可审阅的 Gradle 脚本和无凭据的单仓库或多仓库版本锁。详见 [M7 发行规格](specs/m7-asset-releases.md)。
+
+## M7 桌面工作区
+
+工作台外壳按用户和组织复用。仓库路由变化仅替换右侧内容，按作用域切换布局。不可变修订树与差异按仓库和修订号缓存。进入暂存区时重新校验个人清单，复用标识未变化的文件。仓库概览不预先下载暂存附件。
+
+对象上传时以内容识别 Blockbench 工程，按组织和摘要写入 model_objects。路径树只为对应的 JSON 路径补充 modelFormat。对缺少索引的历史文件，工作台按需探测。暂存文件由服务端根据私有附件内容单独标注。
+
+工作区通过 React Portal 将现有业务组件放入四个停靠区。面板注册、激活、布局顺序和尺寸由工作区统一处理，URL 继续管理仓库、修订、目录及审批上下文。可持久化布局保存已知工具面板、尺寸、布局方向和折叠状态。文件页签、本地修改、账号凭据和媒体数据不属于布局。Three.js 分包按需加载，隐藏页签暂停媒体，卸载时释放渲染器和贴图。编辑结果经过原有暂存与提交接口，接口协议不变。
+
+`rig.ts` 处理分组、格式版本和可撤销的修改。`rig-pose.ts` 由快速预览和编辑器共用，统一计算父子矩阵和关键帧插值。编辑器更新原文档的指定字段，保留其余数据。Blockbench 用于离线比对，运行时无需加载其客户端。
+
+`draft-session.ts` 合并连续修改，`draft-transport.ts` 只发送变更文件。暂存文件存储在独立的 private-drafts 前缀下，不向对象接口登记，账号和仓库由服务端会话与成员关系解析。SQLite 的 workspace_drafts 记录清单、版本和容量。切换快照时在写事务内复查身份、版本与组织配额，成功后回收旧快照不再引用的文件。对象存储和数据库需要一起备份。IndexedDB 仅用于迁移旧版草稿。
+
+delivery_products 保存成品标识、编排修订和目录规则。delivery_archives 保存每版的固定规则、文件数、摘要与归档大小。各来源限定同一组织内的合并修订，生成前检查冲突，归档复用现有流式 ZIP、对象配额与审计。成品版本与单仓发行的版本号独立。见 [M7 工作区](specs/m7-workbench.md)。

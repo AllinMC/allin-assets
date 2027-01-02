@@ -1,6 +1,7 @@
 import { loginCommand } from './commands/auth'
 import { lockCommand, locksCommand, unlockCommand } from './commands/lock'
 import { orgCommand } from './commands/org'
+import { releaseCommand } from './commands/release'
 import { repoCommand } from './commands/repo'
 import {
   addCommand,
@@ -26,6 +27,10 @@ export const HELP_TEXT = `aa — AllinAssets CLI（v${CLI_VERSION}）
   login <email> <password> [--server <url>]           登录并保存令牌
   org list | org create <slug> <name>                 组织管理
   repo list <org> | repo create <org> <slug> <name>   仓库管理
+  release list <org>/<repo>                           查看已发行版本
+  release publish <org>/<repo> <版本> <修订号> [--rules rules.json] 发行固定修订
+  release lock-many <组织/仓库@版本>...                 输出多仓库锁
+  release lock <org>/<repo> <版本>                     输出指定版本的锁文件
   clone <org>/<repo> [目录]                            检出仓库到本地
   status                                               查看工作副本状态
   add <路径...>                                        暂存改动（. = 全部）
@@ -58,6 +63,8 @@ export async function run(args: string[], ctx: CliContext = defaultContext()): P
         return await orgCommand(rest, ctx)
       case 'repo':
         return await repoCommand(rest, ctx)
+      case 'release':
+        return await releaseCommand(rest, ctx)
       case 'clone':
         return await cloneCommand(rest, ctx)
       case 'status':

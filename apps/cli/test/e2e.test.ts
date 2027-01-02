@@ -13,7 +13,7 @@ let baseUrl = ''
 let proc: ReturnType<typeof Bun.spawn> | undefined
 
 async function freePort(): Promise<number> {
-  const probe = Bun.serve({ port: 0, fetch: () => new Response('ok') })
+  const probe = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response('ok') })
   const port = probe.port
   probe.stop(true)
   if (port === undefined) throw new Error('无法获取空闲端口')
@@ -74,10 +74,11 @@ describe('aa CLI 端到端全流程', () => {
     dir = mkdtempSync(join(tmpdir(), 'aa-e2e-'))
     homeDir = join(dir, 'aa-home')
     const port = await freePort()
-    baseUrl = `http://localhost:${port}`
+    baseUrl = `http://127.0.0.1:${port}`
     proc = Bun.spawn([process.execPath, 'run', serverEntry], {
       env: {
         ...process.env,
+        HOST: '127.0.0.1',
         PORT: String(port),
         DATABASE_PATH: join(dir, 'e2e.db'),
         STORAGE_ROOT: join(dir, 'storage'),
@@ -244,6 +245,50 @@ describe('aa CLI 端到端全流程', () => {
     expect(r.code).toBe(0)
     r = await cli(work, ['locks'])
     expect(r.out).toContain('无锁')
+
+    // 从已合并修订发布，锁文件只含固定版本及校验信息。
+    mkdirSync(join(work, 'assets/game/textures'), { recursive: true })
+    writeFileSync(
+      join(work, 'assets/game/textures/bear.png'),
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    )
+    expect((await cli(work, ['add', '.'])).code).toBe(0)
+    const submitted = await cli(work, ['commit', '-m', 'r3 英灵头像'])
+    await approveAndMerge(token, submissionIdFrom(submitted.out))
+    expect((await cli(work, ['release', 'publish', 'studio/props', '1.0.0', '3'])).code).toBe(0)
+    expect((await cli(work, ['release', 'list', 'studio/props'])).out).toContain('1.0.0')
+    const locked = await cli(work, ['release', 'lock', 'studio/props', '1.0.0'])
+    expect(locked.code).toBe(0)
+    expect(locked.out).toMatch(
+      /^group=top\.wcpe\.allinassets\.studio\nartifact=props\nversion=1\.0\.0\nrevision=3\nrecipe=minecraft-textures-v1\nsha256=[a-f0-9]{64}$/,
+    )
+    expect((await cli(work, ['release', 'lock', 'studio/props', '1.0.1'])).code).toBe(1)
+    const rulesFile = join(dir, 'rules.json')
+    writeFileSync(
+      rulesFile,
+      JSON.stringify([{ from: 'assets/game', to: 'out', include: ['**/*.png'] }]),
+    )
+    const custom = await cli(work, [
+      'release',
+      'publish',
+      'studio/props',
+      '2.0.0',
+      '3',
+      '--rules',
+      rulesFile,
+    ])
+    expect(custom.code).toBe(0)
+    const batch = await cli(work, ['release', 'lock-many', 'studio/props@2.0.0'])
+    expect(batch.code).toBe(0)
+    expect(batch.out).toContain('STUDIO__PROPS.recipe=resource-bundle-v1')
+    expect(batch.out).not.toContain('aar_')
+    expect(
+      (await cli(work, ['release', 'lock-many', 'studio/props@2.0.0', 'studio/props@1.0.0'])).code,
+    ).toBe(1)
+    expect((await cli(work, ['update'])).code).toBe(0)
 
     // 本地 diff（无参数）
     writeFileSync(join(work, 'textures', 'wood.png'), 'dirty')

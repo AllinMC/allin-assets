@@ -45,3 +45,6 @@ Thumbs.db
 
 # AI 过程性文件（统一放 .tmp/，不得入库）
 .tmp/
+
+# NarraFork 会话产物（GenUI 交互稿 / 计划）
+.narrafork/

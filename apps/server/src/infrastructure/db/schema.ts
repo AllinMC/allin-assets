@@ -161,3 +161,85 @@ export const auditLogs = sqliteTable('audit_logs', {
   target: text('target'),
   createdAt: text('created_at').notNull(),
 })
+
+/** 版本只绑定已合并的修订和经校验的归档对象，不提供覆盖入口。 */
+export const releases = sqliteTable(
+  'releases',
+  {
+    orgId: text('org_id').notNull(),
+    repoId: text('repo_id').notNull(),
+    version: text('version').notNull(),
+    revision: integer('revision').notNull(),
+    recipe: text('recipe').notNull(),
+    rulesJson: text('rules_json'),
+    sha256: text('sha256').notNull(),
+    size: integer('size').notNull(),
+    files: integer('files').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.orgId, table.repoId, table.version] })],
+)
+
+/** 仅用于读取指定仓库的已发行包，和个人令牌分表。 */
+export const buildTokens = sqliteTable('build_tokens', {
+  lastUsedAt: text('last_used_at'),
+  lastVersion: text('last_version'),
+  id: text('id').primaryKey(),
+  orgId: text('org_id').notNull(),
+  repoId: text('repo_id').notNull(),
+  name: text('name').notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: text('expires_at').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: text('created_at').notNull(),
+})
+
+export const drafts = sqliteTable(
+  'workspace_drafts',
+  {
+    orgId: text('org_id').notNull(),
+    repoId: text('repo_id').notNull(),
+    userId: text('user_id').notNull(),
+    version: integer('version').notNull(),
+    size: integer('size').notNull(),
+    manifest: text('manifest').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.repoId, t.userId] })],
+)
+export const products = sqliteTable(
+  'delivery_products',
+  {
+    orgId: text('org_id').notNull(),
+    slug: text('slug').notNull(),
+    spec: text('spec').notNull(),
+    revision: integer('revision').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.slug] })],
+)
+export const archives = sqliteTable(
+  'delivery_archives',
+  {
+    orgId: text('org_id').notNull(),
+    slug: text('slug').notNull(),
+    spec: text('spec').notNull(),
+    version: text('version').notNull(),
+    sha256: text('sha256').notNull(),
+    size: integer('size').notNull(),
+    files: integer('files').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.slug, t.version] })],
+)
+
+// 只给内容确认为 Blockbench 工程的对象加标记。无需逐个下载 JSON 来过滤模型。
+export const modelObjects = sqliteTable(
+  'model_objects',
+  {
+    orgId: text('org_id').notNull(),
+    sha256: text('sha256').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.sha256] })],
+)

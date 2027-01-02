@@ -238,6 +238,26 @@ describe('组织配额', () => {
     expect(res.status).toBe(200)
     expect(db.select().from(objects).all().length).toBe(2)
   })
+
+  it('组织详情返回已用容量与对象数量', async () => {
+    const { app, owner } = await setupRepo()
+    let res = await app.request('/api/v1/orgs/studio', { headers: { cookie: owner } })
+    expect(res.status).toBe(200)
+    let body = (await res.json()) as { usage: { storageUsed: number; objectCount: number } }
+    expect(body.usage).toEqual({ storageUsed: 0, objectCount: 0 })
+
+    const data = bytes('usage stats')
+    res = await app.request(objectHref(sha256(data)), {
+      method: 'PUT',
+      headers: { cookie: owner },
+      body: data,
+    })
+    expect(res.status).toBe(200)
+
+    res = await app.request('/api/v1/orgs/studio', { headers: { cookie: owner } })
+    body = (await res.json()) as { usage: { storageUsed: number; objectCount: number } }
+    expect(body.usage).toEqual({ storageUsed: data.length, objectCount: 1 })
+  })
 })
 
 describe('权限与跨租户隔离', () => {
@@ -303,4 +323,25 @@ describe('权限与跨租户隔离', () => {
     expect(res.status).toBe(200)
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(data)
   })
+})
+
+it('上传期间收紧单对象上限时，最终登记必须按新限额拒绝并回收文件', async () => {
+  const { app, org, db, owner, storage, sqlite } = await setupRepo()
+  const put = storage.put.bind(storage)
+  let written = ''
+  storage.put = async (key, body) => {
+    await put(key, body)
+    written = key
+    db.update(orgs).set({ quotaObjectSize: 1 }).where(eq(orgs.id, org.id)).run()
+  }
+  const body = bytes('example')
+  const response = await app.request(objectHref(sha256(body)), {
+    method: 'PUT',
+    headers: { cookie: owner },
+    body,
+  })
+  expect(response.status).toBe(403)
+  expect(db.select().from(objects).all()).toHaveLength(0)
+  expect(await storage.stat(written)).toBeNull()
+  sqlite.close()
 })

@@ -5,8 +5,13 @@ import { sha256Schema, ulidSchema } from '../common'
 export const treeEntrySchema = z.object({
   path: z.string().min(1),
   kind: z.literal('file'),
+  modelFormat: z.literal('bbmodel').optional(),
   sha256: sha256Schema,
   size: z.number().int().nonnegative(),
+  /** 文件首次出现的时间（删除后又创建会重新计算） */
+  createdAt: z.string().optional(),
+  /** 文件内容最后一次变更的时间 */
+  modifiedAt: z.string().optional(),
 })
 
 /** 修订（每仓库自增编号） */

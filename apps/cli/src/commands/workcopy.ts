@@ -53,7 +53,7 @@ export async function cloneCommand(args: string[], ctx: CliContext): Promise<num
   const files: Record<string, ManifestFile> = {}
   if (revision > 0) {
     const tree = await api.request<{ entries: TreeEntry[] }>(
-      `/api/v1/orgs/${org}/repos/${repo}/tree`,
+      `/api/v1/orgs/${org}/repos/${repo}/tree?rev=${revision}`,
     )
     for (const entry of tree.entries) {
       const bytes = await api.download(`/api/v1/orgs/${org}/repos/${repo}/objects/${entry.sha256}`)
@@ -250,7 +250,7 @@ export async function updateCommand(_args: string[], ctx: CliContext): Promise<n
   const newFiles: Record<string, ManifestFile> = {}
   if (latest > 0) {
     const tree = await api.request<{ entries: TreeEntry[] }>(
-      `/api/v1/orgs/${org}/repos/${repo}/tree`,
+      `/api/v1/orgs/${org}/repos/${repo}/tree?rev=${latest}`,
     )
     for (const entry of tree.entries) {
       newFiles[entry.path] = { sha256: entry.sha256, size: entry.size }

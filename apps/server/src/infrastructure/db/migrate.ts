@@ -5,6 +5,23 @@ import type { Database } from 'bun:sqlite'
  * 当前为 M1 骨架：包含架构数据模型里的全部核心表。
  */
 const MIGRATION_SQL = `
+CREATE TABLE IF NOT EXISTS model_objects (
+ org_id TEXT NOT NULL, sha256 TEXT NOT NULL, PRIMARY KEY(org_id,sha256)
+);
+CREATE TABLE IF NOT EXISTS workspace_drafts (
+ org_id TEXT NOT NULL, repo_id TEXT NOT NULL,user_id TEXT NOT NULL,version INTEGER NOT NULL,
+ size INTEGER NOT NULL,manifest TEXT NOT NULL,updated_at TEXT NOT NULL,
+ PRIMARY KEY (org_id,repo_id,user_id)
+);
+CREATE TABLE IF NOT EXISTS delivery_products (
+ org_id TEXT NOT NULL,slug TEXT NOT NULL,spec TEXT NOT NULL,revision INTEGER NOT NULL,updated_at TEXT NOT NULL,
+ PRIMARY KEY (org_id,slug)
+);
+CREATE TABLE IF NOT EXISTS delivery_archives (
+ org_id TEXT NOT NULL,slug TEXT NOT NULL,spec TEXT NOT NULL,version TEXT NOT NULL,sha256 TEXT NOT NULL,
+ size INTEGER NOT NULL,files INTEGER NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY (org_id,slug,version)
+);
+
 CREATE TABLE IF NOT EXISTS orgs (
   id TEXT PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,
@@ -52,6 +69,34 @@ CREATE TABLE IF NOT EXISTS revisions (
   author_id TEXT NOT NULL,
   created_at TEXT NOT NULL,
   UNIQUE (repo_id, number)
+);
+
+CREATE TABLE IF NOT EXISTS releases (
+  org_id TEXT NOT NULL,
+  repo_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  recipe TEXT NOT NULL,
+  rules_json TEXT,
+  sha256 TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  files INTEGER NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (org_id, repo_id, version)
+);
+
+CREATE TABLE IF NOT EXISTS build_tokens (
+  last_used_at TEXT,
+  last_version TEXT,
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  repo_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS tree_entries (
@@ -174,4 +219,12 @@ function migrateObjectsTable(sqlite: Database) {
 export function migrate(sqlite: Database) {
   sqlite.exec(MIGRATION_SQL)
   migrateObjectsTable(sqlite)
+  const releaseColumns = sqlite.query<{ name: string }, []>('PRAGMA table_info(releases)').all()
+  if (!releaseColumns.some((c) => c.name === 'rules_json'))
+    sqlite.exec('ALTER TABLE releases ADD COLUMN rules_json TEXT')
+  const columns = sqlite.query<{ name: string }, []>('PRAGMA table_info(build_tokens)').all()
+  for (const name of ['last_used_at', 'last_version']) {
+    if (!columns.some((c) => c.name === name))
+      sqlite.exec('ALTER TABLE build_tokens ADD COLUMN ' + name + ' TEXT')
+  }
 }

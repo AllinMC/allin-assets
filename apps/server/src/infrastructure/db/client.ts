@@ -5,7 +5,7 @@ import * as schema from './schema'
 /** 打开 SQLite 数据库并返回 Drizzle 实例（path 可传 ':memory:' 用于测试） */
 export function createDb(path: string) {
   const sqlite = new Database(path)
-  sqlite.exec('PRAGMA journal_mode = WAL;')
+  sqlite.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;')
   const db = drizzle(sqlite, { schema })
   return { sqlite, db }
 }

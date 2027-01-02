@@ -128,6 +128,7 @@ export function authRoutes(db: AppDb) {
       })
       .run()
 
+    c.header('Cache-Control', 'no-store')
     return c.json({ id, token }, 201)
   })
 
