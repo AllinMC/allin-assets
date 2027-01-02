@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useEffect, useState } from 'react'
 import { Columns2, Folder, Plus, X } from 'lucide-react'
 import { cn } from '@allin-assets/ui'
@@ -323,8 +324,14 @@ export function DirectoryTabsBar({
   onAdd: () => void
   onToggleSplit: () => void
 }) {
+  const bar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    bar.current
+      ?.querySelector('[aria-selected=true]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeId])
   return (
-    <div className="ws-dir-tabs-bar">
+    <div ref={bar} className="ws-dir-tabs-bar" data-single={tabs.length === 1 && !split}>
       <div className="ws-dir-tabs-scroll" role="tablist" aria-label={`${rootLabel}目录页签`}>
         {tabs.map((tab) => {
           const primaryActive = tab.id === activeId

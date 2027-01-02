@@ -32,7 +32,8 @@ const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'a
 const AUDIO_EXT = new Set(['ogg', 'mp3', 'wav', 'm4a', 'flac', 'aac'])
 
 /** 按扩展名判断预览类型 */
-export function previewKind(path: string): PreviewKind {
+export function previewKind(path: string, modelFormat?: 'bbmodel'): PreviewKind {
+  if (modelFormat && /\.json$/i.test(path)) return 'model'
   const ext = path.split('.').pop()?.toLowerCase() ?? ''
   if (IMAGE_EXT.has(ext)) return 'image'
   if (AUDIO_EXT.has(ext)) return 'audio'
@@ -215,7 +216,8 @@ const FILE_TYPE_LABEL: Record<string, string> = {
 }
 
 /** Windows 资源管理器风格的文件类型标签 */
-export function fileTypeLabel(path: string): string {
+export function fileTypeLabel(path: string, modelFormat?: 'bbmodel'): string {
+  if (modelFormat && /\.json$/i.test(path)) return 'Blockbench 模型 · JSON'
   const name = path.split('/').pop() ?? path
   const dot = name.lastIndexOf('.')
   if (dot <= 0) return '文件'

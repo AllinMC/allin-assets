@@ -110,6 +110,10 @@ lastUsedAt 和 lastVersion 初始为 null。服务打开归档后、开始响应
 
 下载时使用发行记录返回的完整 downloadPath。Gradle 仓库根为该仓库 API 地址加 `/maven/`，配置 `metadataSources { artifact() }`。服务不提供 POM、版本范围解析或任意 Maven 写入。消费端核对锁定的 ZIP SHA-256。
 
+## 模型类型提示
+
+路径树条目与草稿行可带 `modelFormat`，值为 `bbmodel` 时表示 JSON 内容是 Blockbench 工程。文件的 `kind`、原始路径、对象摘要和打包规则保持原样。旧修订和对比结果可能没有提示。
+
 ## M7 个人暂存与成品
 
 以下路径相对于 `/api/v1/orgs/:org`。个人暂存要求仓库写权限，仅当前账号能访问自己的文件。编排和归档写入需要评审权限。读取成品需仓库读权限。

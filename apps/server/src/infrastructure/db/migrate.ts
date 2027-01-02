@@ -5,6 +5,9 @@ import type { Database } from 'bun:sqlite'
  * 当前为 M1 骨架：包含架构数据模型里的全部核心表。
  */
 const MIGRATION_SQL = `
+CREATE TABLE IF NOT EXISTS model_objects (
+ org_id TEXT NOT NULL, sha256 TEXT NOT NULL, PRIMARY KEY(org_id,sha256)
+);
 CREATE TABLE IF NOT EXISTS workspace_drafts (
  org_id TEXT NOT NULL, repo_id TEXT NOT NULL,user_id TEXT NOT NULL,version INTEGER NOT NULL,
  size INTEGER NOT NULL,manifest TEXT NOT NULL,updated_at TEXT NOT NULL,

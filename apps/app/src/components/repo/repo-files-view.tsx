@@ -224,7 +224,7 @@ export function RepoFileTable({
               title={entry.path}
             >
               <span className="win-cell win-col-name">
-                <FileTypeIcon path={entry.path} size={16} />
+                <FileTypeIcon modelFormat={entry.modelFormat} path={entry.path} size={16} />
                 <span className="win-name-text">{displayName(entry.path, relativeTo)}</span>
                 {lockedPaths?.has(entry.path) && (
                   <Lock size={11} className="ws-lock-ic" aria-label="已锁定" />
@@ -239,7 +239,9 @@ export function RepoFileTable({
                 {formatDateValue(entry.modifiedAt ?? revisionTime)}
               </span>
               <span className="win-cell win-col-created">{formatDateValue(entry.createdAt)}</span>
-              <span className="win-cell win-col-type">{fileTypeLabel(entry.path)}</span>
+              <span className="win-cell win-col-type">
+                {fileTypeLabel(entry.path, entry.modelFormat)}
+              </span>
               <span className="win-cell win-col-size">{formatBytes(entry.size)}</span>
             </button>
           )

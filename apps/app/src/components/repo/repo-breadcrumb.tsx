@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { prefetchRepo, repoHref } from '@/lib/repo-navigation'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Boxes, Check, ChevronDown, FolderKanban } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '@allin-assets/api-client'
@@ -24,6 +25,7 @@ export function RepoBreadcrumb({
   destination?: 'overview' | 'workspace' | 'staging'
 }) {
   const navigate = useNavigate()
+  const client = useQueryClient()
   const orgQuery = useQuery({
     queryKey: ['org', org],
     queryFn: () => api.org(org),
@@ -68,15 +70,17 @@ export function RepoBreadcrumb({
               <DropdownMenuItem
                 key={item.id}
                 className="repo-crumb-item"
-                onSelect={() =>
-                  navigate(
-                    destination === 'staging'
-                      ? `/${org}/${item.slug}/staging`
-                      : destination === 'workspace'
-                        ? `/${org}/${item.slug}/assets`
-                        : `/${org}/${item.slug}`,
+                onFocus={() => prefetchRepo(client, org, item)}
+                onPointerEnter={() => prefetchRepo(client, org, item)}
+                onSelect={() => {
+                  if (item.slug === repo) return
+                  if (
+                    document.querySelector('[data-unsaved=true]') &&
+                    !confirm('切换仓库将放弃未保存的修改，确认继续？')
                   )
-                }
+                    return
+                  navigate(repoHref(client, org, item.slug, destination))
+                }}
               >
                 <Boxes size={13} />
                 <span className="repo-crumb-item-name">{item.name}</span>

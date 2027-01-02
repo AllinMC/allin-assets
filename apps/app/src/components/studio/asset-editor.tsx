@@ -1,3 +1,5 @@
+import { useModelJson } from '@/lib/model-json'
+import { BlockbenchFiles } from './blockbench-files'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Archive, Braces, Download, FlipHorizontal2, RotateCw, Undo2, ScanEye } from 'lucide-react'
@@ -110,11 +112,13 @@ function TextEditor({
   path,
   save,
   initial,
+  model,
 }: {
   url: string
   path: string
   save: Save
   initial?: File
+  model: boolean
 }) {
   const [text, setText] = useState('')
   const [saved, setSaved] = useState<string>()
@@ -142,8 +146,7 @@ function TextEditor({
     try {
       if (json) {
         const data = JSON.parse(text.replace(/^\uFEFF/, ''))
-        if (/\.bbmodel$/i.test(path) && !Array.isArray(data?.elements))
-          throw Error('模型缺少 elements')
+        if (model && !Array.isArray(data?.elements)) throw Error('模型缺少 elements')
       }
       save(path, new Blob([text], { type: 'text/plain;charset=utf-8' }))
       setSaved(text)
@@ -164,10 +167,10 @@ function TextEditor({
   const sync = useRef(commit)
   sync.current = commit
   useEffect(() => {
-    if (!/\.bbmodel$/i.test(path) || saved === undefined || saved === text) return
+    if (!model || saved === undefined || saved === text) return
     const id = setTimeout(() => sync.current(), 800)
     return () => clearTimeout(id)
-  }, [path, saved, text])
+  }, [model, saved, text])
   if (saved === undefined) return <div className="studio-hint">{error || '读取中…'}</div>
   return (
     <div className="studio-content" data-unsaved={saved !== text}>
@@ -253,11 +256,14 @@ export function AssetEditor({
     params.has('rev') ||
     params.has('commit') ||
     ['review', 'git'].includes(params.get('view') ?? '')
-  const kind = previewKind(path)
+  const json = useModelJson(org, repo, entry)
+  const kind = previewKind(path, json.model)
   const isText = isTextPath(path) || kind === 'model'
   const picture = /\.(png|jpe?g|webp|bmp)$/i.test(path)
   const container = useRef<HTMLDivElement>(null)
-  const [visual, setVisual] = useState(startEditing && kind === 'model')
+  const [intent, setVisual] = useState(startEditing)
+  const visual = intent && kind === 'model'
+  const [generation, reset] = useState(0)
   const [editing, setEditing] = useState(false)
   const [opened, setOpened] = useState(false)
   const [last, setLast] = useState('')
@@ -273,7 +279,7 @@ export function AssetEditor({
       throw Error('暂存模型已变动，请下载当前模型后重新打开')
     if (readOnly) throw Error('此视图只读')
     const file = new File([blob], target.split('/').pop()!, { type: blob.type })
-    staging.edit(org + '/' + repo, target, file, target === path ? sha256 : null)
+    staging.edit(org + '/' + repo, target, file, target === path ? sha256 : null, json.model)
     if (kind === 'model') expected.current = file
     setLast(target)
     if (kind !== 'model') toast.success('已加入暂存区，提交审批后才会更新主线')
@@ -285,6 +291,7 @@ export function AssetEditor({
       toast.error((e as Error).message)
     }
   }
+  if (json.loading) return <div className="studio-loading">正在识别工程…</div>
   const editAllowed = !readOnly && (picture || (isText && entry.size <= 8 * 1024 ** 2))
   return (
     <div className="studio-editor" ref={container}>
@@ -293,6 +300,27 @@ export function AssetEditor({
           {path}
         </span>
         {readOnly && <span>只读</span>}
+        {kind === 'model' && (
+          <BlockbenchFiles
+            path={path}
+            url={url}
+            current={readOnly ? json.blob : (current?.file ?? json.blob)}
+            disabled={opened && editing && !readOnly}
+            replace={
+              readOnly
+                ? undefined
+                : (blob) => {
+                    if (container.current?.querySelector('[data-unsaved=true]'))
+                      throw Error('请先处理未保存的修改')
+                    save(path, blob)
+                    setOpened(false)
+                    setEditing(false)
+                    setVisual(true)
+                    reset((n) => n + 1)
+                  }
+            }
+          />
+        )}
         {kind === 'model' && !readOnly && (
           <button
             aria-pressed={visual}
@@ -365,7 +393,13 @@ export function AssetEditor({
               }}
             />
           ) : (
-            <TextEditor url={url} path={path} initial={current?.file} save={save} />
+            <TextEditor
+              model={kind === 'model'}
+              url={url}
+              path={path}
+              initial={current?.file}
+              save={save}
+            />
           )}
         </div>
       )}
@@ -373,6 +407,7 @@ export function AssetEditor({
         <div className="studio-mode" hidden={readOnly}>
           <Suspense fallback={<div className="studio-loading">加载模型编辑器…</div>}>
             <RigEditor
+              key={generation}
               url={url}
               initial={current?.file}
               name={path.split('/').pop()!}
@@ -394,19 +429,32 @@ export function AssetEditor({
 
 export function StagedRig({ row, scope }: { row: StagedAsset; scope: string }) {
   const expected = useRef(row.file)
+  const [initial, open] = useState({ file: row.file, generation: 0 })
+  const [current, setCurrent] = useState(row.file)
+  function update(blob: Blob) {
+    const file = new File([blob], row.file.name, { type: 'application/json' })
+    staging.replaceFile(scope, row.id, file, expected.current)
+    expected.current = file
+    setCurrent(file)
+    return file
+  }
   return (
     <div className="studio-editor">
-      <DraftStatus />
+      <div className="studio-row studio-bar">
+        <DraftStatus />
+        <BlockbenchFiles
+          path={row.path}
+          current={current}
+          replace={(blob) => open({ file: update(blob), generation: initial.generation + 1 })}
+        />
+      </div>
       <Suspense fallback={<div className="studio-loading">加载编辑器…</div>}>
         <RigEditor
+          key={initial.generation}
           url=""
-          initial={row.file}
+          initial={initial.file}
           name={row.file.name}
-          save={(blob) => {
-            const file = new File([blob], row.file.name, { type: 'application/json' })
-            staging.replaceFile(scope, row.id, file, expected.current)
-            expected.current = file
-          }}
+          save={update}
         />
       </Suspense>
     </div>

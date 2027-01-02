@@ -113,6 +113,7 @@ export interface Repo {
   latestRevision: number
 }
 export interface TreeEntry {
+  modelFormat?: 'bbmodel'
   path: string
   kind: string
   sha256: string
@@ -341,3 +342,4 @@ export type {
   ProductVersion,
   ProductPreview,
 } from '@allin-assets/protocol'
+export { detectBlockbench, isBlockbenchProject } from '@allin-assets/protocol'

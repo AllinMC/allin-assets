@@ -297,7 +297,7 @@ export function StagingPage() {
       ? 'modify'
       : 'add'
     : 'add'
-  const activeRowPreviewKind = activeRow ? previewKind(activeRow.path) : null
+  const activeRowPreviewKind = activeRow ? previewKind(activeRow.path, activeRow.modelFormat) : null
   const activeRowCanPreview =
     activeRow !== null &&
     (activeRowPreviewKind !== 'other' ||
@@ -391,7 +391,7 @@ export function StagingPage() {
       path: row.path,
       title: row.file.name,
       preview:
-        canWrite && /\.bbmodel$/i.test(row.path) ? (
+        canWrite && previewKind(row.path, row.modelFormat) === 'model' ? (
           <StagedRig row={row} scope={org + '/' + repo} />
         ) : (
           <StagedFilePreview row={row} />
@@ -824,6 +824,19 @@ export function StagingPage() {
             destination="staging"
           />
         </div>
+        <DirectoryTabsBar
+          rootLabel="暂存区"
+          tabs={directoryTabs.tabs}
+          activeId={directoryTabs.activeId}
+          secondaryId={directoryTabs.secondaryId}
+          split={directoryTabs.split}
+          onReorder={directoryTabs.reorder}
+          onActivate={directoryTabs.activateTab}
+          onClose={directoryTabs.closeTab}
+          onAdd={() => directoryTabs.addTab('')}
+          onToggleSplit={directoryTabs.toggleSplit}
+        />
+
         <span className="ide-grow" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -887,19 +900,6 @@ export function StagingPage() {
 
       <div className="staging-workspace">
         <div className="staging-workspace-main">
-          <DirectoryTabsBar
-            rootLabel="暂存区"
-            tabs={directoryTabs.tabs}
-            activeId={directoryTabs.activeId}
-            secondaryId={directoryTabs.secondaryId}
-            split={directoryTabs.split}
-            onReorder={directoryTabs.reorder}
-            onActivate={directoryTabs.activateTab}
-            onClose={directoryTabs.closeTab}
-            onAdd={() => directoryTabs.addTab('')}
-            onToggleSplit={directoryTabs.toggleSplit}
-          />
-
           <div className="ws-topbar staging-topbar">
             <h1 className="sr-only">暂存区</h1>
             <div className="win-nav-btns">
@@ -1508,12 +1508,23 @@ export function StagingPage() {
                     )
                   ) : undefined
                 }
-                icon={activeRow ? <FileTypeIcon path={activeRow.path} size={16} /> : undefined}
+                icon={
+                  activeRow ? (
+                    <FileTypeIcon
+                      modelFormat={activeRow.modelFormat}
+                      path={activeRow.path}
+                      size={16}
+                    />
+                  ) : undefined
+                }
                 name={activeRow ? activeRow.file.name : undefined}
                 info={
                   activeRow
                     ? [
-                        { label: '类型', value: fileTypeLabel(activeRow.path) },
+                        {
+                          label: '类型',
+                          value: fileTypeLabel(activeRow.path, activeRow.modelFormat),
+                        },
                         { label: '大小', value: formatBytes(activeRow.file.size) },
                         {
                           label: '提交动作',

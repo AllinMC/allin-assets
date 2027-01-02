@@ -1,3 +1,4 @@
+import { detectBlockbench } from '@allin-assets/api-client'
 import { staging, type StagedAsset } from '@/lib/staging'
 import { isZipFile, readZipFiles } from '@/lib/zip'
 
@@ -23,7 +24,12 @@ export async function importBrowserFiles(
     const clean = path.replace(/^\/+/, '')
     return baseDir ? `${baseDir}/${clean}` : clean
   }
-  const inputs: Array<{ file: File; path: string; source: StagedAsset['source'] }> = []
+  const inputs: Array<{
+    file: File
+    path: string
+    source: StagedAsset['source']
+    modelFormat?: 'bbmodel'
+  }> = []
   const failed: string[] = []
   for (const file of files) {
     if (!isZipFile(file)) {
@@ -41,6 +47,9 @@ export async function importBrowserFiles(
     } catch {
       failed.push(file.name)
     }
+  }
+  for (const row of inputs) {
+    if (/\.json$/i.test(row.path) && (await detectBlockbench(row.file))) row.modelFormat = 'bbmodel'
   }
   if (
     staging.scope() !== scope ||

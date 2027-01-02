@@ -13,7 +13,7 @@ import {
 } from '@allin-assets/api-client'
 import { cn } from '@allin-assets/ui'
 import { CATEGORY_KEYS, CATEGORY_META, categoryOf, parseCategory } from '@/lib/repo-explorer'
-import { useStagingState } from '@/lib/staging'
+import { staging, useStagingState } from '@/lib/staging'
 import { ReviewFileTree } from '@/components/repo/review-file-tree'
 import { WorkspaceTree } from '@/components/repo/workspace-tree'
 
@@ -220,7 +220,9 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
   const reviewFileParam = fileParam
   const reviewDirParam = dirParam
 
-  const stagingState = useStagingState()
+  const draft = useStagingState()
+  const stagingState =
+    staging.scope() === org + '/' + repo ? draft : { batches: [], activeBatchId: null }
   const favoritesKey = `allin:repo-favorites:${org}/${repo}`
   const [favorites, setFavorites] = useState<RepoFavorite[]>(DEFAULT_FAVORITES)
   const [draggingFavoriteId, setDraggingFavoriteId] = useState<string | null>(null)
@@ -312,7 +314,7 @@ export function RepoExplorerSidebar({ org, repo }: { org: string; repo: string }
       text: 0,
       other: 0,
     }
-    for (const entry of entries) counts[categoryOf(entry.path)] += 1
+    for (const entry of entries) counts[categoryOf(entry.path, entry.modelFormat)] += 1
     return counts
   }, [entries])
 

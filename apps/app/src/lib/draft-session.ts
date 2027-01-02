@@ -45,10 +45,16 @@ export async function loadSession(key: string, scope: string) {
   const running = loading.get(key)
   if (running) return running
   const session: Session = { key, status: 'loading', loaded: false, remote: channel(scope, key) }
+  sessions.delete(key)
   sessions.set(key, session)
+  // 服务端仍是权威来源。内存只保留最近几份已确认的快照，失败和在途写入不能淘汰。
+  for (const [id, old] of sessions) {
+    if (sessions.size <= 5) break
+    if (old !== active && old.status === 'ready') sessions.delete(id)
+  }
   const job = (async () => {
     try {
-      session.snapshot = await pull(session.remote)
+      session.snapshot = await pull(session.remote, stored)
       session.loaded = true
       session.status = 'ready'
     } catch (e) {
@@ -103,6 +109,7 @@ export function retryDraft() {
 export function endSessions() {
   active = undefined
   sessions.clear()
+  loading.clear()
   changed()
 }
 export function needsSave() {

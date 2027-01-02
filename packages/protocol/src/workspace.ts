@@ -4,6 +4,7 @@ import { bundleRuleSchema } from './release/bundle'
 
 const id = z.string().min(1).max(128)
 const draftItem = z.object({
+  modelFormat: z.literal('bbmodel').optional(),
   id,
   path: z.string().max(2048),
   source: z.enum(['file', 'zip', 'folder']),

@@ -1,3 +1,7 @@
+import { useEffect } from 'react'
+import { loadSession, useDraftStatus } from '@/lib/draft-session'
+import { staging } from '@/lib/staging'
+import { Dialog, DialogContent, DialogTitle } from '@allin-assets/ui'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@allin-assets/api-client'
 import { NewSubmissionDialog } from '@/components/new-submission-dialog'
@@ -39,6 +43,36 @@ export function RepoUploadDialog({
     onCreated?.()
   }
 
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me, enabled: open })
+  const local = useDraftStatus()
+  const key = me.data && repoQuery.data ? me.data.user.id + ':' + repoQuery.data.repo.id : ''
+  useEffect(() => {
+    if (!open || !key) return
+    let alive = true
+    const scope = org + '/' + repo
+    void loadSession(key, scope).then((session) => {
+      if (alive) staging.restore(scope, key, session.snapshot)
+    })
+    return () => {
+      alive = false
+    }
+  }, [key, open, org, repo])
+  if (!open) return null
+  if (
+    local?.key !== key ||
+    staging.scope() !== org + '/' + repo ||
+    !local?.loaded ||
+    treeQuery.isLoading ||
+    treeQuery.isError
+  )
+    return (
+      <Dialog open onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogTitle>上传素材</DialogTitle>
+          {local?.error ?? (treeQuery.isError ? '目录加载失败，请刷新后重试' : '正在准备暂存区…')}
+        </DialogContent>
+      </Dialog>
+    )
   return (
     <NewSubmissionDialog
       open={open}

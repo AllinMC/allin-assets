@@ -1,3 +1,4 @@
+import { rememberVisit, repoHref } from '@/lib/repo-navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Package,
@@ -24,6 +25,7 @@ import {
   Users,
 } from 'lucide-react'
 import {
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -206,7 +208,7 @@ export function AppShell() {
 
   const scope = orgSlug && repoSlug ? orgSlug + '/' + repoSlug : ''
   const draftKey =
-    meQuery.data && scope && repoQuery.data
+    meQuery.data && explorerContextMatch && scope && repoQuery.data
       ? meQuery.data.user.id + ':' + repoQuery.data.repo.id
       : ''
   const local = useDraftStatus()
@@ -332,6 +334,24 @@ export function AppShell() {
     setRepoLocksOpen(false)
   }, [location.pathname])
 
+  useEffect(() => {
+    if (orgSlug && repoSlug && repoQuery.data)
+      rememberVisit(
+        queryClient,
+        orgSlug,
+        repoSlug,
+        stagingMatch ? 'staging' : workspaceMatch ? 'workspace' : 'overview',
+        location.search,
+      )
+  }, [
+    orgSlug,
+    repoSlug,
+    repoQuery.data,
+    queryClient,
+    location.search,
+    stagingMatch,
+    workspaceMatch,
+  ])
   const notAuthed =
     meQuery.isError && meQuery.error instanceof ApiError && meQuery.error.status === 401
   if (notAuthed)
@@ -392,8 +412,15 @@ export function AppShell() {
 
   if (!meQuery.data) return null
 
-  if (scope && !repoQuery.isError && (!draftKey || local?.key !== draftKey || !local.loaded)) {
-    return (
+  const waiting =
+    scope && !repoQuery.isError && (!draftKey || local?.key !== draftKey || !local.loaded)
+  const loading = (
+    <div className="repo-loading" role="status">
+      正在打开仓库…
+    </div>
+  )
+  const content =
+    waiting && !overviewMatch ? (
       <main className="grid h-full place-items-center text-sm">
         {local?.key === draftKey && local?.error ? (
           <div role="alert">
@@ -406,8 +433,11 @@ export function AppShell() {
           '正在恢复我的暂存…'
         )}
       </main>
+    ) : (
+      <Suspense fallback={loading}>
+        <Outlet key={scope} />
+      </Suspense>
     )
-  }
   const user = meQuery.data.user
   const orgName = orgQuery.data?.org.name ?? orgSlug
   const repoName = repoQuery.data?.repo.name ?? repoSlug
@@ -522,9 +552,7 @@ export function AppShell() {
           }
         />
 
-        <div className="ide-body">
-          <Outlet />
-        </div>
+        <div className="ide-body">{content}</div>
 
         <SearchEverywhere open={searchOpen} onClose={() => setSearchOpen(false)} />
         <TokenDialog open={tokensOpen} onOpenChange={setTokensOpen} />
@@ -532,16 +560,13 @@ export function AppShell() {
     )
   }
 
-  const railRepoHref = repoContextMatch
-    ? `/${orgSlug}/${repoSlug}`
-    : activeOrgSlug && activeRepos[0]
-      ? `/${activeOrgSlug}/${activeRepos[0].slug}`
-      : '/'
-  const railExplorerHref = repoContextMatch
-    ? `/${orgSlug}/${repoSlug}/assets`
-    : activeOrgSlug && activeRepos[0]
-      ? `/${activeOrgSlug}/${activeRepos[0].slug}/assets`
-      : '/'
+  const recent = queryClient.getQueryData<string>(['recent-repo', activeOrgSlug])
+  const railRepo =
+    repoSlug ?? activeRepos.find((r) => r.slug === recent)?.slug ?? activeRepos[0]?.slug
+  const railRepoHref =
+    activeOrgSlug && railRepo ? repoHref(queryClient, activeOrgSlug, railRepo, 'overview') : '/'
+  const railExplorerHref =
+    activeOrgSlug && railRepo ? repoHref(queryClient, activeOrgSlug, railRepo, 'workspace') : '/'
   const memberCount = popoverMembersQuery.data?.items.length
   const hasOrgContext = !!(orgSlug || activeOrgSlug)
   const orgSettingsHref = hasOrgContext ? `/${orgSlug ?? activeOrgSlug}?tab=settings` : '/settings'
@@ -619,14 +644,14 @@ export function AppShell() {
 
   return (
     <Workbench
-      key={user.id + '/' + (orgSlug ?? activeOrgSlug) + '/' + (repoSlug ?? 'home')}
+      key={user.id + '/' + (orgSlug ?? activeOrgSlug)}
       storageKey={
         'allin:workbench:v1:' +
         user.id +
         ':' +
         (orgSlug ?? activeOrgSlug) +
         '/' +
-        (repoSlug ?? 'home')
+        (explorerContextMatch ? repoSlug : 'home')
       }
       leftOpen={sidebarOpen}
       onLeft={() => setSidebarOpen(true)}
@@ -747,7 +772,7 @@ export function AppShell() {
                   : workspaceMatch
                     ? '资源管理器'
                     : overviewMatch
-                      ? '仓库概览'
+                      ? (orgQuery.data?.org.name ?? orgSlug ?? '素材仓库')
                       : orgPathMatch
                         ? (orgQuery.data?.org.name ?? orgSlug ?? '组织首页')
                         : '首页'}
@@ -863,28 +888,29 @@ export function AppShell() {
             )}
           </div>
 
+          {!settingsActive && !explorerContextMatch && (
+            <HomeDrawer
+              orgSlug={orgSlug}
+              activeOrgSlug={activeOrgSlug}
+              selectedRepo={repoSlug}
+              canCreateRepo={can(activeOrg?.role, 'repo.create')}
+              onCreateRepo={() => setCreateRepoOpen(true)}
+            />
+          )}
           {settingsActive ? (
             <DockPane id="settings" title="设置">
               <SettingsSidebar />
             </DockPane>
           ) : explorerContextMatch ? (
-            <RepoExplorerSidebar org={orgSlug ?? ''} repo={repoSlug ?? ''} />
+            <RepoExplorerSidebar key={scope} org={orgSlug ?? ''} repo={repoSlug ?? ''} />
           ) : overviewMatch ? (
             <RepoOverviewSidebar
+              key={scope}
               org={orgSlug ?? ''}
               repo={repoSlug ?? ''}
               repoName={repoName ?? ''}
             />
-          ) : (
-            <HomeDrawer
-              key={orgSlug ?? activeOrgSlug ?? 'root'}
-              orgSlug={orgSlug}
-              activeOrgSlug={activeOrgSlug}
-              canCreateRepo={can(activeOrg?.role, 'repo.create')}
-              onCreateRepo={() => setCreateRepoOpen(true)}
-            />
-          )}
-
+          ) : null}
           <DockArea zone="left" />
           <div className="ds-side-foot" ref={orgMenuRef}>
             {orgMenuOpen && (
@@ -1068,7 +1094,7 @@ export function AppShell() {
                     : (orgName ?? '组织首页')
           }
         >
-          <Outlet />
+          {content}
         </MainDock>
 
         {overviewMatch && orgSlug && repoSlug && (

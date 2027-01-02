@@ -32,6 +32,18 @@ export function EditableAddressBar({
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  const display = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const crumbs = display.current?.querySelector<HTMLElement>('.ide-crumbs')
+    if (!crumbs) return
+    const reveal = () => {
+      crumbs.scrollLeft = crumbs.scrollWidth
+    }
+    const observer = new ResizeObserver(reveal)
+    observer.observe(crumbs)
+    reveal()
+    return () => observer.disconnect()
+  }, [dir, editing, repo])
   const addressValue = `/${scope}${dir ? `/${dir}` : ''}`
 
   useEffect(() => {
@@ -139,7 +151,9 @@ export function EditableAddressBar({
         </form>
       ) : (
         <>
-          <div className="ws-address-display">{children}</div>
+          <div ref={display} className="ws-address-display">
+            {children}
+          </div>
           {onCopy && (
             <button
               type="button"

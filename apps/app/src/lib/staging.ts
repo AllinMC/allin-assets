@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 
 /** 暂存区里的单个待提交素材（按账号和仓库在服务端保存） */
 export interface StagedAsset {
+  modelFormat?: 'bbmodel'
   id: string
   file: File
   path: string
@@ -102,7 +103,7 @@ export const staging = {
       })),
     })
   },
-  edit(scope: string, path: string, file: File, sha256: string | null) {
+  edit(scope: string, path: string, file: File, sha256: string | null, modelFormat?: 'bbmodel') {
     if (scope !== currentScope) throw Error('仓库已切换，请重新打开文件')
     const id = staging.ensureBatch()
     const target = state.batches.find((b) => b.id === id)!
@@ -117,6 +118,7 @@ export const staging = {
       file,
       path,
       source: 'file',
+      modelFormat,
       editBase: { path, sha256 },
     }
     emit({
@@ -167,7 +169,12 @@ export const staging = {
     emit({ batches, activeBatchId })
   },
   addRows: (
-    inputs: Array<{ file: File; path?: string; source?: StagedAsset['source'] }>,
+    inputs: Array<{
+      file: File
+      path?: string
+      source?: StagedAsset['source']
+      modelFormat?: 'bbmodel'
+    }>,
     batchId?: string,
   ): string | null => {
     if (inputs.length === 0) return state.activeBatchId
@@ -183,7 +190,8 @@ export const staging = {
       batches = [...batches, batch]
       targetId = batch.id
     }
-    const rows = inputs.map(({ file, path, source }) => ({
+    const rows = inputs.map(({ file, path, source, modelFormat }) => ({
+      modelFormat,
       id: `asset-${Date.now()}-${assetCounter++}`,
       file,
       path: path ?? (file.webkitRelativePath || file.name),

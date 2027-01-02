@@ -233,3 +233,13 @@ export const archives = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.orgId, t.slug, t.version] })],
 )
+
+// 只给内容确认为 Blockbench 工程的对象加标记。无需逐个下载 JSON 来过滤模型。
+export const modelObjects = sqliteTable(
+  'model_objects',
+  {
+    orgId: text('org_id').notNull(),
+    sha256: text('sha256').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.sha256] })],
+)

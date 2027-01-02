@@ -48,7 +48,7 @@ export function StagedFilePreview({
   const [url, setUrl] = useState<string | null>(null)
   const [text, setText] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
-  const kind = previewKind(row.path)
+  const kind = previewKind(row.path, row.modelFormat)
   const isHtml = kind === 'other' && isHtmlPath(row.path)
   const isText = kind === 'other' && isTextPath(row.path) && !isHtml
 

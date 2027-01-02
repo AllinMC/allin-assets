@@ -13,6 +13,11 @@ const queryClient = new QueryClient({
   },
 })
 
+// 主线、审批和权限沿用短缓存，按修订号定位的树和差异是不可变的。
+for (const key of ['tree', 'diff'])
+  queryClient.setQueryDefaults([key], { staleTime: Infinity, gcTime: 10 * 60_000 })
+queryClient.setQueryDefaults(['visit'], { gcTime: 60 * 60_000 })
+queryClient.setQueryDefaults(['recent-repo'], { gcTime: 60 * 60_000 })
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('找不到 #root 挂载点')
 

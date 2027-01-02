@@ -19,7 +19,11 @@ export function channel(scope: string, key: string): Channel {
     blobs: new WeakMap(),
   }
 }
-async function hydrate(c: Channel, draft: DraftManifest): Promise<StagingState> {
+async function hydrate(
+  c: Channel,
+  draft: DraftManifest,
+  cached?: Map<string, File>,
+): Promise<StagingState> {
   const rows = draft.batches.flatMap((b) => b.rows)
   const files = new Map<string, File>()
   let index = 0
@@ -28,6 +32,18 @@ async function hydrate(c: Channel, draft: DraftManifest): Promise<StagingState> 
       const row = rows[index++]!
       const f = row.file
       if (!f.blob) throw Error('缺少暂存文件标识')
+      const known = cached?.get(f.blob)
+      if (
+        known &&
+        known.size === f.size &&
+        known.name === f.name &&
+        known.lastModified === f.lastModified &&
+        known.type === f.type
+      ) {
+        c.blobs.set(known, f.blob)
+        files.set(row.id, known)
+        continue
+      }
       const res = await fetch('/api/v1' + c.path + '/files/' + f.blob, { cache: 'no-store' })
       if (!res.ok) throw Error('暂存文件已变动，请重新加载')
       const data = await res.blob()
@@ -46,11 +62,20 @@ async function hydrate(c: Channel, draft: DraftManifest): Promise<StagingState> 
     })),
   }
 }
-export async function pull(c: Channel) {
+export async function pull(c: Channel, previous?: { remote: Channel; snapshot?: StagingState }) {
   const { key, draft } = await request<{ key: string; draft: DraftManifest | null }>(c.path)
   if (key !== c.key) throw Error('登录账号已变更，请重新登录')
   c.version = draft?.version ?? 0
-  const state: StagingState = draft ? await hydrate(c, draft) : { batches: [], activeBatchId: null }
+  const cached = new Map<string, File>()
+  if (previous?.remote.key === key)
+    for (const batch of previous.snapshot?.batches ?? [])
+      for (const row of batch.rows) {
+        const id = previous.remote.blobs.get(row.file)
+        if (id) cached.set(id, row.file)
+      }
+  const state: StagingState = draft
+    ? await hydrate(c, draft, cached)
+    : { batches: [], activeBatchId: null }
   const local = await readDraft(c.key).catch(() => undefined)
   if (local?.state.batches.some((b) => b.rows.length || b.title || b.description)) {
     c.legacy = local.version

@@ -1,4 +1,5 @@
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { prefetchRepo, repoHref } from '@/lib/repo-navigation'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Boxes, FolderKanban, GitPullRequest, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,14 +10,17 @@ import { RepoGlyph } from './studio/release-feed'
 export function HomeDrawer({
   orgSlug,
   activeOrgSlug,
+  selectedRepo,
   canCreateRepo,
   onCreateRepo,
 }: {
   orgSlug: string | undefined
   activeOrgSlug: string
+  selectedRepo?: string
   canCreateRepo: boolean
   onCreateRepo: () => void
 }) {
+  const client = useQueryClient()
   const currentSlug = orgSlug || activeOrgSlug || null
 
   const [repoQuery, setRepoQuery] = useState('')
@@ -77,7 +81,9 @@ export function HomeDrawer({
               />
             </label>
             <div className="gh-drawer-list-head">
-              <span>全部仓库 · {reposQuery.isLoading ? '…' : repos.length}</span>
+              <Link className="gh-drawer-link-btn" to={'/' + currentSlug + '?tab=repositories'}>
+                全部仓库 · {reposQuery.isLoading ? '…' : repos.length}
+              </Link>
               {canCreateRepo && (
                 <button type="button" className="gh-drawer-link-btn" onClick={onCreateRepo}>
                   ＋ 新建仓库
@@ -107,9 +113,16 @@ export function HomeDrawer({
             ) : (
               <div className="gh-drawer-repo-list">
                 {visibleRepos.map((repo) => (
-                  <div className="gh-drawer-repo-card" key={repo.id}>
+                  <div
+                    className="gh-drawer-repo-card"
+                    key={repo.id}
+                    data-selected={repo.slug === selectedRepo}
+                    onPointerEnter={() => prefetchRepo(client, currentSlug, repo)}
+                    onFocus={() => prefetchRepo(client, currentSlug, repo)}
+                  >
                     <Link
-                      to={`/${currentSlug}/${repo.slug}`}
+                      aria-current={selectedRepo === repo.slug ? 'page' : undefined}
+                      to={repoHref(client, currentSlug, repo.slug, 'overview')}
                       className="gh-drawer-repo-main"
                       title={`打开仓库 ${repo.name}`}
                     >
@@ -120,12 +133,12 @@ export function HomeDrawer({
                       </span>
                     </Link>
                     <Link
-                      to={`/${currentSlug}/${repo.slug}/assets`}
+                      to={repoHref(client, currentSlug, repo.slug, 'workspace')}
                       className="gh-drawer-repo-work"
                       aria-label={`进入 ${repo.name} 工作台`}
                       title="进入工作台"
                     >
-                      打开
+                      文件
                     </Link>
                   </div>
                 ))}
@@ -134,40 +147,42 @@ export function HomeDrawer({
           </div>
         </div>
       </DockPane>
-      <DockPane id="pending" title={'待审批 ' + pending.length}>
-        <div className="ds-side-scroll gh-drawer">
-          <div className="gh-drawer-pane" role="tabpanel" aria-label="待审批提交">
-            {pendingLoading ? (
-              <div className="gh-drawer-loading">正在汇总待审批…</div>
-            ) : pending.length === 0 ? (
-              <div className="gh-drawer-empty-state">
-                <GitPullRequest size={22} />
-                <b>当前没有待审批提交</b>
-                <span>成员提交后会出现在这里。</span>
-              </div>
-            ) : (
-              <div className="gh-drawer-pending-list">
-                {pending.map(({ submission, repoName, repoSlug }) => (
-                  <Link
-                    key={submission.id}
-                    to={`/${currentSlug}/${repoSlug}/assets?view=review&submission=${submission.id}`}
-                    className="gh-drawer-pending-card"
-                    aria-label={`去评审 ${submission.title}`}
-                  >
-                    <span className="gh-drawer-pending-text">
-                      <b>{submission.title}</b>
-                      <span>
-                        {repoName} · r{submission.baseRevision}
+      {!selectedRepo && (
+        <DockPane id="pending" title={'待审批 ' + pending.length}>
+          <div className="ds-side-scroll gh-drawer">
+            <div className="gh-drawer-pane" role="tabpanel" aria-label="待审批提交">
+              {pendingLoading ? (
+                <div className="gh-drawer-loading">正在汇总待审批…</div>
+              ) : pending.length === 0 ? (
+                <div className="gh-drawer-empty-state">
+                  <GitPullRequest size={22} />
+                  <b>当前没有待审批提交</b>
+                  <span>成员提交后会出现在这里。</span>
+                </div>
+              ) : (
+                <div className="gh-drawer-pending-list">
+                  {pending.map(({ submission, repoName, repoSlug }) => (
+                    <Link
+                      key={submission.id}
+                      to={`/${currentSlug}/${repoSlug}/assets?view=review&submission=${submission.id}`}
+                      className="gh-drawer-pending-card"
+                      aria-label={`去评审 ${submission.title}`}
+                    >
+                      <span className="gh-drawer-pending-text">
+                        <b>{submission.title}</b>
+                        <span>
+                          {repoName} · r{submission.baseRevision}
+                        </span>
                       </span>
-                    </span>
-                    <span className="gh-drawer-row-action">去评审 ›</span>
-                  </Link>
-                ))}
-              </div>
-            )}
+                      <span className="gh-drawer-row-action">去评审 ›</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </DockPane>
+        </DockPane>
+      )}
     </>
   )
 }

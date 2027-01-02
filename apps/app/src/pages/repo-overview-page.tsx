@@ -58,8 +58,16 @@ function dirOf(path: string): string {
   return index < 0 ? '' : path.slice(0, index)
 }
 
-function AssetGlyph({ path, size = 44 }: { path: string; size?: number }) {
-  const kind = previewKind(path)
+function AssetGlyph({
+  path,
+  modelFormat,
+  size = 44,
+}: {
+  path: string
+  modelFormat?: 'bbmodel'
+  size?: number
+}) {
+  const kind = previewKind(path, modelFormat)
   if (kind === 'model') return <Box size={size} />
   if (kind === 'audio') return <Music size={size} />
   if (kind === 'image') return <FileImage size={size} />
@@ -153,13 +161,13 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
       text: 0,
       other: 0,
     }
-    for (const entry of entries) counts[categoryOf(entry.path)] += 1
+    for (const entry of entries) counts[categoryOf(entry.path, entry.modelFormat)] += 1
     return counts
   }, [entries])
   const filteredEntries = useMemo(() => {
     const query = assetQuery.trim().toLowerCase()
     return entries.filter((entry) => {
-      if (category !== 'all' && categoryOf(entry.path) !== category) return false
+      if (category !== 'all' && categoryOf(entry.path, entry.modelFormat) !== category) return false
       if (query && !entry.path.toLowerCase().includes(query)) return false
       return true
     })
@@ -417,7 +425,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                     aria-multiselectable="true"
                   >
                     {visibleEntries.map((entry) => {
-                      const cat = categoryOf(entry.path)
+                      const cat = categoryOf(entry.path, entry.modelFormat)
                       const selected = selection.selectedPaths.includes(entry.path)
                       return (
                         <div
@@ -439,7 +447,11 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                           }}
                         >
                           <span className="rp-compact-icon">
-                            <AssetGlyph path={entry.path} size={18} />
+                            <AssetGlyph
+                              modelFormat={entry.modelFormat}
+                              path={entry.path}
+                              size={18}
+                            />
                           </span>
                           <span className="rp-compact-main">
                             <b>{baseName(entry.path)}</b>
@@ -464,7 +476,7 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                   aria-multiselectable="true"
                 >
                   {visibleEntries.map((entry, index) => {
-                    const cat = categoryOf(entry.path)
+                    const cat = categoryOf(entry.path, entry.modelFormat)
                     const locked = lockedPaths.has(entry.path)
                     const selected = selection.selectedPaths.includes(entry.path)
                     return (
@@ -488,7 +500,11 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
                         >
                           <div className="rp-card-media">
                             <span className="rp-card-glyph">
-                              <AssetGlyph path={entry.path} size={48} />
+                              <AssetGlyph
+                                modelFormat={entry.modelFormat}
+                                path={entry.path}
+                                size={48}
+                              />
                             </span>
                             {previewKind(entry.path) === 'image' && (
                               <img

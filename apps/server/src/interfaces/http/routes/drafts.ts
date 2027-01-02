@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { and, eq } from 'drizzle-orm'
-import { draftSchema, type DraftManifest } from '@allin-assets/protocol'
+import { detectBlockbench, draftSchema, type DraftManifest } from '@allin-assets/protocol'
 import { getAuthUser } from '../auth-context'
 import { apiError } from '../http-error'
 import type { AppDb } from '../../../infrastructure/db/client'
@@ -66,7 +66,7 @@ export function draftRoutes(db: AppDb, storage: StorageDriver) {
         const data = JSON.parse(row.manifest) as DraftManifest
         const items = data.batches.flatMap((b) => b.rows)
         const model = items
-          .filter((r) => /\.bbmodel$/i.test(r.path))
+          .filter((r) => /\.bbmodel$/i.test(r.path) || r.modelFormat === 'bbmodel')
           .sort((a, b) => b.file.lastModified - a.file.lastModified)[0]
         return items.length
           ? [
@@ -132,7 +132,13 @@ export function draftRoutes(db: AppDb, storage: StorageDriver) {
       const quota = () => apiError(c, 403, 'QUOTA_EXCEEDED', '草稿超出组织存储配额')
       let offset = length,
         size = 0
-      const files = data.batches.flatMap((b) => b.rows.map((r) => r.file))
+      const rows = data.batches.flatMap((b) => b.rows)
+      const files = rows.map((r) => r.file)
+      const known = new Set(
+        a.manifest?.batches.flatMap((b) =>
+          b.rows.filter((r) => r.modelFormat === 'bbmodel').map((r) => r.file.blob),
+        ) ?? [],
+      )
       for (const f of files) {
         if (a.org.quotaObjectSize !== null && f.size > a.org.quotaObjectSize) return quota()
         size += f.size
@@ -147,7 +153,14 @@ export function draftRoutes(db: AppDb, storage: StorageDriver) {
       )
         return quota()
       offset = length
-      for (const file of files) {
+      for (const row of rows) {
+        const { file } = row
+        const model = file.blob
+          ? known.has(file.blob)
+          : /\.json$/i.test(row.path) &&
+            (await detectBlockbench(body.slice(offset, offset + file.size)))
+        if (model) row.modelFormat = 'bbmodel'
+        else delete row.modelFormat
         if (!file.blob) {
           file.blob = newId()
           added.push(file.blob)

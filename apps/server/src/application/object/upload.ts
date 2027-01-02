@@ -1,3 +1,5 @@
+import { detectBlockbench } from '@allin-assets/protocol'
+import { modelObjects } from '../../infrastructure/db/schema'
 import { objectStorageKey } from '../../domain/object/key'
 import { exceedsObjectSizeQuota, exceedsStorageQuota } from '../../domain/org/quota'
 import type { AppDb } from '../../infrastructure/db/client'
@@ -28,7 +30,17 @@ export async function uploadObject(
   try {
     if (staged.sha256 !== input.sha256) return { status: 'sha-mismatch' }
 
-    return await storeStaged(db, storage, org, staged)
+    const result = await storeStaged(db, storage, org, staged)
+    if (
+      (result.status === 'stored' || result.status === 'dedup') &&
+      (await detectBlockbench(Bun.file(staged.path)))
+    ) {
+      db.insert(modelObjects)
+        .values({ orgId: org.id, sha256: staged.sha256 })
+        .onConflictDoNothing()
+        .run()
+    }
+    return result
   } finally {
     await cleanupStagedUpload(staged)
   }

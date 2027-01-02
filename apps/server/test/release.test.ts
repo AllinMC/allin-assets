@@ -382,3 +382,30 @@ it('成品支持跨仓目录映射、权限与冲突检查、生成资源包、�
   expect(sha(files[key]!)).toBe(sha(png))
   sqlite.close()
 })
+
+it('按结构识别扩展名为 JSON 的 Blockbench 工程，按内容和修订隔离标记', async () => {
+  const { app, submit, owner, sqlite } = await setup()
+  const read = async (rev: number) => {
+    const res = await app.request(path + '/tree?rev=' + rev, { headers: { cookie: owner } })
+    return ((await res.json()) as { entries: { path: string; modelFormat?: string }[] }).entries
+  }
+  await submit(
+    'scene.json',
+    Buffer.from(JSON.stringify({ meta: { format_version: '4.10' }, elements: [], outliner: [] })),
+    0,
+  )
+  await submit(
+    'block.json',
+    Buffer.from(JSON.stringify({ textures: {}, elements: [{ from: [0, 0, 0], to: [3, 4, 5] }] })),
+    1,
+  )
+  await submit(
+    'motion.json',
+    Buffer.from(JSON.stringify({ format_version: '1.8.0', animations: {} })),
+    2,
+  )
+  const current = await read(3)
+  expect(current.filter((x) => x.modelFormat).map((x) => x.path)).toEqual(['scene.json'])
+  expect((await read(1))[0]?.modelFormat).toBe('bbmodel')
+  sqlite.close()
+})

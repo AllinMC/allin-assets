@@ -13,8 +13,8 @@ export const CATEGORY_META: Record<AssetCat, { label: string; color: string }> =
   other: { label: '其他', color: '#8b96a7' },
 }
 
-export function categoryOf(path: string): AssetCat {
-  const kind = previewKind(path)
+export function categoryOf(path: string, modelFormat?: 'bbmodel'): AssetCat {
+  const kind = previewKind(path, modelFormat)
   if (kind === 'model') return 'model'
   if (kind === 'image') return 'image'
   if (kind === 'audio') return 'audio'

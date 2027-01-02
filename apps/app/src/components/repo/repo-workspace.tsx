@@ -16,7 +16,6 @@ import {
   LayoutGrid,
   List,
   Lock,
-  PanelRight,
   PanelRightClose,
   PanelRightOpen,
   RefreshCw,
@@ -31,7 +30,7 @@ import {
   type DragEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { api, ApiError, objectUrl, type DiffEntry, type TreeEntry } from '@allin-assets/api-client'
 import {
@@ -134,7 +133,10 @@ function sortRepoListing(
     } else if (sortKey === 'size') {
       diff = a.size - b.size
     } else if (sortKey === 'type') {
-      diff = fileTypeLabel(a.path).localeCompare(fileTypeLabel(b.path), 'zh-CN')
+      diff = fileTypeLabel(a.path, a.modelFormat).localeCompare(
+        fileTypeLabel(b.path, b.modelFormat),
+        'zh-CN',
+      )
     } else if (sortKey === 'date') {
       diff = timeOf(a.modifiedAt).localeCompare(timeOf(b.modifiedAt))
     } else if (sortKey === 'created') {
@@ -267,10 +269,29 @@ export function RepoWorkspace() {
   const [dragging, setDragging] = useState(false)
   const [locksOpen, setLocksOpen] = useState(false)
   const [folderMenu, setFolderMenu] = useState<{ x: number; y: number; path: string } | null>(null)
-  const [viewMode, setViewMode] = useState<ViewMode>('thumb')
-  const [sortKey, setSortKey] = useState<RepoSortKey>('name')
-  const [sortDir, setSortDir] = useState<RepoSortDir>('asc')
-  const [searchQuery, setSearchQuery] = useState('')
+  const cacheKey = ['explorer-ui', orgSlug, repoSlug] as const
+  const [previous] = useState(() =>
+    queryClient.getQueryData<{
+      view: ViewMode
+      sort: RepoSortKey
+      direction: RepoSortDir
+      filter: string
+      dir: string
+      category: string | null
+      file: string | null
+      stack: string[]
+      pos: number
+    }>(cacheKey),
+  )
+  const samePlace =
+    previous &&
+    previous.dir === dirParam &&
+    previous.category === catParam &&
+    previous.file === fileParam
+  const [viewMode, setViewMode] = useState<ViewMode>(previous?.view ?? 'thumb')
+  const [sortKey, setSortKey] = useState<RepoSortKey>(previous?.sort ?? 'name')
+  const [sortDir, setSortDir] = useState<RepoSortDir>(previous?.direction ?? 'asc')
+  const [searchQuery, setSearchQuery] = useState(samePlace ? previous.filter : '')
   const showPane = useWorkbench()?.focus
   const [commitDetailRev, setCommitDetailRev] = useState<number | null>(null)
   const [commitSelectedPath, setCommitSelectedPath] = useState<string | null>(null)
@@ -280,11 +301,37 @@ export function RepoWorkspace() {
   const navKey = `${orgSlug}/${repoSlug}`
   const [navState, setNavState] = useState<{ key: string; stack: string[]; pos: number }>({
     key: navKey,
-    stack: [dirParam],
-    pos: 0,
+    stack: samePlace ? previous.stack : [dirParam],
+    pos: samePlace ? previous.pos : 0,
   })
   const pendingNavRef = useRef<{ dir: string; pos: number } | null>(null)
   const nav = navState.key === navKey ? navState : { key: navKey, stack: [dirParam], pos: 0 }
+
+  useEffect(() => {
+    queryClient.setQueryData(['explorer-ui', orgSlug, repoSlug], {
+      view: viewMode,
+      sort: sortKey,
+      direction: sortDir,
+      filter: searchQuery,
+      dir: dirParam,
+      category: catParam,
+      file: fileParam,
+      stack: navState.stack,
+      pos: navState.pos,
+    })
+  }, [
+    queryClient,
+    orgSlug,
+    repoSlug,
+    viewMode,
+    sortKey,
+    sortDir,
+    searchQuery,
+    dirParam,
+    catParam,
+    fileParam,
+    navState,
+  ])
 
   const commitDetail = commitDetailRev
     ? (revisions.find((item) => item.number === commitDetailRev) ?? null)
@@ -361,7 +408,8 @@ export function RepoWorkspace() {
   const visibleFiles = useMemo(() => {
     let files = entries
     if (catParam) {
-      if (catParam !== 'all') files = files.filter((entry) => categoryOf(entry.path) === catParam)
+      if (catParam !== 'all')
+        files = files.filter((entry) => categoryOf(entry.path, entry.modelFormat) === catParam)
     } else if (dirParam) {
       const prefix = `${dirParam}/`
       files = files.filter((entry) => entry.path.startsWith(prefix))
@@ -388,7 +436,9 @@ export function RepoWorkspace() {
       if (value === null || value === undefined || value === '') next.delete(key)
       else next.set(key, String(value))
     }
-    setSearchParams(next)
+    // 文件选择与双击打开可以在同一轮路由更新里完成。同步选中项时不要抢走新页签的焦点。
+    const selectionOnly = Object.keys(patch).length === 1 && 'file' in patch
+    setSearchParams(next, selectionOnly ? { state: { openingDocument: true } } : undefined)
   }
 
   const directoryTabs = useDirectoryTabs({
@@ -441,7 +491,7 @@ export function RepoWorkspace() {
       text: 0,
       other: 0,
     }
-    for (const entry of visibleFiles) counts[categoryOf(entry.path)] += 1
+    for (const entry of visibleFiles) counts[categoryOf(entry.path, entry.modelFormat)] += 1
     return counts
   }, [visibleFiles])
 
@@ -505,9 +555,9 @@ export function RepoWorkspace() {
           <div className="ide-page">
             <p className="text-sm text-destructive">{message}</p>
             <p className="ide-hint" style={{ marginTop: 8 }}>
-              <a href="/" style={{ color: 'var(--ide-link)' }}>
+              <Link to="/" style={{ color: 'var(--ide-link)' }}>
                 ← 返回概览
-              </a>
+              </Link>
             </p>
           </div>
         </div>
@@ -925,6 +975,21 @@ export function RepoWorkspace() {
             destination="workspace"
           />
         </div>
+        {!isVersionPage && !isReviewPage && !catParam && (
+          <DirectoryTabsBar
+            rootLabel="全部素材"
+            tabs={directoryTabs.tabs}
+            activeId={directoryTabs.activeId}
+            secondaryId={directoryTabs.secondaryId}
+            split={directoryTabs.split}
+            onReorder={directoryTabs.reorder}
+            onActivate={directoryTabs.activateTab}
+            onClose={directoryTabs.closeTab}
+            onAdd={() => directoryTabs.addTab('')}
+            onToggleSplit={directoryTabs.toggleSplit}
+          />
+        )}
+
         <span className="ide-grow" />
         {latest > 0 && (
           <DropdownMenu>
@@ -984,23 +1049,37 @@ export function RepoWorkspace() {
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+        {!isVersionPage && !isReviewPage && (
+          <div className="repo-commands">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={refreshAll}
+              aria-label="刷新"
+            >
+              <RefreshCw size={14} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setLocksOpen(true)}
+              aria-label="文件锁"
+            >
+              <Lock size={15} />
+              {locks.length > 0 && <span className="win-lock-count">{locks.length}</span>}
+            </Button>
+            {canWrite && !historical && (
+              <Button size="sm" onClick={() => setUploadOpen(true)}>
+                <Upload size={14} /> 上传并提交
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       <div className="ide-explorer">
         <div className="ide-explorer-main">
-          {!isVersionPage && !isReviewPage && !catParam && (
-            <DirectoryTabsBar
-              rootLabel="全部素材"
-              tabs={directoryTabs.tabs}
-              activeId={directoryTabs.activeId}
-              secondaryId={directoryTabs.secondaryId}
-              split={directoryTabs.split}
-              onReorder={directoryTabs.reorder}
-              onActivate={directoryTabs.activateTab}
-              onClose={directoryTabs.closeTab}
-              onAdd={() => directoryTabs.addTab('')}
-              onToggleSplit={directoryTabs.toggleSplit}
-            />
-          )}
           {isVersionPage ? (
             <RepoVersionPage
               org={orgSlug}
@@ -1137,42 +1216,69 @@ export function RepoWorkspace() {
                     )}
                   </div>
                 </EditableAddressBar>
-                <span className="ide-grow" />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={refreshAll}
-                  aria-label="刷新"
-                >
-                  <RefreshCw size={14} />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setLocksOpen(true)}
-                  aria-label="文件锁"
-                >
-                  <Lock size={15} />
-                  {locks.length > 0 && <span className="win-lock-count">{locks.length}</span>}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setDetailsOpen((open) => !open)}
-                  aria-label={detailsOpen ? '收起预览面板' : '展开预览面板'}
-                  aria-pressed={detailsOpen}
-                  title={detailsOpen ? '收起预览面板' : '展开预览面板'}
-                >
-                  {detailsOpen ? <PanelRightClose size={15} /> : <PanelRight size={15} />}
-                </Button>
-                {canWrite && !historical && (
-                  <Button size="sm" onClick={() => setUploadOpen(true)}>
-                    <Upload size={14} /> 上传并提交
-                  </Button>
-                )}
+                <div className="ws-subbar">
+                  <SearchField
+                    className="ws-search"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="搜索素材…"
+                    aria-label="搜索素材"
+                  />
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" size="sm" aria-label="排序">
+                        <ArrowUpDown size={13} /> <span>排序</span>
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-44">
+                      <DropdownMenuLabel>排序依据</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={sortKey}
+                        onValueChange={(value) => setSortKey(value as RepoSortKey)}
+                      >
+                        <DropdownMenuRadioItem value="name">名称</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="date">修改日期</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="created">创建日期</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="type">类型</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="size">大小</DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel>排序方向</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={sortDir}
+                        onValueChange={(value) => setSortDir(value as RepoSortDir)}
+                      >
+                        <DropdownMenuRadioItem value="asc">升序</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="desc">降序</DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <div className="ws-view-toggle" role="group" aria-label="视图切换">
+                    {[
+                      { value: 'thumb' as const, label: '缩略图视图', icon: ImageIcon },
+                      { value: 'icon' as const, label: '图标视图', icon: LayoutGrid },
+                      { value: 'list' as const, label: '详细信息视图', icon: List },
+                    ].map((item) => {
+                      const IconComp = item.icon
+                      const active = viewMode === item.value
+                      return (
+                        <Button
+                          key={item.value}
+                          type="button"
+                          variant={active ? 'secondary' : 'ghost'}
+                          size="icon-xs"
+                          onClick={() => setViewMode(item.value)}
+                          aria-label={item.label}
+                          aria-pressed={active}
+                          title={item.label}
+                        >
+                          <IconComp size={13} />
+                        </Button>
+                      )
+                    })}
+                  </div>
+                </div>
               </div>
 
               {historical && (
@@ -1183,70 +1289,6 @@ export function RepoWorkspace() {
                   </button>
                 </div>
               )}
-
-              <div className="ws-subbar">
-                <SearchField
-                  className="ws-search"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="搜索素材…"
-                  aria-label="搜索素材"
-                />
-                <span className="ide-grow" />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" aria-label="排序">
-                      <ArrowUpDown size={13} /> <span>排序</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuLabel>排序依据</DropdownMenuLabel>
-                    <DropdownMenuRadioGroup
-                      value={sortKey}
-                      onValueChange={(value) => setSortKey(value as RepoSortKey)}
-                    >
-                      <DropdownMenuRadioItem value="name">名称</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="date">修改日期</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="created">创建日期</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="type">类型</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="size">大小</DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel>排序方向</DropdownMenuLabel>
-                    <DropdownMenuRadioGroup
-                      value={sortDir}
-                      onValueChange={(value) => setSortDir(value as RepoSortDir)}
-                    >
-                      <DropdownMenuRadioItem value="asc">升序</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="desc">降序</DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <div className="ws-view-toggle" role="group" aria-label="视图切换">
-                  {[
-                    { value: 'thumb' as const, label: '缩略图视图', icon: ImageIcon },
-                    { value: 'icon' as const, label: '图标视图', icon: LayoutGrid },
-                    { value: 'list' as const, label: '详细信息视图', icon: List },
-                  ].map((item) => {
-                    const IconComp = item.icon
-                    const active = viewMode === item.value
-                    return (
-                      <Button
-                        key={item.value}
-                        type="button"
-                        variant={active ? 'secondary' : 'ghost'}
-                        size="icon-xs"
-                        onClick={() => setViewMode(item.value)}
-                        aria-label={item.label}
-                        aria-pressed={active}
-                        title={item.label}
-                      >
-                        <IconComp size={13} />
-                      </Button>
-                    )
-                  })}
-                </div>
-              </div>
 
               <div className={cn('ide-explorer-content', splitActive && 'split')}>
                 {splitActive ? (
@@ -1399,7 +1441,13 @@ export function RepoWorkspace() {
                     ) : undefined
                   }
                   icon={
-                    previewEntry ? <FileTypeIcon path={previewEntry.path} size={16} /> : undefined
+                    previewEntry ? (
+                      <FileTypeIcon
+                        modelFormat={previewEntry.modelFormat}
+                        path={previewEntry.path}
+                        size={16}
+                      />
+                    ) : undefined
                   }
                   name={previewEntry ? basename(previewEntry.path) : undefined}
                   actions={
@@ -1441,7 +1489,10 @@ export function RepoWorkspace() {
                   info={
                     previewEntry
                       ? [
-                          { label: '类型', value: fileTypeLabel(previewEntry.path) },
+                          {
+                            label: '类型',
+                            value: fileTypeLabel(previewEntry.path, previewEntry.modelFormat),
+                          },
                           { label: '大小', value: formatBytes(previewEntry.size) },
                           {
                             label: '修改日期',

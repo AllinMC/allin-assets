@@ -152,16 +152,24 @@ export function Workbench({
   onLeft: () => void
   resetWidth: () => void
 }) {
-  const [layout, change] = useState(() => {
+  function loadLayout() {
     try {
       return readLayout(localStorage.getItem(storageKey))
     } catch {
       return defaults()
     }
-  })
+  }
+  const [layout, change] = useState(loadLayout)
+  const [layoutKey, setLayoutKey] = useState(storageKey)
   const [panels, setPanels] = useState<Pane[]>([])
   const [selected, select] = useState<Partial<Record<Position, string>>>({})
   const [drag, setDrag] = useState('')
+  if (layoutKey !== storageKey) {
+    setLayoutKey(storageKey)
+    change(loadLayout())
+    select({ center: 'main' })
+    setDrag('')
+  }
   const ref = useRef({ layout, onLeft })
   ref.current = { layout, onLeft }
   const register = useCallback((pane: Pane) => {

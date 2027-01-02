@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useModelJson, usePreviewUrl } from '@/lib/model-json'
 import { AudioPreview } from '../studio/audio-preview'
 import { FontPreview } from '../studio/font-preview'
 import { useEffect, useState } from 'react'
@@ -11,6 +13,7 @@ import { ZoomableImagePreview } from '@/components/repo/zoomable-image-preview'
 
 /** 拉取对象 Blob 并生成本地 URL（下载接口统一 octet-stream，按扩展名拼 MIME） */
 function useBlobUrl(url: string, mime: string | null): string | null {
+  const client = useQueryClient()
   const [result, setBlobUrl] = useState<{ key: string; src: string } | null>(null)
   useEffect(() => {
     if (!mime) return
@@ -19,9 +22,21 @@ function useBlobUrl(url: string, mime: string | null): string | null {
     setBlobUrl(null)
     void (async () => {
       try {
-        const res = await fetch(url, { credentials: 'include' })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const blob = new Blob([await res.arrayBuffer()], { type: mime })
+        const load = async () => {
+          const res = await fetch(url, { credentials: 'include' })
+          if (!res.ok) throw Error('HTTP ' + res.status)
+          return new Blob([await res.arrayBuffer()], { type: mime })
+        }
+        // 缩略图与详情共用同一对象，临时 URL 仍随各自组件释放。
+        const blob = mime.startsWith('image/')
+          ? await client.fetchQuery({
+              queryKey: ['thumbnail', url, mime],
+              queryFn: load,
+              staleTime: Infinity,
+              gcTime: 60_000,
+              retry: false,
+            })
+          : await load()
         if (cancelled) return
         created = URL.createObjectURL(blob)
         setBlobUrl({ key: url, src: created })
@@ -33,7 +48,7 @@ function useBlobUrl(url: string, mime: string | null): string | null {
       cancelled = true
       if (created) URL.revokeObjectURL(created)
     }
-  }, [url, mime])
+  }, [client, url, mime])
   return result?.key === url ? result.src : null
 }
 
@@ -169,12 +184,19 @@ export function FilePreview({
   entry: TreeEntry
   compact?: boolean
 }) {
-  const kind = previewKind(entry.path)
+  const json = useModelJson(org, repo, entry)
+  const cachedUrl = usePreviewUrl(json.blob)
+  const kind = previewKind(entry.path, json.model)
   const href = objectUrl(org, repo, entry.sha256)
   const blobUrl = useBlobUrl(href, mimeForPath(entry.path))
   const isHtml = kind === 'other' && isHtmlPath(entry.path)
   const isText = kind === 'other' && isTextPath(entry.path) && !isHtml
-  const textState = useObjectText(href, isText)
+  const textState = useObjectText(
+    cachedUrl ?? href,
+    isText && !json.loading && (!json.blob || !!cachedUrl),
+  )
+  if (json.loading || (json.blob && !cachedUrl))
+    return <div className="studio-loading">正在读取 JSON…</div>
 
   if (kind === 'image') {
     if (!blobUrl) {
@@ -199,7 +221,7 @@ export function FilePreview({
   if (kind === 'model') {
     return (
       <div className={compact ? 'ide-pane-model' : 'ide-model-block'}>
-        <BbmodelPreview url={href} />
+        <BbmodelPreview url={cachedUrl ?? href} />
       </div>
     )
   }
@@ -222,7 +244,7 @@ export function FilePreview({
 
 /** 资源管理器网格用的缩略图：图片加载真实缩略图，其余用类型图标 */
 export function FileThumb({ org, repo, entry }: { org: string; repo: string; entry: TreeEntry }) {
-  const kind = previewKind(entry.path)
+  const kind = previewKind(entry.path, entry.modelFormat)
   const href = objectUrl(org, repo, entry.sha256)
   const blobUrl = useBlobUrl(href, kind === 'image' ? mimeForPath(entry.path) : null)
 

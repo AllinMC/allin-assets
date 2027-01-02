@@ -1,9 +1,10 @@
 import { and, asc, eq, lte } from 'drizzle-orm'
 import type { AppDb } from '../../infrastructure/db/client'
-import { revisions, treeEntries } from '../../infrastructure/db/schema'
+import { revisions, treeEntries, modelObjects } from '../../infrastructure/db/schema'
 import type { RepoRow } from './repo'
 
 export interface TreeEntry {
+  modelFormat?: 'bbmodel'
   path: string
   kind: string
   sha256: string
@@ -134,10 +135,18 @@ export function getRepoTree(
       kind: treeEntries.kind,
       sha256: treeEntries.sha256,
       size: treeEntries.size,
+      project: modelObjects.sha256,
     })
     .from(treeEntries)
+    .leftJoin(
+      modelObjects,
+      and(eq(modelObjects.orgId, repo.orgId), eq(modelObjects.sha256, treeEntries.sha256)),
+    )
     .where(eq(treeEntries.revisionId, revision.id))
     .all()
+    .map(({ project, ...file }) =>
+      project && /\.json$/i.test(file.path) ? { ...file, modelFormat: 'bbmodel' as const } : file,
+    )
     .filter((entry) => matchesPath(entry.path, filter))
     .sort((a, b) => a.path.localeCompare(b.path))
 

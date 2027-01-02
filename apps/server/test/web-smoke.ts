@@ -40,6 +40,7 @@ try {
     ['', { slug: 'team', name: '测试组织' }],
     ['/team/members', { email: 'artist@example.com', role: 'artist' }],
     ['/team/repos', { slug: 'textures', name: '测试贴图' }],
+    ['/team/repos', { slug: 'parts', name: '测试组件' }],
   ] as const)
     assert.ok((await postJson(app, '/api/v1/orgs' + path, body, { cookie })).ok)
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
@@ -47,6 +48,16 @@ try {
     const artistContext = await browser.newContext()
     const artist = await artistContext.newPage()
     await login(artist, 'artist@example.com', '/staging')
+    const rig = {
+      meta: { format_version: '5.0', model_format: 'free' },
+      elements: [{ type: 'cube', uuid: 'part', from: [0, 0, 0], to: [4, 8, 4] }],
+      groups: [{ name: 'body', uuid: 'bone', origin: [2, 0, 2] }],
+      outliner: [{ uuid: 'bone', children: ['part'] }],
+      animations: [
+        { name: 'pose', length: 0 },
+        { name: 'walk', length: 1 },
+      ],
+    }
     const bytes = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
       'base64',
@@ -57,6 +68,8 @@ try {
       buffer: Buffer.from(
         zipSync({
           'assets/test/textures/item.png': bytes,
+          'project.json': new TextEncoder().encode(JSON.stringify(rig)),
+          'config.json': new TextEncoder().encode('{"elements":[],"animations":{}}'),
           'draft.bbmodel': new TextEncoder().encode('{"elements":"invalid"}'),
         }),
       ),
@@ -160,6 +173,54 @@ try {
     await lead.getByText(/自定义资源 · 1 条规则/).waitFor()
     await button(lead, '接入 Gradle').click()
     assert.match(await exported(lead, 'allin-assets.properties'), /recipe=resource-bundle-v1/)
+    await artist.goto(base + '/team')
+    const rail = await artist.locator('.ds-rail').elementHandle()
+    const filter = artist.getByLabel('筛选仓库', { exact: true })
+    await filter.fill('测试')
+    const searchInput = await filter.elementHandle()
+    const documents: string[] = []
+    const trees: string[] = []
+    artist.on('request', (r) => {
+      if (r.resourceType() === 'document') documents.push(r.url())
+      if (r.url().includes('/textures/tree?rev=1')) trees.push(r.url())
+    })
+    for (const slug of ['textures', 'parts', 'textures']) {
+      await artist.locator('.gh-drawer-repo-main[href="/team/' + slug + '"]').click()
+      await artist
+        .locator('.gh-drawer-repo-main[aria-current=page][href="/team/' + slug + '"]')
+        .waitFor()
+      await artist.locator('.dp-repo-head').waitFor()
+      assert.equal(await filter.inputValue(), '测试')
+      assert.ok(await searchInput!.evaluate((el) => el.isConnected))
+    }
+    await artist.locator('.gh-drawer-list-head a').click()
+    await artist.locator('.gh-repo-row').first().waitFor()
+    await artist.locator('.gh-drawer-repo-work[href*="/team/textures/"]').click()
+    await artist.locator('.ws-topbar').waitFor()
+    await artist.getByText('project.json', { exact: true }).first().dblclick()
+    await artist.locator('.studio-editor canvas[aria-label="BBModel 三维视图"]').waitFor()
+    const [projectFile] = await Promise.all([
+      artist.waitForEvent('download'),
+      button(artist, '导出 .bbmodel').click(),
+    ])
+    assert.equal(projectFile.suggestedFilename(), 'project.bbmodel')
+    const exportedModel = await Bun.file(await projectFile.path()).json()
+    assert.equal(exportedModel.groups[0].name, 'body')
+    await artist.locator('.wb-center [data-tab="main"] [role=tab]').click()
+    await artist.locator('.ws-search input').fill('project')
+    await button(artist, '切换仓库').click()
+    await artist.getByRole('menuitem', { name: /测试组件/ }).click()
+    await artist.waitForURL(base + '/team/parts/assets')
+    await button(artist, '切换仓库').click()
+    await artist.getByRole('menuitem', { name: /测试贴图/ }).click()
+    await artist.waitForURL(/textures\/assets.*file=project.json/)
+    await artist.locator('.ws-topbar').waitFor()
+    assert.ok(await rail!.evaluate((el) => el.isConnected))
+    assert.equal(await artist.locator('.ws-search input').inputValue(), 'project')
+    await artist.locator('.ws-search input').fill('')
+    assert.equal(documents.length, 0)
+    assert.equal(trees.length, 1)
+    console.log('首页原位切仓、工作台复用、目录树缓存、位置恢复、JSON 模型预览及导出通过')
     await artist.goto(base + project + '/assets?file=draft.bbmodel')
     await button(artist, '横向页签').click()
     await artist.locator('.wb-right [data-tab=details] [role=tab]').waitFor()
@@ -223,22 +284,11 @@ try {
       .locator('.staging-subbar input[type=file]')
       .first()
       .setInputFiles({
-        name: 'rig.bbmodel',
+        name: 'rig.json',
         mimeType: 'application/json',
-        buffer: Buffer.from(
-          JSON.stringify({
-            meta: { format_version: '5.0' },
-            elements: [{ type: 'cube', uuid: 'part', from: [0, 0, 0], to: [4, 8, 4] }],
-            groups: [{ name: 'body', uuid: 'bone', origin: [2, 0, 2] }],
-            outliner: [{ uuid: 'bone', children: ['part'] }],
-            animations: [
-              { name: 'pose', length: 0 },
-              { name: 'walk', length: 1 },
-            ],
-          }),
-        ),
+        buffer: Buffer.from(JSON.stringify(rig)),
       })
-    const model = artist.locator('.staging-file-card[title^="rig.bbmodel"]')
+    const model = artist.locator('.staging-file-card[title^="rig.json"]')
     await model.dblclick()
     await artist.locator('.rig canvas').waitFor()
     const angle = artist.getByLabel('旋转 Y', { exact: true })
@@ -264,14 +314,30 @@ try {
     await artist.reload()
     const other = await browser.newPage()
     await login(other, 'artist@example.com', '/staging')
-    await other.locator('.staging-file-card[title^="rig.bbmodel"]').dblclick()
+    await other.locator('.staging-file-card[title^="rig.json"]').dblclick()
     assert.equal(await other.getByLabel('旋转 Y', { exact: true }).inputValue(), '32')
     await button(other, '动画').click()
     await other.getByLabel('编辑动画片段').selectOption('1')
     await button(other, '选择关键帧 0').waitFor()
     assert.equal(await other.getByLabel('旋转 Y', { exact: true }).inputValue(), '40')
+    other.once('dialog', (d) => void d.accept())
+    const replacement = { ...rig, groups: [{ ...rig.groups[0], rotation: [0, 17, 0] }] }
+    await other.getByLabel('选择 Blockbench 工程', { exact: true }).setInputFiles({
+      name: 'external.bbmodel',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(replacement)),
+    })
+    await other.waitForFunction(
+      () =>
+        document.querySelector<HTMLInputElement>('.rig input[aria-label="旋转 Y"]')?.value === '17',
+    )
+    await other.locator('.studio-editor [data-status=ready]').waitFor()
+    await other.reload()
+    await other.locator('.staging-file-card[title^="rig.json"]').dblclick()
+    assert.equal(await other.getByLabel('旋转 Y', { exact: true }).inputValue(), '17')
     await other.close()
-    console.log('暂存模型可视化编辑、静态姿态、插帧及独立浏览器上下文恢复通过')
+    console.log('JSON 工程暂存、静态姿态、插帧及独立浏览器上下文恢复与回导通过')
+    await artist.reload()
     await button(artist, '切换修改列表').click()
     await artist.getByRole('menuitem').filter({ hasText: firstBatch }).click()
     await artist.locator('.staging-file-card[title^="draft.bbmodel"]').waitFor()
