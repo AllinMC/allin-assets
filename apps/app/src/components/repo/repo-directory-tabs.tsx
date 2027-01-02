@@ -1,7 +1,13 @@
-import { useRef } from 'react'
-import { useEffect, useState } from 'react'
-import { Columns2, Folder, Plus, X } from 'lucide-react'
-import { cn } from '@allin-assets/ui'
+import { useRef, useEffect, useState, type ReactNode } from 'react'
+import { Columns2, Ellipsis, Folder, Plus, X } from 'lucide-react'
+import {
+  cn,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '@allin-assets/ui'
 
 export interface DirectoryTab {
   id: string
@@ -301,6 +307,45 @@ function tabLabel(path: string, rootLabel: string): string {
 }
 
 /** 文件夹目录页签条：多目录页签 + 新建 / 关闭 / 双目录分屏切换 */
+export function DirectoryMenu({
+  controller,
+  children,
+}: {
+  controller?: DirectoryTabsController
+  children?: ReactNode
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="wb-icon repo-more"
+          aria-label="更多文件操作"
+          title="目录页签与更多操作"
+        >
+          <Ellipsis />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        {controller && (
+          <>
+            <DropdownMenuItem onSelect={() => controller.addTab('')}>
+              <Plus />
+              新建目录页签
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={controller.toggleSplit}>
+              <Columns2 />
+              {controller.split ? '退出双目录视图' : '同时显示两个目录'}
+            </DropdownMenuItem>
+          </>
+        )}
+        {controller && children && <DropdownMenuSeparator />}
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function DirectoryTabsBar({
   rootLabel,
   tabs,
@@ -330,8 +375,9 @@ export function DirectoryTabsBar({
       ?.querySelector('[aria-selected=true]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [activeId])
+  if (tabs.length === 1 && !split) return null
   return (
-    <div ref={bar} className="ws-dir-tabs-bar" data-single={tabs.length === 1 && !split}>
+    <div ref={bar} className="ws-dir-tabs-bar">
       <div className="ws-dir-tabs-scroll" role="tablist" aria-label={`${rootLabel}目录页签`}>
         {tabs.map((tab) => {
           const primaryActive = tab.id === activeId

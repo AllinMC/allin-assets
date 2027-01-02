@@ -1307,165 +1307,303 @@
 .wb-host[data-pane='main'] > .ds-main-body {
   container-type: inline-size;
 }
-.wb-host .ws-root .ws-header-row {
-  min-height: 36px;
+
+/* 顶部固定的仓库上下文。主页面独占编辑区时，操作栏取代单独的标题页签。 */
+.repo-bar,
+.repo-facts,
+.repo-commands,
+.wb-page-tools,
+.repo-revision {
+  display: flex;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 6px;
-  padding: 3px 9px;
-}
-.wb-host .ws-header-repo {
-  max-width: 35%;
-  flex: 0 1 auto;
-}
-.wb-host .ws-header-repo .repo-crumbs {
-  flex-wrap: nowrap;
   min-width: 0;
 }
-.wb-host .ws-header-row .ws-dir-tabs-bar {
-  align-items: center;
-  min-height: 0;
-  min-width: 58px;
-  flex: 1 1 0;
-  padding: 0 0 0 6px;
-  border: 0;
-  border-left: 1px solid var(--ide-border);
-  background: none;
+.repo-bar {
+  flex: none;
+  min-height: 44px;
+  gap: 10px;
+  padding: 6px 12px;
+  background: var(--ide-editor);
+  border-bottom: 1px solid var(--ide-border);
+  color: var(--ide-text);
 }
-.wb-host .ws-header-row .ws-dir-tabs-scroll {
-  align-items: center;
-  scrollbar-width: thin;
-  overflow-y: hidden;
+.repo-bar .ws-header-repo {
+  flex: 0 1 auto;
+  max-width: min(48%, 430px);
 }
-.wb-host .ws-header-row .ws-dir-tabs-bar + .ide-grow {
-  display: none;
+.repo-bar .repo-crumbs {
+  flex-wrap: nowrap;
+  margin: 0;
+  font-size: 12px;
+  gap: 5px;
 }
-.wb-host .ws-header-row .ws-dir-tab {
-  border: 0;
-  border-radius: 4px;
-  height: 26px;
-  box-shadow: none;
-  background: none;
+.repo-bar .repo-crumb-org {
+  color: var(--ide-text-soft);
 }
-.wb-host .ws-header-row .ws-dir-tab.on {
-  background: color-mix(in srgb, var(--ide-accent) 10%, transparent);
+.repo-bar .repo-crumb-org:hover {
   color: var(--ide-link);
 }
-.wb-host .ws-header-row .ws-dir-tabs-bar[data-single='true'] .ws-dir-tab {
+.repo-bar .repo-crumb-sep {
+  flex: none;
+  color: var(--ide-muted);
+}
+.repo-bar .repo-crumb-switch {
+  padding: 0 5px;
+  height: 28px;
+  font-size: 13px;
+  gap: 6px;
+  border-radius: 5px;
+}
+.repo-bar .repo-crumb-switch > span {
+  max-width: 245px;
+}
+.repo-bar .repo-crumb-switch > svg {
+  flex: none;
+}
+.repo-bar .repo-crumb-switch > svg:last-child {
+  color: var(--ide-muted);
+}
+.repo-facts {
+  gap: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--ide-text-soft);
+  flex: none;
+}
+.repo-role {
+  order: 1;
+  color: var(--ide-muted);
+}
+.repo-bar .ws-rev-trigger,
+.repo-revision {
+  flex: none;
+  min-width: 0;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--ide-border);
+  background: var(--ide-panel);
+  color: var(--ide-text-soft);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.repo-bar .ws-rev-trigger:hover {
+  color: var(--ide-link);
+  background: var(--ide-hover);
+}
+.repo-bar .ws-rev-trigger.history {
+  color: var(--ide-link);
+  border-color: currentColor;
+}
+.repo-bar .ws-rev-trigger-msg,
+.repo-bar .ws-rev-trigger:not(.history) .ws-rev-trigger-tag {
   display: none;
 }
-.wb-host .ws-header-row .ws-dir-tabs-bar[data-single='true'] .ws-dir-tabs-scroll {
-  flex: 0 0 auto;
+.repo-commands {
+  margin-left: auto;
+  gap: 6px;
+  flex: none;
 }
-.wb-host .ws-header-row .ws-dir-tabs-bar[data-single='true'] .ws-dir-tabs-actions {
-  margin-right: auto;
+.repo-commands :is(button, a),
+.repo-bar .repo-more {
+  height: 28px;
+  font-size: 12px;
+  border-radius: 5px;
 }
-.wb-host .ws-header-row .ws-dir-tab-add,
-.wb-host .ws-header-row .ws-dir-split-btn {
+.repo-bar .repo-more {
+  width: 26px;
+  flex: none;
+  justify-content: center;
+  color: var(--ide-text-soft);
+}
+.repo-bar .repo-more svg {
+  height: 17px;
+  width: 17px;
+}
+.wb-page-tools {
+  gap: 2px;
+  flex: none;
+  border-left: 1px solid var(--ide-border);
+  padding-left: 8px;
+}
+.wb-page-tools .wb-layout-tools {
+  padding: 0;
+  border: 0;
+}
+.wb-page-tools .wb-icon {
+  height: 26px;
+  width: 26px;
+}
+.wb-page-tools .wb-icon:disabled {
+  display: none;
+}
+.wb-page-tools .wb-icon:not(:hover) {
+  background: transparent;
+}
+.wb-page-tools .wb-menu svg {
+  height: 16px;
+  width: 16px;
+}
+.wb-center > .wb-head {
+  height: 36px;
+}
+.wb-host .ws-root > .ws-dir-tabs-bar {
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+}
+.wb-host .ws-dir-tabs-scroll {
+  align-items: center;
+  scrollbar-width: thin;
+}
+.wb-host .ws-dir-tab {
+  height: 26px;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+}
+.wb-host .ws-dir-tab.on {
+  box-shadow: none;
+  color: var(--ide-link);
+  background: color-mix(in srgb, var(--ide-accent) 10%, transparent);
+}
+.wb-host .ws-dir-tab-add,
+.wb-host .ws-dir-split-btn {
   height: 26px;
   margin: 0;
   border: 0;
 }
-.wb-host .ws-header-row .ws-rev-trigger {
-  max-width: 140px;
-  min-width: 0;
-  height: 26px;
-  flex: 0 0 auto;
-  padding: 0 6px;
-  background: transparent;
-  border-color: transparent;
-}
-.wb-host .ws-header-row .ws-rev-trigger:hover {
-  background: var(--ide-hover);
-}
-.wb-host .ws-header-row .ws-rev-trigger-msg {
-  display: none;
-}
-.repo-commands {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex: none;
-}
-.repo-commands button {
-  height: 27px;
-  font-size: 12px;
-}
-.wb-host .ws-topbar:not(.staging-topbar) {
-  gap: 5px;
+.wb-host .ws-topbar {
+  gap: 8px;
   flex-wrap: nowrap;
-  min-height: 38px;
-  padding: 4px 8px;
+  min-height: 40px;
+  padding: 5px 10px;
+  background: var(--ide-panel);
 }
 .wb-host .ws-topbar .ws-address {
   min-width: 0;
   max-width: none;
   flex: 1 1 0;
-  border-color: transparent;
-  background: var(--ide-editor);
+  border: 1px solid transparent;
+  background: transparent;
   padding-inline: 4px;
+  gap: 2px;
 }
 .wb-host .ws-topbar .ws-address:is(:hover, :focus-within, .editing) {
   border-color: var(--ide-border);
+  background: var(--ide-editor);
 }
-.wb-host .ws-topbar .ws-address-display .ide-crumbs {
-  overflow: auto;
+.wb-host .ws-address-display .ide-crumbs {
+  overflow: auto hidden;
   scrollbar-width: none;
   flex-wrap: nowrap;
 }
-.wb-host .ws-topbar .ws-address-display .ide-crumbs > * {
+.wb-host .ws-address-display .ide-crumbs > * {
   flex-shrink: 0;
 }
+.wb-host .ws-address-display .win-crumb {
+  padding: 0 4px;
+  font-size: 12px;
+}
+.wb-host .ws-address-display .win-crumb.current,
+.wb-host .ws-address-display .win-crumb[aria-current='location'] {
+  color: var(--ide-text);
+  font-weight: 600;
+}
+.wb-host .ws-topbar .win-nav-btns {
+  gap: 0;
+  padding-right: 6px;
+  border-right: 1px solid var(--ide-border);
+}
 .wb-host .ws-topbar .ws-subbar {
-  padding: 0;
   min-height: 0;
-  border: none;
+  padding: 0;
+  border: 0;
   align-items: center;
   gap: 5px;
   flex: 0 0 auto;
   flex-wrap: nowrap;
+  background: transparent;
 }
 .wb-host .ws-topbar .ws-search {
-  width: clamp(116px, 17cqi, 196px);
+  width: clamp(125px, 18cqi, 225px);
   min-width: 0;
-  flex: 0 0 auto;
+  flex: none;
+}
+.wb-host .ws-topbar .ws-search input {
+  height: 28px;
+  font-size: 12px;
+  background: var(--ide-editor);
+}
+.wb-host .ws-topbar .ws-view-toggle,
+.wb-host .ws-subbar button[aria-label='排序'] {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
 }
 .wb-host .ws-subbar button[aria-label='排序'] {
-  height: 28px;
-  border: none;
-  box-shadow: none;
+  width: 26px;
+  height: 26px;
 }
-.wb-host .ws-subbar button[aria-label='排序'] span {
-  display: none;
+.wb-host .ws-subbar button[aria-label='排序']:hover,
+.wb-host .ws-view-toggle button:hover {
+  background: var(--ide-hover);
 }
-@container (max-width:760px) {
-  .wb-host
-    .ws-header-row
-    :is(.ws-dir-split-btn span, .repo-crumb-org, .repo-crumb-sep, .ws-rev-trigger-tag) {
+.wb-host .ws-view-toggle button[aria-pressed='true'] {
+  color: var(--ide-link);
+  background: color-mix(in srgb, var(--ide-accent) 12%, transparent);
+}
+@media (hover: hover) {
+  .wb-host .ws-topbar .ws-address:not(:hover, :focus-within) .ws-address-copy {
+    opacity: 0;
+  }
+}
+@container (max-width:880px) {
+  .dp-repo-head .repo-role {
     display: none;
+  }
+  .dp-repo-head .repo-commands a {
+    padding-inline: 8px;
+  }
+}
+@container (max-width:780px) {
+  .wb-page-tools .wb-layout-tools {
+    display: none;
+  }
+  .wb-page-tools {
+    padding-left: 6px;
+  }
+  .repo-bar {
+    gap: 7px;
+    padding-inline: 9px;
   }
   .wb-host .ws-topbar .ws-address-copy:not(.ws-address-edit-btn) {
     display: none;
   }
-  .wb-host .ws-topbar .win-nav-btns {
-    gap: 0;
+  .dp-repo-head .repo-commands a:first-child {
+    display: none;
+  }
+  .wb-host .ws-topbar {
+    gap: 4px;
+    padding-inline: 6px;
   }
 }
-@container (max-width:570px) {
-  .wb-host .ws-header-row .ws-header-repo {
-    max-width: 32%;
-    flex: 1 1 80px;
+@container (max-width:610px) {
+  .repo-bar :is(.repo-crumb-org, .repo-crumb-sep) {
+    display: none;
   }
-  .wb-host .ws-header-row .ws-rev-trigger {
-    gap: 2px;
-    padding: 0 1px;
+  .repo-bar .ws-header-repo {
+    max-width: none;
+    flex: 0 1 auto;
   }
-  .wb-host .ws-root .ws-header-row {
-    padding-inline: 4px;
-    gap: 2px;
-    flex-wrap: wrap;
+  .dp-repo-head .repo-facts > span:not(.repo-revision) {
+    display: none;
   }
-  .wb-host .ws-topbar:not(.staging-topbar) {
+  .wb-host .ws-root .ws-topbar {
     flex-wrap: wrap;
   }
   .wb-host .ws-topbar .ws-subbar {
@@ -1474,5 +1612,167 @@
   }
   .wb-host .ws-topbar .ws-search {
     flex: 1;
+  }
+}
+@container (max-width:440px) {
+  .repo-bar {
+    gap: 4px;
+    padding-inline: 5px;
+  }
+  .repo-bar button[aria-label='上传并提交'] span {
+    display: none;
+  }
+  .repo-bar button[aria-label='上传并提交'] {
+    padding: 0 7px;
+  }
+  .repo-bar .ws-rev-trigger > svg:first-child,
+  .repo-revision > svg {
+    display: none;
+  }
+  .dp-repo-head .repo-commands a:nth-child(2) {
+    display: none;
+  }
+  .wb-page-tools {
+    padding-left: 4px;
+  }
+  .wb-host .ws-header-repo .repo-crumb-switch > svg:first-child {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .repo-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .repo-bar .ws-header-repo {
+    max-width: 100%;
+  }
+  .repo-bar .repo-commands {
+    flex-wrap: wrap;
+  }
+}
+
+.wb-main:has(.repo-bar .wb-page-tools) .wb-right > .wb-stack > .wb-section:first-child {
+  min-height: 44px;
+}
+.wb-main:has(.repo-bar .wb-page-tools)
+  .wb-right
+  > .wb-stack
+  > .wb-section:first-child
+  > .wb-section-title {
+  height: 44px;
+  flex-basis: 44px;
+  border-bottom: 1px solid var(--ide-border);
+}
+.wb-main:has(.repo-bar .wb-page-tools)
+  .wb-right
+  .wb-section:first-child
+  .ide-tw.right
+  > .ide-tw-head {
+  top: 9px;
+}
+.staging-topbar .staging-changelist-trigger {
+  min-width: 0;
+  max-width: 145px;
+  flex-shrink: 0;
+}
+.staging-topbar .staging-subbar .staging-total {
+  display: none;
+}
+.wb-host .staging-topbar .staging-search {
+  flex: 0 1 160px;
+  min-width: 106px;
+  background: var(--ide-editor);
+}
+.wb-host .staging-topbar .staging-subbar {
+  max-width: 52%;
+  gap: 4px;
+}
+.wb-host .staging-topbar .staging-sort-select {
+  min-width: 78px;
+  max-width: 85px;
+  font-size: 12px;
+}
+@container (max-width:780px) {
+  .repo-bar .staging-add-label {
+    display: none;
+  }
+  .staging-topbar .staging-changelist-trigger {
+    max-width: 110px;
+  }
+}
+@container (max-width:680px) {
+  .wb-host .ws-root .staging-topbar {
+    flex-wrap: wrap;
+  }
+  .wb-host .staging-topbar .staging-subbar {
+    max-width: 100%;
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+  .wb-host .staging-topbar .staging-search {
+    flex: 1;
+  }
+}
+@media (max-width: 760px) {
+  .dp-repo-head .repo-commands a:first-child,
+  .dp-repo-head .repo-role,
+  .dp-repo-head .repo-crumb-org,
+  .dp-repo-head .repo-crumb-sep {
+    display: none;
+  }
+  .dp-repo-head .repo-commands a {
+    padding-inline: 6px;
+  }
+  .dp-repo-head .repo-facts > span:not(.repo-revision) {
+    display: none;
+  }
+  .dp-repo-head.repo-bar .ws-header-repo {
+    max-width: none;
+    flex: 1;
+  }
+  .staging-root .staging-topbar {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .staging-root .staging-topbar .ws-address {
+    flex: 1;
+    min-width: 0;
+  }
+  .staging-root .staging-topbar .staging-subbar {
+    width: 100%;
+    padding: 0;
+    gap: 3px;
+    border: 0;
+  }
+  .staging-root .staging-subbar .staging-search {
+    flex: 1;
+    min-width: 90px;
+  }
+  .staging-root .repo-bar .repo-crumb-org,
+  .staging-root .repo-bar .repo-crumb-sep {
+    display: none;
+  }
+  .staging-root .repo-bar .ws-header-repo {
+    max-width: none;
+    flex: 1;
+  }
+  .staging-root .repo-bar .repo-commands {
+    gap: 1px;
+  }
+  .staging-root .repo-bar .repo-commands button {
+    padding-inline: 5px;
+  }
+  .staging-root .repo-bar .ide-grow {
+    display: none;
+  }
+}
+@media (max-width: 450px) {
+  .dp-repo-head .repo-commands a:nth-child(2) {
+    display: none;
+  }
+  .staging-root .repo-bar .ws-rev-trigger > svg:first-child {
+    display: none;
   }
 }

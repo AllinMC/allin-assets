@@ -1,4 +1,4 @@
-import { ActivityPanes, useWorkbench } from '@/components/studio/workbench'
+import { PageLayoutTools, ActivityPanes, useWorkbench } from '@/components/studio/workbench'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -68,6 +68,7 @@ import { EditableAddressBar } from '@/components/repo/editable-address-bar'
 import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
 import { RepoCommitView } from '@/components/repo/repo-commit-view'
 import {
+  DirectoryMenu,
   DirectoryTabsBar,
   useDirectoryTabs,
   type DirectoryPane,
@@ -967,7 +968,7 @@ export function RepoWorkspace() {
         </div>
       )}
 
-      <div className="ws-header-row">
+      <header className="ws-header-row repo-bar">
         <div className="ws-header-repo">
           <RepoBreadcrumb
             org={orgSlug}
@@ -976,22 +977,7 @@ export function RepoWorkspace() {
             destination="workspace"
           />
         </div>
-        {!isVersionPage && !isReviewPage && !catParam && (
-          <DirectoryTabsBar
-            rootLabel="全部素材"
-            tabs={directoryTabs.tabs}
-            activeId={directoryTabs.activeId}
-            secondaryId={directoryTabs.secondaryId}
-            split={directoryTabs.split}
-            onReorder={directoryTabs.reorder}
-            onActivate={directoryTabs.activateTab}
-            onClose={directoryTabs.closeTab}
-            onAdd={() => directoryTabs.addTab('')}
-            onToggleSplit={directoryTabs.toggleSplit}
-          />
-        )}
 
-        <span className="ide-grow" />
         {latest > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -1050,35 +1036,39 @@ export function RepoWorkspace() {
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+        <span className="ide-grow" />
         {!isVersionPage && !isReviewPage && (
           <div className="repo-commands">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={refreshAll}
-              aria-label="刷新"
-            >
-              <RefreshCw size={14} />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setLocksOpen(true)}
-              aria-label="文件锁"
-            >
-              <Lock size={15} />
-              {locks.length > 0 && <span className="win-lock-count">{locks.length}</span>}
-            </Button>
+            <DirectoryMenu controller={catParam ? undefined : directoryTabs}>
+              <DropdownMenuItem onSelect={() => setLocksOpen(true)}>
+                <Lock />
+                文件锁{locks.length > 0 ? ' · ' + locks.length : ''}
+              </DropdownMenuItem>
+            </DirectoryMenu>
             {canWrite && !historical && (
-              <Button size="sm" onClick={() => setUploadOpen(true)}>
-                <Upload size={14} /> 上传并提交
+              <Button size="sm" aria-label="上传并提交" onClick={() => setUploadOpen(true)}>
+                <Upload size={14} />
+                <span>上传并提交</span>
               </Button>
             )}
           </div>
         )}
-      </div>
+        <PageLayoutTools />
+      </header>
+      {!isVersionPage && !isReviewPage && !catParam && (
+        <DirectoryTabsBar
+          rootLabel="全部素材"
+          tabs={directoryTabs.tabs}
+          activeId={directoryTabs.activeId}
+          secondaryId={directoryTabs.secondaryId}
+          split={directoryTabs.split}
+          onReorder={directoryTabs.reorder}
+          onActivate={directoryTabs.activateTab}
+          onClose={directoryTabs.closeTab}
+          onAdd={() => directoryTabs.addTab('')}
+          onToggleSplit={directoryTabs.toggleSplit}
+        />
+      )}
       <div className="ide-explorer">
         <div className="ide-explorer-main">
           {isVersionPage ? (
@@ -1140,6 +1130,7 @@ export function RepoWorkspace() {
                     onClick={goBack}
                     disabled={!!catParam || nav.pos <= 0}
                     aria-label="后退"
+                    title="后退"
                   >
                     <ArrowLeft size={14} />
                   </Button>
@@ -1150,6 +1141,7 @@ export function RepoWorkspace() {
                     onClick={goForward}
                     disabled={!!catParam || nav.pos >= nav.stack.length - 1}
                     aria-label="前进"
+                    title="前进"
                   >
                     <ArrowRight size={14} />
                   </Button>
@@ -1160,8 +1152,19 @@ export function RepoWorkspace() {
                     onClick={goUp}
                     disabled={!!catParam || !dirParam}
                     aria-label="上一级"
+                    title="上一级"
                   >
                     <ArrowUp size={14} />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={refreshAll}
+                    aria-label="刷新"
+                    title="刷新"
+                  >
+                    <RefreshCw size={14} />
                   </Button>
                 </div>
                 <EditableAddressBar
@@ -1206,6 +1209,7 @@ export function RepoWorkspace() {
                                 <button
                                   type="button"
                                   className="win-crumb"
+                                  aria-current={partial === dirParam ? 'location' : undefined}
                                   onClick={() => selectDir(partial)}
                                 >
                                   {segment}
@@ -1228,8 +1232,8 @@ export function RepoWorkspace() {
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" aria-label="排序">
-                        <ArrowUpDown size={13} /> <span>排序</span>
+                      <Button variant="outline" size="sm" aria-label="排序" title="排序">
+                        <ArrowUpDown size={14} />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-44">

@@ -1078,6 +1078,7 @@ export function AppShell() {
           </div>
         </aside>
         <MainDock
+          inlineHeader={!!repoContextMatch || !!orgPathMatch}
           title={
             settingsActive
               ? '设置'
@@ -1090,7 +1091,7 @@ export function AppShell() {
                       ? '审批中心'
                       : '资源管理器'
                   : overviewMatch
-                    ? (repoName ?? '仓库')
+                    ? '仓库概览'
                     : (orgName ?? '组织首页')
           }
         >

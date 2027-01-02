@@ -1,6 +1,6 @@
 import { StagedRig } from '@/components/studio/asset-editor'
 import { DraftStatus } from '@/components/studio/draft-status'
-import { ActivityPanes } from '@/components/studio/workbench'
+import { PageLayoutTools, ActivityPanes } from '@/components/studio/workbench'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
@@ -62,6 +62,7 @@ import {
 } from '@/components/repo/preview-windows'
 import { StagedFilePreview, StagedImagePreview } from '@/components/repo/staged-file-preview'
 import {
+  DirectoryMenu,
   DirectoryTabsBar,
   useDirectoryTabs,
   type DirectoryPane,
@@ -815,7 +816,7 @@ export function StagingPage() {
 
   return (
     <main className="ide-center ws-root staging-root">
-      <div className="ws-header-row">
+      <header className="ws-header-row repo-bar">
         <div className="ws-header-repo">
           <RepoBreadcrumb
             org={org}
@@ -824,20 +825,7 @@ export function StagingPage() {
             destination="staging"
           />
         </div>
-        <DirectoryTabsBar
-          rootLabel="暂存区"
-          tabs={directoryTabs.tabs}
-          activeId={directoryTabs.activeId}
-          secondaryId={directoryTabs.secondaryId}
-          split={directoryTabs.split}
-          onReorder={directoryTabs.reorder}
-          onActivate={directoryTabs.activateTab}
-          onClose={directoryTabs.closeTab}
-          onAdd={() => directoryTabs.addTab('')}
-          onToggleSplit={directoryTabs.toggleSplit}
-        />
 
-        <span className="ide-grow" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -847,7 +835,7 @@ export function StagingPage() {
               title="版本管理与历史修订"
             >
               <GitBranch size={13} />
-              <span className="staging-version-label">版本管理</span>
+
               <span className="ws-rev-trigger-num">r{latest}</span>
               <ChevronDown size={13} />
             </button>
@@ -896,68 +884,69 @@ export function StagingPage() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-
+        <span className="ide-grow" />
+        <div className="repo-commands">
+          <DirectoryMenu controller={directoryTabs} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="staging-add-trigger"
+                aria-label="添加素材"
+                disabled={!canWrite}
+              >
+                <FileUp size={14} /> <span className="staging-add-label">添加素材</span>
+                <ChevronDown size={12} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
+                <FileUp size={13} /> 多选文件
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => folderInput.current?.click()}>
+                <FolderOpen size={13} /> 整文件夹
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => zipInput.current?.click()}>
+                <Upload size={13} /> 上传 ZIP
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button
+            type="button"
+            size="sm"
+            disabled={!canWrite || rows.length === 0}
+            onClick={() => setSubmitOpen(true)}
+          >
+            <Upload size={14} /> <span>提交审批</span>
+          </Button>
+        </div>
+        <PageLayoutTools />
+      </header>
+      <DirectoryTabsBar
+        rootLabel="暂存区"
+        tabs={directoryTabs.tabs}
+        activeId={directoryTabs.activeId}
+        secondaryId={directoryTabs.secondaryId}
+        split={directoryTabs.split}
+        onReorder={directoryTabs.reorder}
+        onActivate={directoryTabs.activateTab}
+        onClose={directoryTabs.closeTab}
+        onAdd={() => directoryTabs.addTab('')}
+        onToggleSplit={directoryTabs.toggleSplit}
+      />
       <div className="staging-workspace">
         <div className="staging-workspace-main">
           <div className="ws-topbar staging-topbar">
             <h1 className="sr-only">暂存区</h1>
-            <div className="win-nav-btns">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                disabled={!currentDir}
-                onClick={() => updateStagingDir(parentDirOf(currentDir))}
-                aria-label="上一级暂存目录"
-                title="上一级暂存目录"
-              >
-                <ArrowUp size={14} />
-              </Button>
-            </div>
-            <EditableAddressBar
-              org={org}
-              repo={repo}
-              scope="staging"
-              dir={currentDir}
-              onJump={handleAddressJump}
-              onCopy={() => void copyStagingAddress()}
-              title={`当前地址：/${org}/${repo}/staging${currentDir ? `/${currentDir}` : ''}`}
-            >
-              <div className="ide-crumbs win-crumbs">
-                <button
-                  type="button"
-                  className={cn('win-crumb', !currentDir && 'ws-crumb-current')}
-                  onClick={() => updateStagingDir('')}
-                >
-                  暂存区
-                </button>
-                {dirSegments.map((segment, index) => {
-                  const partial = dirSegments.slice(0, index + 1).join('/')
-                  const last = index === dirSegments.length - 1
-                  return (
-                    <span key={partial} style={{ display: 'contents' }}>
-                      <span className="csep">›</span>
-                      <button
-                        type="button"
-                        className={cn('win-crumb', last && 'ws-crumb-current')}
-                        onClick={() => updateStagingDir(partial)}
-                      >
-                        {segment}
-                      </button>
-                    </span>
-                  )
-                })}
-              </div>
-            </EditableAddressBar>
-            <span className="ide-grow" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   className="staging-changelist-trigger"
                   aria-label="切换修改列表"
-                  title="切换修改列表（changelist）"
+                  title="切换修改列表"
                 >
                   <Layers size={13} />
                   <span className="staging-changelist-name">
@@ -1002,147 +991,161 @@ export function StagingPage() {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="staging-add-trigger"
-                  aria-label="添加素材"
-                  disabled={!canWrite}
-                >
-                  <FileUp size={14} /> <span className="staging-add-label">添加素材</span>
-                  <ChevronDown size={12} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
-                  <FileUp size={13} /> 多选文件
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => folderInput.current?.click()}>
-                  <FolderOpen size={13} /> 整文件夹
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => zipInput.current?.click()}>
-                  <Upload size={13} /> 上传 ZIP
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button
-              type="button"
-              size="sm"
-              disabled={!canWrite || rows.length === 0}
-              onClick={() => setSubmitOpen(true)}
-            >
-              <Upload size={14} /> 提交审批
-            </Button>
-          </div>
 
-          <div className="ws-subbar staging-subbar">
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={handleInputChange}
-            />
-            <input
-              ref={folderInput}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={handleInputChange}
-              {...{ webkitdirectory: '', directory: '' }}
-            />
-            <input
-              ref={zipInput}
-              type="file"
-              accept=".zip,application/zip"
-              className="hidden"
-              onChange={handleInputChange}
-            />
-            <div className="staging-search">
-              <Search size={13} />
-              <input
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="搜索暂存素材…"
-                aria-label="搜索暂存素材"
-              />
-              {searchActive && (
+            <div className="win-nav-btns">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={!currentDir}
+                onClick={() => updateStagingDir(parentDirOf(currentDir))}
+                aria-label="上一级暂存目录"
+                title="上一级暂存目录"
+              >
+                <ArrowUp size={14} />
+              </Button>
+            </div>
+            <EditableAddressBar
+              org={org}
+              repo={repo}
+              scope="staging"
+              dir={currentDir}
+              onJump={handleAddressJump}
+              onCopy={() => void copyStagingAddress()}
+              title={`当前地址：/${org}/${repo}/staging${currentDir ? `/${currentDir}` : ''}`}
+            >
+              <div className="ide-crumbs win-crumbs">
                 <button
                   type="button"
-                  className="staging-search-clear"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="清除搜索"
-                  title="清除搜索"
+                  className={cn('win-crumb', !currentDir && 'ws-crumb-current')}
+                  onClick={() => updateStagingDir('')}
                 >
-                  <X size={12} />
+                  暂存区
                 </button>
-              )}
-            </div>
-            <span className="staging-total">
-              {searchActive
-                ? `匹配 ${visibleFiles.length} 项 · ${formatBytes(visibleSize)}`
-                : `${folders.length} 个文件夹 · ${visibleFiles.length} 项 · ${formatBytes(visibleSize)}`}
-            </span>
-            <span className="ide-grow" />
-            <select
-              className="staging-move-select staging-sort-select"
-              value={sortKey}
-              onChange={(event) => setSortKey(event.target.value as StagingSortKey)}
-              aria-label="暂存素材排序"
-            >
-              <option value="name">按名称</option>
-              <option value="path">按路径</option>
-              <option value="size">按大小</option>
-              <option value="action">按操作</option>
-            </select>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'))}
-              aria-label={sortDir === 'asc' ? '当前升序，点击切换降序' : '当前降序，点击切换升序'}
-              title={sortDir === 'asc' ? '当前升序，点击切换降序' : '当前降序，点击切换升序'}
-            >
-              {sortDir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
-            </Button>
-            <div className="ws-view-toggle" role="group" aria-label="暂存区视图切换">
-              <button
-                type="button"
-                className={cn(viewMode === 'grid' && 'on')}
-                aria-label="图标视图"
-                aria-pressed={viewMode === 'grid'}
-                title="图标视图"
-                onClick={() => setViewMode('grid')}
+                {dirSegments.map((segment, index) => {
+                  const partial = dirSegments.slice(0, index + 1).join('/')
+                  const last = index === dirSegments.length - 1
+                  return (
+                    <span key={partial} style={{ display: 'contents' }}>
+                      <span className="csep">›</span>
+                      <button
+                        type="button"
+                        className={cn('win-crumb', last && 'ws-crumb-current')}
+                        aria-current={last ? 'location' : undefined}
+                        onClick={() => updateStagingDir(partial)}
+                      >
+                        {segment}
+                      </button>
+                    </span>
+                  )
+                })}
+              </div>
+            </EditableAddressBar>
+            <div className="ws-subbar staging-subbar">
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={handleInputChange}
+              />
+              <input
+                ref={folderInput}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={handleInputChange}
+                {...{ webkitdirectory: '', directory: '' }}
+              />
+              <input
+                ref={zipInput}
+                type="file"
+                accept=".zip,application/zip"
+                className="hidden"
+                onChange={handleInputChange}
+              />
+              <div className="staging-search">
+                <Search size={13} />
+                <input
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="搜索暂存素材…"
+                  aria-label="搜索暂存素材"
+                />
+                {searchActive && (
+                  <button
+                    type="button"
+                    className="staging-search-clear"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="清除搜索"
+                    title="清除搜索"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+              <span className="staging-total">
+                {searchActive
+                  ? `匹配 ${visibleFiles.length} 项 · ${formatBytes(visibleSize)}`
+                  : `${folders.length} 个文件夹 · ${visibleFiles.length} 项 · ${formatBytes(visibleSize)}`}
+              </span>
+              <span className="ide-grow" />
+              <select
+                className="staging-move-select staging-sort-select"
+                value={sortKey}
+                onChange={(event) => setSortKey(event.target.value as StagingSortKey)}
+                aria-label="暂存素材排序"
               >
-                <LayoutGrid size={13} />
-              </button>
-              <button
+                <option value="name">按名称</option>
+                <option value="path">按路径</option>
+                <option value="size">按大小</option>
+                <option value="action">按操作</option>
+              </select>
+              <Button
                 type="button"
-                className={cn(viewMode === 'list' && 'on')}
-                aria-label="列表视图"
-                aria-pressed={viewMode === 'list'}
-                title="列表视图"
-                onClick={() => setViewMode('list')}
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'))}
+                aria-label={sortDir === 'asc' ? '当前升序，点击切换降序' : '当前降序，点击切换升序'}
+                title={sortDir === 'asc' ? '当前升序，点击切换降序' : '当前降序，点击切换升序'}
               >
-                <List size={13} />
-              </button>
+                {sortDir === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+              </Button>
+              <div className="ws-view-toggle" role="group" aria-label="暂存区视图切换">
+                <button
+                  type="button"
+                  className={cn(viewMode === 'grid' && 'on')}
+                  aria-label="图标视图"
+                  aria-pressed={viewMode === 'grid'}
+                  title="图标视图"
+                  onClick={() => setViewMode('grid')}
+                >
+                  <LayoutGrid size={13} />
+                </button>
+                <button
+                  type="button"
+                  className={cn(viewMode === 'list' && 'on')}
+                  aria-label="列表视图"
+                  aria-pressed={viewMode === 'list'}
+                  title="列表视图"
+                  onClick={() => setViewMode('list')}
+                >
+                  <List size={13} />
+                </button>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setDetailsOpen((open) => !open)}
+                aria-label={detailsOpen ? '收起预览面板' : '展开预览面板'}
+                aria-pressed={detailsOpen}
+                title={detailsOpen ? '收起预览面板' : '展开预览面板'}
+              >
+                {detailsOpen ? <PanelRightClose size={15} /> : <PanelRight size={15} />}
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setDetailsOpen((open) => !open)}
-              aria-label={detailsOpen ? '收起预览面板' : '展开预览面板'}
-              aria-pressed={detailsOpen}
-              title={detailsOpen ? '收起预览面板' : '展开预览面板'}
-            >
-              {detailsOpen ? <PanelRightClose size={15} /> : <PanelRight size={15} />}
-            </Button>
           </div>
-
           <div className="staging-explorer-main">
             {!splitActive && visibleFiles.length > 0 && (
               <div className="staging-select-bar" aria-label="选择修改列表素材">

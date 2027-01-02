@@ -189,7 +189,9 @@ try {
       await artist
         .locator('.gh-drawer-repo-main[aria-current=page][href="/team/' + slug + '"]')
         .waitFor()
-      await artist.locator('.dp-repo-head').waitFor()
+      await artist.locator('.dp-repo-head .wb-page-tools').waitFor()
+      assert.equal(await artist.locator('.wb-center > .wb-head').count(), 0)
+      assert.equal(await artist.locator('.dp-repo-head .repo-crumb-switch').count(), 1)
       assert.equal(await filter.inputValue(), '测试')
       assert.ok(await searchInput!.evaluate((el) => el.isConnected))
     }
@@ -197,8 +199,24 @@ try {
     await artist.locator('.gh-repo-row').first().waitFor()
     await artist.locator('.gh-drawer-repo-work[href*="/team/textures/"]').click()
     await artist.locator('.ws-topbar').waitFor()
-    await artist.getByText('project.json', { exact: true }).first().dblclick()
+    const titleBar = artist.locator('.wb-center > .wb-head')
+    const inlineTools = artist.locator('.ws-header-row .wb-page-tools')
+    await inlineTools.waitFor()
+    assert.equal(await titleBar.count(), 0)
+    assert.equal(await artist.locator('.ws-dir-tabs-bar').count(), 0)
+    await button(artist, '更多文件操作').click()
+    await artist.getByRole('menuitem', { name: '新建目录页签', exact: true }).click()
+    await artist.locator('.ws-dir-tab').nth(1).waitFor()
+    await button(artist, '同时显示两个目录').click()
+    await artist.locator('.ws-dir-pane').nth(1).waitFor()
+    await button(artist, '退出双目录视图').click()
+    await artist.locator('.ws-dir-tab-close').last().click()
+    await artist.locator('.ws-dir-tabs-bar').waitFor({ state: 'detached' })
+    await artist.locator('.ide-file-name[title="project.json"]').dblclick()
     await artist.locator('.studio-editor canvas[aria-label="BBModel 三维视图"]').waitFor()
+    await titleBar.waitFor()
+    assert.equal(await inlineTools.count(), 0)
+    assert.equal(await titleBar.locator('[role=tab]').count(), 2)
     const [projectFile] = await Promise.all([
       artist.waitForEvent('download'),
       button(artist, '导出 .bbmodel').click(),
@@ -207,6 +225,10 @@ try {
     const exportedModel = await Bun.file(await projectFile.path()).json()
     assert.equal(exportedModel.groups[0].name, 'body')
     await artist.locator('.wb-center [data-tab="main"] [role=tab]').click()
+    await titleBar.locator('.wb-close').click()
+    await inlineTools.waitFor()
+    assert.equal(await titleBar.count(), 0)
+    console.log('单页仓库栏、目录页签、分屏、文档打开和关闭后布局工具归位通过')
     const workspace = (name: string) =>
       artist
         .locator('.ws-root')
@@ -233,9 +255,18 @@ try {
     assert.equal(trees.length, 1)
     console.log('首页原位切仓、工作台复用、目录树缓存、位置恢复、JSON 模型预览及导出通过')
     await artist.goto(base + project + '/assets?file=draft.bbmodel')
-    await button(artist, '横向页签').click()
+    const changeLayout = async (name: string) => {
+      const shortcut = button(artist, name)
+      if (await shortcut.isVisible()) await shortcut.click()
+      else {
+        await button(artist, '编辑区布局').click()
+        await artist.getByRole('menuitem', { name, exact: true }).click()
+      }
+    }
+    await artist.locator('.ws-topbar').waitFor()
+    await changeLayout('横向页签')
     await artist.locator('.wb-right [data-tab=details] [role=tab]').waitFor()
-    await button(artist, '纵向折叠').click()
+    await changeLayout('纵向折叠')
     await artist.locator('.wb-left [data-tab=categories] .wb-fold').click()
     assert.equal(
       await artist.locator('[data-tab=categories] .wb-fold').getAttribute('aria-expanded'),

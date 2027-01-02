@@ -1,6 +1,6 @@
 import { prefetchRepo, repoHref } from '@/lib/repo-navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Boxes, Check, ChevronDown, FolderKanban } from 'lucide-react'
+import { Boxes, Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '@allin-assets/api-client'
 import {
@@ -43,19 +43,18 @@ export function RepoBreadcrumb({
   return (
     <nav className="repo-crumbs" aria-label="仓库面包屑">
       <Link to={`/${org}`} className="repo-crumb-org">
-        <FolderKanban size={13} />
         <span>{orgName}</span>
       </Link>
-      <span className="repo-crumb-sep">/</span>
+      <ChevronRight className="repo-crumb-sep" size={14} aria-hidden="true" />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
             className="repo-crumb-switch"
             aria-label="切换仓库"
-            title="切换仓库"
+            title={currentName + ' · 切换仓库'}
           >
-            <Boxes size={13} />
+            <Boxes size={16} />
             <span>{currentName}</span>
             <ChevronDown size={13} />
           </button>

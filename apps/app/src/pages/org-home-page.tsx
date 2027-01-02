@@ -1,6 +1,6 @@
 import { ProductHub, MyDrafts } from '@/components/studio/products'
 import { ReleaseFeed } from '../components/studio/release-feed'
-import { DockPane } from '../components/studio/workbench'
+import { DockPane, PageLayoutTools } from '../components/studio/workbench'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight,
@@ -191,6 +191,7 @@ export function OrgHomePage() {
                   </Link>
                 </Button>
               </div>
+              <PageLayoutTools />
             </div>
           </BlurFade>
 

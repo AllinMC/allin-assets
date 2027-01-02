@@ -32,6 +32,7 @@ import { CATEGORY_KEYS, CATEGORY_META, categoryOf, type AssetCat } from '@/lib/r
 import { useAssetSelection } from '@/lib/use-asset-selection'
 import { ProductHub } from '@/components/studio/products'
 import { RepoReleases } from '@/components/repo/repo-releases'
+import { PageLayoutTools } from '@/components/studio/workbench'
 import { RepoBreadcrumb } from '@/components/repo/repo-breadcrumb'
 import { AssetContextMenu } from '@/components/repo/asset-context-menu'
 import { LocksDialog } from '@/components/repo/locks-dialog'
@@ -254,30 +255,35 @@ function RepoOverviewContent({ org, repo }: { org: string; repo: string }) {
 
   return (
     <main className="ide-center">
+      <header className="dp-repo-head repo-bar">
+        <div className="ws-header-repo">
+          <RepoBreadcrumb org={org} repo={repo} repoName={repoData.name} />
+        </div>
+        <div className="repo-facts">
+          <span className="repo-role">{ROLE_LABEL[orgData.role]}</span>
+          <span className="repo-revision">
+            <GitBranch size={13} />
+            {latest > 0 ? `r${latest}` : '尚无修订'}
+          </span>
+          <span>{entries.length.toLocaleString()} 个素材</span>
+        </div>
+        <nav className="repo-commands" aria-label="仓库快捷操作">
+          <Button size="sm" variant="ghost" asChild>
+            <Link to={'/' + org}>我的资源包</Link>
+          </Button>
+          <Button size="sm" variant="ghost" asChild>
+            <Link to={'/' + org + '/' + repo + '/staging'}>我的暂存</Link>
+          </Button>
+          <Button size="sm" asChild>
+            <Link to={workspaceHref}>
+              浏览文件 <ArrowRight size={14} />
+            </Link>
+          </Button>
+        </nav>
+        <PageLayoutTools />
+      </header>
       <div className="ide-editor">
         <div className="ide-page ov-page">
-          <header className="dp-repo-head">
-            <div>
-              <RepoBreadcrumb org={org} repo={repo} repoName={repoData.name} />
-              <small>
-                {ROLE_LABEL[orgData.role]} · {latest > 0 ? `主线 r${latest}` : '尚无修订'} ·{' '}
-                {entries.length} 个素材
-              </small>
-            </div>
-            <nav aria-label="仓库快捷操作">
-              <Button size="sm" variant="outline" asChild>
-                <Link to={'/' + org}>我的资源包</Link>
-              </Button>
-              <Button size="sm" variant="outline" asChild>
-                <Link to={'/' + org + '/' + repo + '/staging'}>我的暂存</Link>
-              </Button>
-              <Button size="sm" asChild>
-                <Link to={workspaceHref}>
-                  浏览文件 <ArrowRight size={14} />
-                </Link>
-              </Button>
-            </nav>
-          </header>
           <nav className="rp-tabs" aria-label="仓库视图" role="tablist">
             {REPO_TABS.map((item) => (
               <Link

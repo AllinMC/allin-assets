@@ -385,6 +385,18 @@ function LayoutMenu({ state, zone, active }: { state: State; zone: Position; act
             <DropdownMenuSeparator />
           </>
         )}
+        {zone === 'center' && (
+          <>
+            <DropdownMenuLabel>工作区布局</DropdownMenuLabel>
+            {layoutCommands(state).map(({ label, icon: Icon, disabled, run }) => (
+              <DropdownMenuItem key={label} disabled={disabled} onSelect={run}>
+                <Icon />
+                {label}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuLabel>显示面板</DropdownMenuLabel>
         {positions.flatMap((pos) =>
           list(state, pos).map((p) => (
@@ -444,62 +456,88 @@ function Sizer({ zone, state }: { zone: 'right' | 'bottom'; state: State }) {
   )
 }
 
+function layoutCommands(state: State) {
+  const layout = state.layout
+  const horizontal = layout.direction.left === 'row'
+  return [
+    { label: '切换左侧栏', icon: PanelLeft, pressed: state.leftOpen, run: state.toggleLeft },
+    {
+      label: horizontal ? '纵向折叠' : '横向页签',
+      icon: LayoutPanelLeft,
+      run: () =>
+        state.change((old) => ({
+          ...old,
+          direction: {
+            ...old.direction,
+            left: horizontal ? 'column' : 'row',
+            right: horizontal ? 'column' : 'row',
+          },
+        })),
+    },
+    {
+      label: '切换底部面板',
+      icon: PanelBottom,
+      disabled: !list(state, 'bottom').length,
+      pressed: !layout.folded,
+      run: () => state.change((old) => ({ ...old, folded: !old.folded })),
+    },
+    {
+      label: '切换右侧栏',
+      icon: PanelRight,
+      disabled: !list(state, 'right').length,
+      pressed: !layout.rightHidden,
+      run: () => state.change((old) => ({ ...old, rightHidden: !old.rightHidden })),
+    },
+  ]
+}
+
 function LayoutSwitches({ state }: { state: State }) {
-  const l = state.layout
-  const horizontal = l.direction.left === 'row'
   return (
     <div className="wb-layout-tools" role="group" aria-label="工作区布局">
-      <button
-        className="wb-icon"
-        title="切换左侧栏"
-        aria-label="切换左侧栏"
-        aria-pressed={state.leftOpen}
-        onClick={state.toggleLeft}
-      >
-        <PanelLeft />
-      </button>
-      <button
-        className="wb-icon"
-        title={horizontal ? '纵向折叠' : '横向页签'}
-        aria-label={horizontal ? '纵向折叠' : '横向页签'}
-        onClick={() =>
-          state.change((old) => ({
-            ...old,
-            direction: {
-              ...old.direction,
-              left: horizontal ? 'column' : 'row',
-              right: horizontal ? 'column' : 'row',
-            },
-          }))
-        }
-      >
-        <LayoutPanelLeft />
-      </button>
-      <button
-        className="wb-icon"
-        disabled={!list(state, 'bottom').length}
-        title="切换底部面板"
-        aria-label="切换底部面板"
-        aria-pressed={!l.folded}
-        onClick={() => state.change((old) => ({ ...old, folded: !old.folded }))}
-      >
-        <PanelBottom />
-      </button>
-      <button
-        className="wb-icon"
-        disabled={!list(state, 'right').length}
-        title="切换右侧栏"
-        aria-label="切换右侧栏"
-        aria-pressed={!l.rightHidden}
-        onClick={() => state.change((old) => ({ ...old, rightHidden: !old.rightHidden }))}
-      >
-        <PanelRight />
-      </button>
+      {layoutCommands(state).map(({ label, icon: Icon, disabled, pressed, run }) => (
+        <button
+          key={label}
+          type="button"
+          aria-label={label}
+          title={label}
+          disabled={disabled}
+          aria-pressed={pressed}
+          className="wb-icon"
+          onClick={run}
+        >
+          <Icon />
+        </button>
+      ))}
     </div>
   )
 }
 
-export function DockArea({ zone }: { zone: Position }) {
+function singleMain(state: State) {
+  const center = list(state, 'center')
+  return center.length === 1 && center[0]?.id === 'main'
+}
+
+/** 只有主页面时，布局工具与页面操作共用一行；多页签时跟随编辑区页签条。 */
+export function PageLayoutTools() {
+  const state = useWorkbench()
+  if (!state || !singleMain(state)) return null
+  return (
+    <div className="wb-page-tools">
+      <LayoutSwitches state={state} />
+      <div className="wb-menu">
+        <LayoutMenu state={state} zone="center" />
+      </div>
+    </div>
+  )
+}
+
+export function DockArea({
+  zone,
+  inlineHeader = false,
+}: {
+  zone: Position
+  inlineHeader?: boolean
+}) {
   const state = useWorkbench()!
   const [over, setOver] = useState<string | null>(null)
   const tabs = list(state, zone)
@@ -635,107 +673,113 @@ export function DockArea({ zone }: { zone: Position }) {
         </div>
       ) : (
         <>
-          <div className="wb-head">
-            <div
-              className="wb-tabs"
-              ref={bar}
-              role="tablist"
-              aria-label={names[zone] + '页签'}
-              onWheel={(e) => {
-                if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth)
-                  e.currentTarget.scrollLeft += e.deltaY
-              }}
-            >
-              {tabs.map((tab) => (
-                <div
-                  className={'wb-tab' + (state.drag && over === tab.id ? ' wb-insert' : '')}
-                  key={tab.id}
-                  data-tab={tab.id}
-                  draggable={tab.id !== 'main'}
-                  onDragStart={(e) => {
-                    if (tab.id === 'main') return
-                    e.dataTransfer.setData(dragType, tab.id)
-                    e.dataTransfer.effectAllowed = 'move'
-                    state.setDrag(tab.id)
-                  }}
-                  onDragOver={(e) => receive(e, tab.id)}
-                  onDrop={(e) => receive(e, tab.id)}
-                  onContextMenu={(e) => {
-                    e.preventDefault()
-                    state.focus(tab.id)
-                    const trigger = e.currentTarget
-                      .closest('.wb-head')
-                      ?.querySelector<HTMLButtonElement>('.wb-menu button')
-                    requestAnimationFrame(() =>
-                      trigger?.dispatchEvent(
-                        new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }),
-                      ),
-                    )
-                  }}
-                >
-                  <button
-                    role="tab"
-                    type="button"
-                    aria-selected={tab === active && !folded}
-                    title={tab.hint ?? tab.title}
-                    onClick={() => {
-                      if (zone === 'center' || tab !== active || folded) return state.focus(tab.id)
-                      if (zone === 'left') state.toggleLeft()
-                      else if (zone === 'right')
-                        state.change((old) => ({ ...old, rightHidden: true }))
-                      else state.change((old) => ({ ...old, folded: true }))
+          {!(inlineHeader && singleMain(state)) && (
+            <div className="wb-head">
+              <div
+                className="wb-tabs"
+                ref={bar}
+                role="tablist"
+                aria-label={names[zone] + '页签'}
+                onWheel={(e) => {
+                  if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth)
+                    e.currentTarget.scrollLeft += e.deltaY
+                }}
+              >
+                {tabs.map((tab) => (
+                  <div
+                    className={'wb-tab' + (state.drag && over === tab.id ? ' wb-insert' : '')}
+                    key={tab.id}
+                    data-tab={tab.id}
+                    draggable={tab.id !== 'main'}
+                    onDragStart={(e) => {
+                      if (tab.id === 'main') return
+                      e.dataTransfer.setData(dragType, tab.id)
+                      e.dataTransfer.effectAllowed = 'move'
+                      state.setDrag(tab.id)
                     }}
-                    onAuxClick={(e) => {
-                      if (e.button === 1) tab.close?.()
-                    }}
-                    onKeyDown={(e) => {
-                      const i = tabs.indexOf(tab)
-                      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-                        const n = (i + (e.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length
-                        e.preventDefault()
-                        if (e.altKey && tab.id !== 'main')
-                          state.move(
-                            tab.id,
-                            zone,
-                            e.key === 'ArrowLeft' ? tabs[n]?.id : tabs[n + 1]?.id,
-                          )
-                        else {
-                          state.focus(tabs[n]!.id)
-                          bar.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[n]?.focus()
-                        }
-                      }
+                    onDragOver={(e) => receive(e, tab.id)}
+                    onDrop={(e) => receive(e, tab.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault()
+                      state.focus(tab.id)
+                      const trigger = e.currentTarget
+                        .closest('.wb-head')
+                        ?.querySelector<HTMLButtonElement>('.wb-menu button')
+                      requestAnimationFrame(() =>
+                        trigger?.dispatchEvent(
+                          new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }),
+                        ),
+                      )
                     }}
                   >
-                    <span>{tab.title}</span>
-                  </button>
-                  {tab.close && (
                     <button
+                      role="tab"
                       type="button"
-                      className="wb-icon wb-close"
-                      title="关闭页签"
-                      aria-label={'关闭 ' + tab.title}
-                      onClick={tab.close}
+                      aria-selected={tab === active && !folded}
+                      title={tab.hint ?? tab.title}
+                      onClick={() => {
+                        if (zone === 'center' || tab !== active || folded)
+                          return state.focus(tab.id)
+                        if (zone === 'left') state.toggleLeft()
+                        else if (zone === 'right')
+                          state.change((old) => ({ ...old, rightHidden: true }))
+                        else state.change((old) => ({ ...old, folded: true }))
+                      }}
+                      onAuxClick={(e) => {
+                        if (e.button === 1) tab.close?.()
+                      }}
+                      onKeyDown={(e) => {
+                        const i = tabs.indexOf(tab)
+                        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                          const n =
+                            (i + (e.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length
+                          e.preventDefault()
+                          if (e.altKey && tab.id !== 'main')
+                            state.move(
+                              tab.id,
+                              zone,
+                              e.key === 'ArrowLeft' ? tabs[n]?.id : tabs[n + 1]?.id,
+                            )
+                          else {
+                            state.focus(tabs[n]!.id)
+                            bar.current
+                              ?.querySelectorAll<HTMLButtonElement>('[role=tab]')
+                              [n]?.focus()
+                          }
+                        }
+                      }}
                     >
-                      <X />
+                      <span>{tab.title}</span>
                     </button>
-                  )}
-                </div>
-              ))}
+                    {tab.close && (
+                      <button
+                        type="button"
+                        className="wb-icon wb-close"
+                        title="关闭页签"
+                        aria-label={'关闭 ' + tab.title}
+                        onClick={tab.close}
+                      >
+                        <X />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {zone === 'bottom' && (
+                <button
+                  className="wb-icon"
+                  aria-label={folded ? '展开底部面板' : '收起底部面板'}
+                  onClick={() => state.change((l) => ({ ...l, folded: !l.folded }))}
+                >
+                  {folded ? <ChevronUp /> : <ChevronDown />}
+                </button>
+              )}
+              {zone === 'center' && <LayoutSwitches state={state} />}
+              <div className="wb-menu">
+                <LayoutMenu state={state} zone={zone} active={active} />
+              </div>
             </div>
-            {zone === 'bottom' && (
-              <button
-                className="wb-icon"
-                aria-label={folded ? '展开底部面板' : '收起底部面板'}
-                onClick={() => state.change((l) => ({ ...l, folded: !l.folded }))}
-              >
-                {folded ? <ChevronUp /> : <ChevronDown />}
-              </button>
-            )}
-            {zone === 'center' && <LayoutSwitches state={state} />}
-            <div className="wb-menu">
-              <LayoutMenu state={state} zone={zone} active={active} />
-            </div>
-          </div>
+          )}
           {tabs.map((pane) => (
             <PaneMount key={pane.id} pane={pane} active={pane === active && !folded} />
           ))}
@@ -756,7 +800,15 @@ export function DockArea({ zone }: { zone: Position }) {
   )
 }
 
-export function MainDock({ title, children }: { title: string; children: ReactNode }) {
+export function MainDock({
+  title,
+  children,
+  inlineHeader,
+}: {
+  title: string
+  children: ReactNode
+  inlineHeader: boolean
+}) {
   const state = useWorkbench()!
   const active = current(state, 'center')
 
@@ -764,7 +816,7 @@ export function MainDock({ title, children }: { title: string; children: ReactNo
     <div className="ds-main wb-main">
       <div className="wb-columns">
         <div className="wb-editor">
-          <DockArea zone="center" />
+          <DockArea zone="center" inlineHeader={inlineHeader} />
           <DockPane id="main" title={title}>
             <div className="ds-main-body" data-active={active === 'main'}>
               {children}
