@@ -29,12 +29,12 @@
 
 ## 4. 技术栈锁定
 
-- 语言：TypeScript（全栈，单一语言）。
+- 核心平台与 Blockbench 插件使用 TypeScript。FR-29 规划的 Kotlin/JVM 仅限 `integrations/gradle-plugin` 的独立 Gradle 宿主构建，见 [ADR-0012](../../docs/adr/0012-monorepo-integrations.md)。
 - 后端：Bun + Hono + Drizzle ORM + `bun:sqlite`。
 - 前端：React + Vite + Tailwind CSS + shadcn/ui + TanStack Table + TanStack Query + react-hook-form + zod + lucide-react + sonner。
 - CLI：`aa`，TypeScript，`bun build --compile` 单文件可执行。
 - 桌面壳：Electron（P2，加载同一套用户端 SPA）。
-- 包管理：bun。
+- TypeScript 包管理使用 bun。
 
 ## 红线（出现即停止并先确认）
 

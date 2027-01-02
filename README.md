@@ -43,7 +43,7 @@ packages/
 docs/          # PRD / ARCHITECTURE / API / OPERATIONS / ADR / specs
 ```
 
-> 已实现：server / app / cli / protocol / api-client / ui（M1–M7）；`apps/admin` 仍为骨架（M8），`apps/desktop` 为 P2。
+用户工作台与脚本式 Gradle 接入已合入。第一期接下来依次安排 [M8 管理端与组织配额](docs/specs/m8-admin.md)、[M9 Gradle 构建插件](docs/specs/m9-gradle-plugin.md) 和 [M10 Blockbench 插件](docs/specs/m10-blockbench.md)。两个插件在本仓库内独立构建和发布，均处于规划阶段。Electron 桌面壳仍属第二期。
 
 ## 文档导航
 

@@ -81,13 +81,20 @@
 
 ### 管理端（独立用户体系，`/api/v1/admin/*`）
 
+以下操作已在 [管理端路由](../apps/server/src/interfaces/http/routes/admin.ts) 注册。登录和首次引导以外的管理操作使用独立的管理端会话。
+
 - **POST** `/api/v1/admin/login`：`{ email, password }` → 设置管理端会话 Cookie（`admin_session`） / **POST** `/api/v1/admin/logout`
 - **POST** `/api/v1/admin/bootstrap`：`{ email, password, displayName? }` — 一次性管理员引导（尚无管理员时可用，已有管理员 409）
+- **GET** `/api/v1/admin/settings` / **PATCH** `/api/v1/admin/settings`：`{ registrationEnabled?, defaultQuotaObjectSize?, defaultQuotaStorage? }`
+
+#### M8 拟议接口（尚未注册）
+
+下列路径供[管理端规格](specs/m8-admin.md)评审。接入前需核对最终契约和权限测试。
+
 - **GET** `/api/v1/admin/orgs`：全部组织列表（含配额）
 - **POST** `/api/v1/admin/orgs`：创建组织
 - **PATCH** `/api/v1/admin/orgs/{org}`：`{ name?, quotaObjectSize?, quotaStorage? }`（`null` = 不限）
 - **GET** `/api/v1/admin/orgs/{org}/members` / **POST** / **PATCH** `{ role }` / **DELETE**：组织用户与角色管理
-- **GET** `/api/v1/admin/settings` / **PATCH** `/api/v1/admin/settings`：`{ registrationEnabled?, defaultQuotaObjectSize?, defaultQuotaStorage? }`
 - **GET** `/api/v1/admin/admin-users`：管理员账号
 - **GET** `/api/v1/admin/audit-logs`：审计日志
 

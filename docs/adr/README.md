@@ -15,6 +15,7 @@
 | [0009](0009-admin-bootstrap.md) | 管理员引导：环境变量首建 + 管理端一次性引导 | 已接受 |
 | [0010](0010-p1-permission-granularity-org-level.md) | P1 权限粒度为组织级（不做仓库级 ACL） | 已接受 |
 | [0011](0011-repository-releases.md) | 将资产修订转换为可复现的发行包，隔离构建下载权限 | 提议 |
+| [0012](0012-monorepo-integrations.md) | 同仓维护 Gradle 和 Blockbench 插件，按宿主独立构建与发布 | 提议 |
 
 > 模板：状态 / 背景 / 决策 / 理由 / 后果 / 备选方案。
 

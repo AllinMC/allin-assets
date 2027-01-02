@@ -73,12 +73,12 @@ aa release lock-many studio/art@2.0.0 studio/fonts@1.1.0 > allin-assets.properti
 
 ## 接入 Gradle
 
-普通 Java 模块可直接使用 Gradle 的 Maven ZIP 解析、依赖缓存与资源任务。一个模块可以消费多个锁定版本的仓库。脚本可在仓库中评审和锁定，不需要发布插件，也不在构建时执行远程脚本。
+普通 Java 模块可直接使用 Gradle 的 Maven ZIP 解析、依赖缓存与资源任务。一个模块可以消费多个锁定版本的仓库。现有脚本可随消费项目评审和锁定，无需在构建时执行远程脚本。后续的 [M9 Gradle 插件](m9-gradle-plugin.md) 将继续支持同一版本锁。
 
 1. 在「资源发行」点击要使用的版本，核对修订和 SHA-256。点击「接入 Gradle」，将 [allin-assets.gradle](../../apps/app/src/lib/allin-assets.gradle) 和 `allin-assets.properties` 放在 Java 模块构建文件旁，审阅后随代码提交。
 2. 启用 Java 插件后添加一行。Kotlin DSL 用 `apply(from = "allin-assets.gradle")`，Groovy 用 `apply from: "allin-assets.gradle"`。脚本需要允许项目级仓库，使用 settings 集中管理仓库的项目需把同一专属仓库配置放到 settings。单仓库和多仓库锁均可使用，选择与下游工程对应的配置。
 3. 设置环境变量 `ALLIN_ASSETS_URL` 为可信的 HTTPS 服务根地址。本机可用 HTTP 回环地址。CI 密钥管理服务注入 `ALLIN_ASSETS_TOKEN`，值为仓库构建密钥。多仓库按上文分别设置。仅向受信任的构建提供凭据。复制的 ZIP 链接仍需授权，链接本身不含任何凭据。
-4. 运行 `./gradlew syncAllinAssets jar`。多模块项目请加上模块路径。同步任务核对 ZIP 的 SHA-256，更新生成目录里的资源。Java 资源任务会自动依赖同步任务，只将 PNG 和配套元数据加入 JAR，原有资源目录保持不变。请避免两边出现同名文件。
+4. 运行 `./gradlew syncAllinAssets jar`。多模块项目请加上模块路径。同步任务核对 ZIP 的 SHA-256，更新生成目录里的资源。Java 资源任务默认依赖同步任务。贴图预设只包含 PNG 和配套元数据，通用包按发行清单加入模型、音频等资源。原有资源目录保持不变。请避免两边出现同名文件。
 5. 验证过的固定版本可保留相同服务根地址并使用 `--offline` 重建。版本锁缺失、摘要不一致或首次下载失败都会停止构建。下载缓存及已交付的 JAR 不会随密钥撤销而消失。
 
 ### 密钥轮换
