@@ -62,7 +62,7 @@
 ### 对象传输
 
 - **POST** `/api/v1/orgs/{org}/repos/{repo}/objects/batch`：`{ operation: "upload"|"download", objects: [{ sha256, size }] }` → `{ objects: [{ sha256, size, actions: { upload?: { href }, download?: { href } }, error? }] }`。已有对象不给 `upload` 地址（去重）；下载不存在的对象给 `error: { code: "NOT_FOUND" }`；超配额 403 `QUOTA_EXCEEDED`。
-- **PUT** `/api/v1/orgs/{org}/repos/{repo}/objects/{sha256}`：流式上传；服务端校验摘要（不匹配 422）；已存在对象直接按去重返回；成功 → `{ object: { sha256, size } }`。
+- **PUT** `/api/v1/orgs/{org}/repos/{repo}/objects/{sha256}`：流式上传；服务端校验摘要（不匹配 422）；已存在对象直接按去重返回。登记新对象时在事务内重读组织的单文件与总容量限制，超限返回 403。成功 → `{ object: { sha256, size } }`。
 - **GET** `/api/v1/orgs/{org}/repos/{repo}/objects/{sha256}`：下载，支持单段 `Range`（206 / 416）；响应头含 `Accept-Ranges: bytes`、`ETag`。
 
 ### 提交与审批
@@ -130,4 +130,4 @@ lastUsedAt 和 lastVersion 初始为 null。服务打开归档后、开始响应
 | POST | `/products/:slug/versions` | 传入 revision 和三段式 version 生成不可变归档 |
 | GET | `/products/:slug/versions/:version/download` | 下载指定 ZIP，ETag 为归档摘要 |
 
-`X-Draft-Bytes` 指定暂存请求开头 JSON 清单的 UTF-8 字节数，后面按行顺序连续发送没有 blob 标识的文件内容。blob 只能引用同一账号同一仓库当前版本的内容。清单最多 16 MiB，文件总量最多 1 GiB 和 32768 条，仍受请求大小和组织配额限制。冲突返回 409。编排最多 64 条映射，归档最多 32768 个素材和 1 GiB 源文件。数据结构见 [workspace.ts](../packages/protocol/src/workspace.ts)。
+`X-Draft-Bytes` 指定暂存请求开头 JSON 清单的 UTF-8 字节数，后面按行顺序连续发送没有 blob 标识的文件内容。blob 只能引用同一账号同一仓库当前版本的内容。清单最多 16 MiB，文件总量最多 1 GiB 和 32768 条，仍受请求大小和组织配额限制。保存时按最新配额复查新文件大小和组织总用量。配额收紧后，仅复用原有文件且暂存总量不增加时，仍可删除文件或修改说明。冲突返回 409。编排最多 64 条映射，归档最多 32768 个素材和 1 GiB 源文件。数据结构见 [workspace.ts](../packages/protocol/src/workspace.ts)。

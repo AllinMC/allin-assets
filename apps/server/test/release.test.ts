@@ -1,5 +1,6 @@
 import { expect, it } from 'bun:test'
 import { createHash } from 'node:crypto'
+import type { DraftManifest } from '@allin-assets/protocol'
 import { unzipSync } from 'fflate'
 import { makeTestApp, postJson, signupAndLogin } from './helpers'
 import { patchPlatformSettings } from '../src/application/settings/settings'
@@ -407,5 +408,62 @@ it('按结构识别扩展名为 JSON 的 Blockbench 工程，按内容和修订�
   const current = await read(3)
   expect(current.filter((x) => x.modelFormat).map((x) => x.path)).toEqual(['scene.json'])
   expect((await read(1))[0]?.modelFormat).toBe('bbmodel')
+  sqlite.close()
+})
+
+it('收紧配额后可逐步移除超限草稿，新增或替换仍受限', async () => {
+  const { app, owner, sqlite, storage } = await setup()
+  const endpoint = path + '/draft'
+  const get = async () =>
+    (await (await app.request(endpoint, { headers: { cookie: owner } })).json()) as {
+      key: string
+      draft: DraftManifest | null
+    }
+  const { key } = await get()
+  const row = (id: string) => ({
+    id,
+    path: id,
+    source: 'file',
+    file: { name: id, size: 3, type: 'text/plain', lastModified: 0 },
+  })
+  const save = async (version: number, rows: unknown[], data = '') => {
+    const meta = new Blob([
+      JSON.stringify({
+        key,
+        version,
+        writeId: crypto.randomUUID(),
+        activeBatchId: 'b',
+        batches: [{ id: 'b', name: '草稿', createdAt: 1, rows }],
+      }),
+    ])
+    return (
+      await app.request(endpoint, {
+        method: 'PUT',
+        headers: { cookie: owner, 'X-Draft-Bytes': String(meta.size) },
+        body: new Blob([meta, data]),
+      })
+    ).status
+  }
+  expect(await save(0, [row('a'), row('b'), row('c')], 'abcdefghi')).toBe(200)
+  const [a, b] = (await get()).draft!.batches[0]!.rows
+  sqlite.exec('UPDATE orgs SET quota_storage=1')
+  expect(await save(1, [a, b])).toBe(200)
+  expect(await save(2, [a, row('c')], 'xyz')).toBe(403)
+  sqlite.exec('UPDATE orgs SET quota_storage=NULL,quota_object_size=1')
+  expect(await save(2, [a])).toBe(200)
+  expect(await save(3, [row('d')], 'xyz')).toBe(403)
+  expect((await get()).draft?.version).toBe(3)
+  sqlite.exec('UPDATE orgs SET quota_object_size=NULL')
+  const put = storage.put.bind(storage)
+  let written = ''
+  storage.put = async (k, data) => {
+    await put(k, data)
+    written = k
+    sqlite.exec('UPDATE orgs SET quota_object_size=1')
+  }
+  expect(await save(3, [row('d')], 'xyz')).toBe(403)
+  expect(await storage.stat(written)).toBeNull()
+  expect((await get()).draft?.version).toBe(3)
+  expect(await save(3, [])).toBe(200)
   sqlite.close()
 })

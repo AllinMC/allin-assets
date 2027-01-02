@@ -61,11 +61,11 @@ export async function submitStagedRows({
     const path = row.path.trim()
     const buffer = await row.file.arrayBuffer()
     const sha256 = await sha256Hex(buffer)
-    prepared.push({ row, path, buffer, sha256 })
+    prepared.push({ file: row.file, path, sha256 })
   }
   const batch = await api.objectsBatch(org, repo, {
     operation: 'upload',
-    objects: prepared.map((item) => ({ sha256: item.sha256, size: item.buffer.byteLength })),
+    objects: prepared.map((item) => ({ sha256: item.sha256, size: item.file.size })),
   })
   const needUpload = new Set(
     batch.objects.filter((item) => item.actions.upload).map((item) => item.sha256),
@@ -75,7 +75,7 @@ export async function submitStagedRows({
   for (const item of prepared) {
     if (needUpload.has(item.sha256) && !uploaded.has(item.sha256)) {
       uploaded.add(item.sha256)
-      await api.uploadObject(org, repo, item.sha256, new Uint8Array(item.buffer))
+      await api.uploadObject(org, repo, item.sha256, new Uint8Array(await item.file.arrayBuffer()))
     }
     changes.push({
       path: item.path,

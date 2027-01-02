@@ -147,6 +147,19 @@ try {
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
       'base64',
     )
+    // 损坏包不得留下部分文件或把错误内容当成新的有效对象。
+    const invalid = zipSync({ 'first.txt': bytes, 'damaged.txt': bytes }, { level: 0 })
+    invalid[30 + 'first.txt'.length + bytes.length + 30 + 'damaged.txt'.length] = 0
+    await artist.locator('.staging-subbar input[accept*="zip"]').setInputFiles({
+      name: 'broken.zip',
+      mimeType: 'application/zip',
+      buffer: Buffer.from(invalid),
+    })
+    await artist
+      .getByText(/ZIP 解压失败.*broken.zip/)
+      .first()
+      .waitFor()
+    assert.equal(await artist.locator('.staging-file-card').count(), 0)
     await artist.locator('.staging-subbar input[accept*="zip"]').setInputFiles({
       name: 'sample.zip',
       mimeType: 'application/zip',

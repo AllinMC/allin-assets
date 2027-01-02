@@ -7,16 +7,31 @@ export function isZipFile(file: File): boolean {
   )
 }
 
+// 与服务端草稿上限保持一致，限制的是实际解压后的数据量。
+const MAX_BYTES = 1024 ** 3
+const MAX_FILES = 32768
+const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0)
+  return n
+})
+function crc32(data: Uint8Array): number {
+  let crc = 0xffffffff
+  for (let i = 0; i < data.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ data[i]!) & 255]!
+  return (crc ^ 0xffffffff) >>> 0
+}
+
 interface ZipEntry {
   path: string
-  data: Uint8Array
+  data: Uint8Array<ArrayBuffer>
 }
 
 function normalizeZipPath(raw: string): string {
+  if (/^(?:[\\/]|[a-z]:)/i.test(raw)) throw Error('ZIP 文件路径必须是相对路径')
   const parts: string[] = []
   for (const part of raw.replace(/\\/g, '/').split('/')) {
     if (!part || part === '.') continue
-    if (part === '..' || part === '__MACOSX' || part === '.DS_Store') return ''
+    if (part === '..') throw Error('ZIP 文件路径不能包含上级目录')
+    if (part === '__MACOSX' || part === '.DS_Store') return ''
     parts.push(part)
   }
   return parts.join('/')
@@ -25,94 +40,129 @@ function normalizeZipPath(raw: string): string {
 function findEocd(view: DataView): number {
   const min = Math.max(0, view.byteLength - 65557)
   for (let offset = view.byteLength - 22; offset >= min; offset -= 1) {
-    if (view.getUint32(offset, true) === 0x06054b50) return offset
+    if (
+      view.getUint32(offset, true) === 0x06054b50 &&
+      offset + 22 + view.getUint16(offset + 20, true) === view.byteLength
+    )
+      return offset
   }
   return -1
 }
 
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
-  const copy = new Uint8Array(bytes.byteLength)
-  copy.set(bytes)
-  return copy.buffer
-}
-
-async function inflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream === 'undefined') {
-    throw new Error('当前浏览器不支持解压 ZIP')
+async function inflateRaw(blob: Blob, expected: number): Promise<Uint8Array<ArrayBuffer>> {
+  if (typeof DecompressionStream === 'undefined') throw Error('当前浏览器不支持解压 ZIP')
+  const reader = blob.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let size = 0
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > expected) throw Error('ZIP 条目大小不一致')
+      chunks.push(value)
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
   }
-  const stream = new Blob([toArrayBuffer(bytes)])
-    .stream()
-    .pipeThrough(new DecompressionStream('deflate-raw'))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) {
+    out.set(chunk, at)
+    at += chunk.length
+  }
+  return out
 }
 
 /** 解压 ZIP（支持 stored / deflate），返回安全化后的文件条目 */
-export async function readZipEntries(file: File): Promise<ZipEntry[]> {
-  const buffer = await file.arrayBuffer()
+async function* unzip(file: File): AsyncGenerator<ZipEntry> {
+  // 先读末尾目录定位信息，后续按条目切片，避免把整个 ZIP 和解压结果各常驻一份。
+  const tailStart = Math.max(0, file.size - 65557)
+  const buffer = await file.slice(tailStart).arrayBuffer()
   const view = new DataView(buffer)
   const eocd = findEocd(view)
   if (eocd < 0) throw new Error('不是有效的 ZIP 压缩包')
   const total = view.getUint16(eocd + 10, true)
-  let offset = view.getUint32(eocd + 16, true)
-  if (offset < 0 || offset >= view.byteLength) throw new Error('ZIP 目录偏移不合法')
-
-  const entries: ZipEntry[] = []
+  const directorySize = view.getUint32(eocd + 12, true)
+  const directoryStart = view.getUint32(eocd + 16, true)
+  if (
+    view.getUint16(eocd + 4, true) ||
+    view.getUint16(eocd + 6, true) ||
+    view.getUint16(eocd + 8, true) !== total
+  )
+    throw Error('不支持分卷 ZIP')
+  if (directoryStart + directorySize > tailStart + eocd || directorySize > 16 * 1024 ** 2)
+    throw Error('ZIP 目录偏移或大小不合法')
+  const directory = await file.slice(directoryStart, directoryStart + directorySize).arrayBuffer()
+  const central = new DataView(directory)
+  let offset = 0,
+    bytes = 0
+  let count = 0
   for (let index = 0; index < total; index += 1) {
-    if (offset + 46 > view.byteLength || view.getUint32(offset, true) !== 0x02014b50) {
+    if (offset + 46 > central.byteLength || central.getUint32(offset, true) !== 0x02014b50) {
       throw new Error('ZIP 中央目录损坏')
     }
-    const flags = view.getUint16(offset + 8, true)
-    const method = view.getUint16(offset + 10, true)
-    const compressedSize = view.getUint32(offset + 20, true)
-    const uncompressedSize = view.getUint32(offset + 24, true)
-    const nameLength = view.getUint16(offset + 28, true)
-    const extraLength = view.getUint16(offset + 30, true)
-    const commentLength = view.getUint16(offset + 32, true)
-    const localOffset = view.getUint32(offset + 42, true)
-    const rawName = new Uint8Array(buffer, offset + 46, nameLength)
+    const flags = central.getUint16(offset + 8, true)
+    const checksum = central.getUint32(offset + 16, true)
+    const method = central.getUint16(offset + 10, true)
+    const compressedSize = central.getUint32(offset + 20, true)
+    const uncompressedSize = central.getUint32(offset + 24, true)
+    const nameLength = central.getUint16(offset + 28, true)
+    const extraLength = central.getUint16(offset + 30, true)
+    const commentLength = central.getUint16(offset + 32, true)
+    const localOffset = central.getUint32(offset + 42, true)
+    if (offset + 46 + nameLength > directorySize) throw Error('ZIP 文件名越界')
+    const rawName = new Uint8Array(directory, offset + 46, nameLength)
     const rawPath = new TextDecoder('utf-8').decode(rawName)
     const nextOffset = offset + 46 + nameLength + extraLength + commentLength
     offset = nextOffset
 
-    if (rawPath.endsWith('/') || flags & 0x1) continue
+    if (offset > directorySize) throw Error('ZIP 中央目录损坏')
+    if (flags & 1) throw Error('不支持加密 ZIP')
+    if (rawPath.endsWith('/')) continue
     const path = normalizeZipPath(rawPath)
     if (!path) continue
-    if (compressedSize === 0) {
-      entries.push({ path, data: new Uint8Array(0) })
-      continue
-    }
-    if (localOffset + 30 > view.byteLength || view.getUint32(localOffset, true) !== 0x04034b50) {
-      throw new Error(`ZIP 文件头损坏：${path}`)
-    }
-    const localNameLength = view.getUint16(localOffset + 26, true)
-    const localExtraLength = view.getUint16(localOffset + 28, true)
-    const dataStart = localOffset + 30 + localNameLength + localExtraLength
-    if (dataStart + compressedSize > view.byteLength) {
-      throw new Error(`ZIP 数据越界：${path}`)
-    }
-    const compressed = new Uint8Array(buffer, dataStart, compressedSize)
-    let data: Uint8Array
+    if (++count > MAX_FILES) throw Error('ZIP 最多 32768 个文件')
+    bytes += uncompressedSize
+    if (bytes > MAX_BYTES) throw Error('ZIP 解压后不能超过 1 GiB')
+    if (localOffset + 30 > directoryStart) throw Error('ZIP 本地文件头越界')
+    const local = new DataView(await file.slice(localOffset, localOffset + 30).arrayBuffer())
+    if (
+      local.getUint32(0, true) !== 0x04034b50 ||
+      local.getUint16(8, true) !== method ||
+      local.getUint16(6, true) & 1
+    )
+      throw Error('ZIP 本地文件头损坏')
+    const dataStart = localOffset + 30 + local.getUint16(26, true) + local.getUint16(28, true)
+    if (dataStart + compressedSize > directoryStart) throw Error('ZIP 数据越界')
+    const blob = file.slice(dataStart, dataStart + compressedSize)
+    let data: Uint8Array<ArrayBuffer>
     if (method === 0) {
-      data = new Uint8Array(compressed)
+      if (compressedSize !== uncompressedSize) throw Error('ZIP 条目大小不一致')
+      data = new Uint8Array(await blob.arrayBuffer())
     } else if (method === 8) {
-      data = await inflateRaw(compressed)
-    } else {
-      throw new Error(`不支持的 ZIP 压缩方式：${method}`)
-    }
-    if (uncompressedSize !== data.byteLength) {
-      throw new Error(`ZIP 条目大小不一致：${path}`)
-    }
-    entries.push({ path, data })
+      data = await inflateRaw(blob, uncompressedSize)
+    } else throw Error('不支持的 ZIP 压缩方式')
+    if (data.length !== uncompressedSize) throw Error('ZIP 条目大小不一致')
+    if (crc32(data) !== checksum) throw Error('ZIP 文件 CRC 校验失败')
+    yield { path, data }
   }
+  if (offset !== directorySize) throw Error('ZIP 中央目录不完整')
+}
+
+export async function readZipEntries(file: File): Promise<ZipEntry[]> {
+  const entries: ZipEntry[] = []
+  for await (const entry of unzip(file)) entries.push(entry)
   return entries
 }
 
 export async function readZipFiles(file: File): Promise<Array<{ path: string; file: File }>> {
-  const entries = await readZipEntries(file)
-  return entries.map((entry) => ({
-    path: entry.path,
-    file: new File([toArrayBuffer(entry.data)], entry.path.split('/').pop() || entry.path, {
-      lastModified: file.lastModified,
-    }),
-  }))
+  const entries = []
+  for await (const { path, data } of unzip(file)) {
+    entries.push({
+      path,
+      file: new File([data], path.split('/').pop() || path, { lastModified: file.lastModified }),
+    })
+  }
+  return entries
 }

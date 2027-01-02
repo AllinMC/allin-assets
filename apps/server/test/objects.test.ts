@@ -324,3 +324,24 @@ describe('权限与跨租户隔离', () => {
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(data)
   })
 })
+
+it('上传期间收紧单对象上限时，最终登记必须按新限额拒绝并回收文件', async () => {
+  const { app, org, db, owner, storage, sqlite } = await setupRepo()
+  const put = storage.put.bind(storage)
+  let written = ''
+  storage.put = async (key, body) => {
+    await put(key, body)
+    written = key
+    db.update(orgs).set({ quotaObjectSize: 1 }).where(eq(orgs.id, org.id)).run()
+  }
+  const body = bytes('example')
+  const response = await app.request(objectHref(sha256(body)), {
+    method: 'PUT',
+    headers: { cookie: owner },
+    body,
+  })
+  expect(response.status).toBe(403)
+  expect(db.select().from(objects).all()).toHaveLength(0)
+  expect(await storage.stat(written)).toBeNull()
+  sqlite.close()
+})

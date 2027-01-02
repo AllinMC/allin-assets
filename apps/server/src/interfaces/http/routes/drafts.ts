@@ -11,7 +11,7 @@ import { newId } from '../../../infrastructure/ids'
 import { getOrgMembership } from '../../../application/org/membership'
 import { getRepoBySlug } from '../../../application/repo/repo'
 import { hasPermission } from '../../../domain/org/permissions'
-import { getOrgObjectUsage } from '../../../application/object/object'
+import { getOrgObjectUsage, type QuotaOrg } from '../../../application/object/object'
 
 const base = '/:org/repos/:repo/draft'
 const conflict = (c: Context) =>
@@ -139,19 +139,32 @@ export function draftRoutes(db: AppDb, storage: StorageDriver) {
           b.rows.filter((r) => r.modelFormat === 'bbmodel').map((r) => r.file.blob),
         ) ?? [],
       )
-      for (const f of files) {
-        if (a.org.quotaObjectSize !== null && f.size > a.org.quotaObjectSize) return quota()
-        size += f.size
-        if (f.blob) {
-          if (old.get(f.blob) !== f.size) return bad()
-        } else offset += f.size
+      // 旧附件只校验引用，不因管理员收紧配额而阻止删除。新内容必须满足当前限制。
+      let largestNew: number | undefined
+      for (const file of files) {
+        size += file.size
+        if (file.blob) {
+          if (old.get(file.blob) !== file.size) return bad()
+        } else {
+          offset += file.size
+          largestNew = Math.max(largestNew ?? 0, file.size)
+        }
       }
       if (offset !== staged.size || size > 1024 ** 3) return bad()
-      if (
-        a.org.quotaStorage !== null &&
-        getOrgObjectUsage(db, a.org.id) - a.size + size > a.org.quotaStorage
-      )
-        return quota()
+      const exceedsLimits = (org: QuotaOrg) => {
+        if (largestNew === undefined && size <= a.size) return false
+        if (
+          largestNew !== undefined &&
+          org.quotaObjectSize !== null &&
+          largestNew > org.quotaObjectSize
+        )
+          return true
+        return (
+          org.quotaStorage !== null &&
+          getOrgObjectUsage(db, org.id) - a.size + size > org.quotaStorage
+        )
+      }
+      if (exceedsLimits(a.org)) return quota()
       offset = length
       for (const row of rows) {
         const { file } = row
@@ -177,11 +190,7 @@ export function draftRoutes(db: AppDb, storage: StorageDriver) {
           const current = scope(c, db)
           if (current instanceof Response) return current
           if (current.key !== a.key || current.version !== a.version) return conflict(c)
-          if (
-            current.org.quotaStorage !== null &&
-            getOrgObjectUsage(db, a.org.id) - a.size + size > current.org.quotaStorage
-          )
-            return quota()
+          if (exceedsLimits(current.org)) return quota()
           const values = {
             ...a.ids,
             version: data.version,
