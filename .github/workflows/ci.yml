@@ -59,6 +59,10 @@ jobs:
           TASK: ${{ matrix.task }}
         run: bash .github/scripts/ci.sh "$TASK"
 
+      - name: Build Blockbench plugin
+        if: matrix.task == 'build'
+        run: bun run build:blockbench > /dev/null 2>&1
+
   result:
     name: CI passed
     if: ${{ always() }}

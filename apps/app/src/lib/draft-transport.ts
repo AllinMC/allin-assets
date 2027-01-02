@@ -1,8 +1,15 @@
-import { request, type DraftManifest } from '@allin-assets/api-client'
+import {
+  browserTransport,
+  DraftConflict,
+  getDraft,
+  readDraftFile,
+  putDraft,
+  type DraftManifest,
+} from '@allin-assets/api-client'
 import type { StagingState } from './staging'
 import { readDraft, clearLegacy } from './staging-db'
 
-export class DraftConflict extends Error {}
+export { DraftConflict }
 type Channel = {
   path: string
   key: string
@@ -44,10 +51,7 @@ async function hydrate(
         files.set(row.id, known)
         continue
       }
-      const res = await fetch('/api/v1' + c.path + '/files/' + f.blob, { cache: 'no-store' })
-      if (!res.ok) throw Error('暂存文件已变动，请重新加载')
-      const data = await res.blob()
-      if (data.size !== f.size) throw Error('文件下载不完整，请重试')
+      const data = await readDraftFile(browserTransport, c.path, f)
       const file = new File([data], f.name, { type: f.type, lastModified: f.lastModified })
       c.blobs.set(file, f.blob)
       files.set(row.id, file)
@@ -63,8 +67,7 @@ async function hydrate(
   }
 }
 export async function pull(c: Channel, previous?: { remote: Channel; snapshot?: StagingState }) {
-  const { key, draft } = await request<{ key: string; draft: DraftManifest | null }>(c.path)
-  if (key !== c.key) throw Error('登录账号已变更，请重新登录')
+  const { key, draft } = await getDraft(browserTransport, c.path, c.key)
   c.version = draft?.version ?? 0
   const cached = new Map<string, File>()
   if (previous?.remote.key === key)
@@ -112,20 +115,7 @@ export async function push(c: Channel, state: StagingState, writeId: string) {
       }),
     })),
   }
-  const json = new Blob([JSON.stringify(manifest)])
-  const response = await fetch('/api/v1' + c.path, {
-    method: 'PUT',
-    headers: { 'X-Draft-Bytes': String(json.size) },
-    body: new Blob([json, ...parts], { type: 'application/octet-stream' }),
-  })
-  const result = (await response.json().catch(() => null)) as {
-    draft?: DraftManifest
-    error?: { message: string }
-  } | null
-  if (response.status === 409) throw new DraftConflict('其他窗口已更新，请下载本页修改后重新加载')
-  const draft = result?.draft
-  if (!response.ok || !draft || draft.key !== c.key || draft.writeId !== writeId)
-    throw Error(result?.error?.message || '服务器未确认保存，请检查网络后重试')
+  const draft = await putDraft(browserTransport, c.path, manifest, parts)
   c.version = draft.version
   const next = new WeakMap<File, string>()
   draft.batches.forEach((batch, i) =>

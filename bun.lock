@@ -85,6 +85,14 @@
         "zod": "^4.6.7",
       },
     },
+    "integrations/blockbench": {
+      "name": "@allin-assets/blockbench",
+      "version": "0.1.0",
+      "dependencies": {
+        "@allin-assets/api-client": "workspace:*",
+        "@allin-assets/protocol": "workspace:*",
+      },
+    },
     "packages/api-client": {
       "name": "@allin-assets/api-client",
       "version": "0.1.0",
@@ -127,6 +135,8 @@
     "@allin-assets/api-client": ["@allin-assets/api-client@workspace:packages/api-client"],
 
     "@allin-assets/app": ["@allin-assets/app@workspace:apps/app"],
+
+    "@allin-assets/blockbench": ["@allin-assets/blockbench@workspace:integrations/blockbench"],
 
     "@allin-assets/cli": ["@allin-assets/cli@workspace:apps/cli"],
 
