@@ -79,17 +79,27 @@
 - **POST** `/api/v1/orgs/{org}/repos/{repo}/locks`：`{ path }` 独占锁定（需要 `repo.write`；默认 24h；他人持有效锁 409；自己已有锁则续期 200）→ `{ lock }` 201。
 - **DELETE** `/api/v1/orgs/{org}/repos/{repo}/locks/{id}`：解锁（持锁人，或拥有 `lock.force` 权限）→ `{ ok: true }`。
 
-### 管理端（独立用户体系，`/api/v1/admin/*`）
+### 管理端
 
-- **POST** `/api/v1/admin/login`：`{ email, password }` → 设置管理端会话 Cookie（`admin_session`） / **POST** `/api/v1/admin/logout`
-- **POST** `/api/v1/admin/bootstrap`：`{ email, password, displayName? }` — 一次性管理员引导（尚无管理员时可用，已有管理员 409）
-- **GET** `/api/v1/admin/orgs`：全部组织列表（含配额）
-- **POST** `/api/v1/admin/orgs`：创建组织
-- **PATCH** `/api/v1/admin/orgs/{org}`：`{ name?, quotaObjectSize?, quotaStorage? }`（`null` = 不限）
-- **GET** `/api/v1/admin/orgs/{org}/members` / **POST** / **PATCH** `{ role }` / **DELETE**：组织用户与角色管理
-- **GET** `/api/v1/admin/settings` / **PATCH** `/api/v1/admin/settings`：`{ registrationEnabled?, defaultQuotaObjectSize?, defaultQuotaStorage? }`
-- **GET** `/api/v1/admin/admin-users`：管理员账号
-- **GET** `/api/v1/admin/audit-logs`：审计日志
+以下接口相对于 `/api/v1/admin`。使用独立的管理端 Cookie，禁止混用用户端、个人令牌和构建凭据。写请求应同源。管理页面携带 `X-Admin-Id` 校验当前账号，提供时若与会话不符返回 401。响应不缓存。
+
+| 方法 | 路径 | 输入与结果 |
+| --- | --- | --- |
+| GET | `/session` | 返回 `{admin, needsBootstrap}`。无登录时 admin 为 null |
+| POST | `/bootstrap` | 邮箱、密码和可选 displayName。仅允许创建首位管理员，之后返回 409 |
+| POST | `/login`、`/logout` | 登录传入 email 和 password，返回脱敏身份并设置会话。退出撤销当前会话 |
+| GET、PATCH | `/settings` | 读取或部分更新 registrationEnabled、defaultQuotaObjectSize、defaultQuotaStorage |
+| GET | `/orgs` | 各组织的标识、名称、成员数、配额、对象数及已用字节数，包含暂存用量 |
+| POST | `/orgs` | slug、name，加 ownerId 或 ownerEmail 指定一个已有用户。原子创建组织与所有者，继承当前默认配额 |
+| GET | `/orgs/{org}` | 返回 org 及服务端角色权限表 roles，路径中的 org 为组织 slug |
+| PATCH | `/orgs/{org}` | 只更新提交的 name、quotaObjectSize、quotaStorage。容量均以非负整数字节表示，零为零额度，null 表示不限 |
+| POST | `/users/search` | 请求体传 query，按名称片段、账号标识或完整邮箱查找，最多返回 30 项脱敏用户摘要 |
+| GET、POST | `/orgs/{org}/members` | 列出成员或按 email、userId 二选一并指定 role 添加已有用户。重复添加返回 409 |
+| PATCH、DELETE | `/orgs/{org}/members/{userId}` | 修改 role 或移除成员。成员不存在返回 404，移除或降级最后一名所有者返回 409 |
+| GET | `/admin-users` | 管理员标识、显示名、遮挡后的邮箱和创建时间 |
+| GET | `/audit-logs` | 按 org、actor、target、action、result、from、until 筛选。返回 items 和 total，默认每页 30 条，limit 为 1 至 100，offset 从零开始 |
+
+审计时间范围使用 UTC ISO 时间，含起点、不含终点。result 取 `success` 或 `failure`。详情只含服务端生成的摘要，文件路径、口令与凭据不进入管理端审计响应。类型及校验规则见[共享协议](../packages/protocol/src/admin/console.ts)。
 
 ## 资产发行（FR-28）
 

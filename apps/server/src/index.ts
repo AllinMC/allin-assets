@@ -23,6 +23,7 @@ await ensureBootstrapAdminFromEnv(db)
 const storage = createStorageDriver(config.storage)
 const app = createApp(db, {
   storage,
+  adminRoot: process.env.ADMIN_ROOT || resolve(import.meta.dir, '../../admin/dist'),
   webRoot: process.env.WEB_ROOT || resolve(import.meta.dir, '../../app/dist'),
 })
 

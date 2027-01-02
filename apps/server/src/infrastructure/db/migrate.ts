@@ -190,6 +190,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   actor TEXT NOT NULL,
   action TEXT NOT NULL,
   target TEXT,
+  result TEXT NOT NULL DEFAULT 'success',
+  detail TEXT,
   created_at TEXT NOT NULL
 );
 `
@@ -219,6 +221,12 @@ function migrateObjectsTable(sqlite: Database) {
 export function migrate(sqlite: Database) {
   sqlite.exec(MIGRATION_SQL)
   migrateObjectsTable(sqlite)
+  const auditColumns = sqlite.query<{ name: string }, []>('PRAGMA table_info(audit_logs)').all()
+  if (!auditColumns.some((c) => c.name === 'result'))
+    sqlite.exec("ALTER TABLE audit_logs ADD COLUMN result TEXT NOT NULL DEFAULT 'success'")
+  if (!auditColumns.some((c) => c.name === 'detail'))
+    sqlite.exec('ALTER TABLE audit_logs ADD COLUMN detail TEXT')
+  sqlite.exec('CREATE INDEX IF NOT EXISTS audit_time ON audit_logs(created_at DESC, id DESC)')
   const releaseColumns = sqlite.query<{ name: string }, []>('PRAGMA table_info(releases)').all()
   if (!releaseColumns.some((c) => c.name === 'rules_json'))
     sqlite.exec('ALTER TABLE releases ADD COLUMN rules_json TEXT')

@@ -1,6 +1,6 @@
 import { draftRoutes } from './routes/drafts'
 import { productRoutes } from './routes/products'
-import { mountUserWeb } from './web'
+import { mountAdminWeb, mountUserWeb } from './web'
 import { Hono } from 'hono'
 import type { AppDb } from '../../infrastructure/db/client'
 import type { StorageDriver } from '../../infrastructure/storage/driver'
@@ -16,6 +16,7 @@ import { submissionRoutes } from './routes/submissions'
 
 export interface AppDeps {
   webRoot?: string
+  adminRoot?: string
   storage: StorageDriver
 }
 
@@ -38,6 +39,7 @@ export function createApp(db: AppDb, deps: AppDeps) {
   app.route('/api/v1/orgs', lockRoutes(db))
   app.route('/api/v1/admin', adminRoutes(db))
 
+  if (deps.adminRoot) mountAdminWeb(app, deps.adminRoot)
   if (deps.webRoot) mountUserWeb(app, deps.webRoot)
   else app.get('/', (c) => c.text('AllinAssets API'))
   return app

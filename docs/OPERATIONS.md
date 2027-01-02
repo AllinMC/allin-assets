@@ -10,6 +10,7 @@
 
 - `HOST` 指定监听地址。默认 `0.0.0.0`，仅供本机使用时设为 `127.0.0.1`。
 - `WEB_ROOT` 默认为项目的 `apps/app/dist`。启动前执行 `bun run build:web`，也可配置为独立的 Vite 产物目录。若没有构建产物，根路径返回 API 文本。
+- `ADMIN_ROOT` 指向管理端构建目录，默认 `apps/admin/dist`。管理入口为 `/admin/`，API 在 `/api/v1/admin/`。在代理层同时限制这两处入口，保留原始 Host 与 HTTPS 来源，禁止记录请求体和 Cookie。不要把管理入口暴露到公开隧道。
 - `PORT`：服务端监听端口（默认 3000）。
 - `DATABASE_PATH`：`bun:sqlite` 数据库文件路径。
 - `STORAGE_DRIVER`：`local`（默认）或 `s3`。
@@ -19,11 +20,17 @@
 启动：
 
 ```bash
-bun install
+bun install --frozen-lockfile
+bun run build:web
+bun run --cwd apps/admin build
 bun run --smol apps/server/src/index.ts
 ```
 
 健康检查：`GET /health`（200 表示存活）。
+
+首次部署时先限制访问，从受控环境提供 `BOOTSTRAP_ADMIN_EMAIL` 与 `BOOTSTRAP_ADMIN_PASSWORD`，或在本机打开管理端完成一次性引导。确认登录并移除临时引导配置后再开放受信任的访问入口。不要复用用户工作台的密码。创建组织需要一个已注册的用户担任所有者。
+
+升级前备份数据库、对象目录和现有程序。启动时为历史审计表补充结果、摘要与时间索引，不改动已登记对象和草稿。升级后检查管理员会话与用户会话隔离、旧审计及草稿可读性。回滚先切回旧程序和静态文件，避免用旧备份覆盖升级后的新写入。
 
 测试期公网访问（Cloudflare 临时隧道）：
 

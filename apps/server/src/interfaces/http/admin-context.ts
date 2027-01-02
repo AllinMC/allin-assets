@@ -10,5 +10,7 @@ export const ADMIN_SESSION_COOKIE = 'admin_session'
 export function getAdminUser(c: Context, db: AppDb): AdminUser | null {
   const token = getCookie(c, ADMIN_SESSION_COOKIE)
   if (!token) return null
-  return findAdminBySessionToken(db, token)
+  const admin = findAdminBySessionToken(db, token)
+  const expected = c.req.header('x-admin-id')
+  return expected && expected !== admin?.id ? null : admin
 }
