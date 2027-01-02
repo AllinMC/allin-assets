@@ -1,6 +1,6 @@
 # 功能规格：M7 用户端 Web（apps/app）
 
-> 状态：开发中（待用户验收前端）　·　关联 PRD：FR-11、FR-13　·　分支：feature/m7-user-web
+> [PR #34](https://github.com/AllinMC/allin-assets/pull/34) 已合入，待版本验收。对应 [FR-11](https://github.com/AllinMC/allin-assets/issues/11) 和 [FR-13](https://github.com/AllinMC/allin-assets/issues/13)。独立模型插件见 [M10](m10-blockbench.md)。
 
 > 桌面端布局、页签、预览与编辑以 [M7 工作区与素材调试](m7-workbench.md) 为准。下文保留基础能力与迭代记录。
 

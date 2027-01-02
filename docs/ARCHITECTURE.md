@@ -16,7 +16,7 @@ AllinAssets 是一个**集中式、多租户的游戏资产管理平台**：服�
 ```
 apps/server     Bun + Hono：HTTP API + 静态资源（用户端 SPA，管理端界面规划在 M8）
 apps/app        用户端 SPA（React + Vite + Tailwind v4 + shadcn/ui + Magic UI）
-apps/admin      管理端 SPA（独立用户体系）
+apps/admin      管理端 SPA 骨架（独立用户体系）
 apps/cli        CLI `aa`（TypeScript，bun build --compile 单文件）
 apps/desktop    Electron 壳（P2，加载 apps/app 的 SPA）
 packages/protocol    zod 契约（请求 / 响应 / 枚举），前后端共享
@@ -56,7 +56,9 @@ AllinAssets/
 
 工具链：**TypeScript 6.0.3**（`bun run typecheck` → `tsc --noEmit`）。注：TS 7（Go 原生编译器）当前不带 API、typescript-eslint 尚不支持，等生态跟上后再升级。
 
-> 上述目录已于 M1 建立工程骨架（bun workspace / packages/protocol / apps/server / 四端空壳）。
+### 2.2 宿主插件规划
+
+现有 Gradle 接入使用 Web 导出的脚本和版本锁。模型可从 Web 导出，在 Blockbench 编辑后回导。后续两款插件按 [ADR-0012](adr/0012-monorepo-integrations.md) 同仓独立发布，规划目录为 `integrations/gradle-plugin` 和 `integrations/blockbench`。目前尚未创建插件工程。
 
 ## 3. 数据模型
 
@@ -159,13 +161,13 @@ AllinAssets/
 ### 5.10 平台配置与配额
 
 - **注册开关**：`settings['registration.enabled']`（**默认关闭**），管理端可开启 / 关闭公开注册；关闭时用户端 `POST /auth/register` 被拒（`403 REGISTRATION_DISABLED`）。
-- **组织配额**：`orgs.quota_object_size`（单对象大小上限）、`orgs.quota_storage`（容量空间上限），`NULL` 表示不限；管理端可修改任意组织的配额。
+- **组织配额**：`orgs.quota_object_size`（单对象大小上限）、`orgs.quota_storage`（容量空间上限），`NULL` 表示不限。单组织修改入口列入 M8。
 - **默认组织配额**：`settings['quota.default_object_size']` / `settings['quota.default_storage']`，新建组织时抄入初始值；管理端可修改。
 - **超限**：超过对象大小上限或写满容量空间 → `403 QUOTA_EXCEEDED`。
 
 ### 5.11 管理端权限范围
 
-管理端（独立账号体系）可管理**所有组织**：组织本身、组织用户及其角色权限、组织配额、平台配置（注册开关、默认配额）与审计日志。
+管理端已支持独立引导、登录、退出和平台设置。组织与成员管理、单组织配额修改、管理员列表和平台审计查询列入 [M8](specs/m8-admin.md)。
 
 ### 5.12 管理员引导（bootstrap）
 
