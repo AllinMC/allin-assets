@@ -28,6 +28,8 @@ packages/ui          shadcn/ui 组件 + Magic UI 动效组件 + Tailwind 主题�
 
 ### 2.1 工程结构与包名
 
+[Gradle 插件](../integrations/gradle-plugin/README.md) 位于 `integrations/gradle-plugin`，使用独立的 Kotlin/JVM 构建和版本。核心平台安装与部署无需 JVM。插件只消费 FR-28 的发行包和锁文件，按坐标注册专属 Maven 仓库，可由项目或 Settings 统一注册。校验输出使用独立暂存目录，全部通过后再替换生成目录。
+
 ```
 AllinAssets/
 ├── apps/

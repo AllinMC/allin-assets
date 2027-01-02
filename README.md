@@ -76,6 +76,8 @@ HOST=127.0.0.1 bun run apps/server/src/index.ts
 
 ### 发行与 Gradle 构建
 
+[Gradle 插件](integrations/gradle-plugin/README.md) 在本仓库独立构建。先将插件实现与标记安装到受信任的 Maven 仓库，再在「接入 Gradle」选择「二进制插件」复制配置。原有项目可以继续使用下面的脚本模式。
+
 在仓库「资源发行」选择版本，点「接入 Gradle」，可添加多个仓库并分别选版本，再下载项目脚本与版本锁。脚本使用 Gradle 自带的 Maven 仓库与请求头鉴权，支持 Kotlin DSL 和 Groovy。仓库管理员可在「构建密钥」为各环境分配独立只读密钥，查看最近请求和撤销访问。详见 [操作步骤与回退](docs/specs/m7-asset-releases.md)。
 
 生产版浏览器回归测试使用独立的临时数据库、用户、对象目录与回环端口。首次执行前安装 Chromium。
